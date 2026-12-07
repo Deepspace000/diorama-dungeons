@@ -1,0 +1,9 @@
+node_modules/
+_shots/
+tools/_preview/
+.claude/
+# reference screenshots from other games stay local
+/*.jpg
+/*.jpeg
+/*.webp
+/*.png
