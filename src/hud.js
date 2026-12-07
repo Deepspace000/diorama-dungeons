@@ -1,4 +1,6 @@
-// On-screen lettering in a hand-made pixel font, drawn onto a small canvas that is scaled up crisply.
+// Everything drawn over the scene, in a hand-made pixel font on a small canvas that is scaled up
+// crisply: the stat block, speech bubbles, damage numbers, health bars, buttons, the name prompt
+// and the report card.
 
 // Each glyph is rows of '#' and '.', separated by '/'. Seven rows sit on the line; two more hang below.
 const GLYPHS = {
@@ -37,22 +39,27 @@ const GLYPHS = {
   '+': '...../..#../..#../#####/..#../..#../.....', '-': '..../..../..../####/..../..../....',
   '/': '....#/...#./...#./..#../.#.../.#.../#....', '.': '././././././#', ':': './#/././#/./.',
   '!': '#/#/#/#/#/./#', "'": '#/#/././././.', ',': '../../../../../.#/.#/#.',
-  // little pictures used in the stat block
+  '?': '.###./#...#/....#/...#./..#../...../..#..', '_': '...../...../...../...../...../...../#####',
+  // little pictures
   '♥': '.##.##./#######/#######/#######/.#####./..###../...#...',
   '†': '......#/.....##/....##./#..##../.###.../.##..../#..#...',
   '◊': '#######/#######/#######/#######/.#####./..###../...#...',
   '✦': '...#.../...#.../..###../#######/..###../...#.../...#...',
   '●': '..###../.#####./#######/#######/#######/.#####./..###..',
+  '◆': '...#.../..###../.#####./#######/.#####./..###../...#...',
+  '▸': '#..../##.../###../####./###../##.../#....',
+  '♪': '..###/..#.#/..#../..#../.##../###../.#...',
 };
 const FONT = Object.fromEntries(Object.entries(GLYPHS).map(([k, v]) => [k, v.split('/')]));
+const GRADE_COLOR = { S: '#f2b21e', A: '#4caf50', B: '#3f8fd8', C: '#e08a2a', D: '#c8402f', '-': '#8a8478' };
 
-export function textWidth(text) {
+export function textWidth(text, scale = 1) {
   let w = 0;
   for (const ch of text) w += (FONT[ch] || FONT[' '])[0].length + 1;
-  return w - 1;
+  return (w - 1) * scale;
 }
-export function drawText(ctx, text, x, y, color, scale = 1) {
-  for (const pass of [1, 0]) {         // shadow first, then the letters
+export function drawText(ctx, text, x, y, color, scale = 1, shadow = true) {
+  for (const pass of shadow ? [1, 0] : [0]) {
     ctx.fillStyle = pass ? 'rgba(8,4,16,0.85)' : color;
     let cx = x + pass * scale;
     for (const ch of text) {
@@ -63,31 +70,210 @@ export function drawText(ctx, text, x, y, color, scale = 1) {
     }
   }
 }
+function wrap(text, maxPx) {
+  const lines = []; let line = '';
+  for (const word of text.split(' ')) {
+    const next = line ? line + ' ' + word : word;
+    if (textWidth(next) > maxPx && line) { lines.push(line); line = word; } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
 
 export class Hud {
-  constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.state = null; }
-  resize(cssW, cssH) {
-    this.zoom = Math.max(2, Math.round(cssH / 300));       // how many screen pixels one font pixel covers
-    this.canvas.width = Math.ceil(cssW / this.zoom); this.canvas.height = Math.ceil(cssH / this.zoom);
-    if (this.state) this.draw(this.state);
+  constructor(canvas) {
+    this.canvas = canvas; this.ctx = canvas.getContext('2d');
+    this.floats = []; this.bubble = null; this.buttons = []; this.mouse = { x: -1, y: -1 };
+    this.report = null; this.naming = null; this.titleT = 0; this.warnT = 0; this.time = 0;
   }
-  draw(state) {
-    this.state = state;
-    const c = this.ctx, W = this.canvas.width, Hh = this.canvas.height;
-    c.clearRect(0, 0, W, Hh);
-    const title = `Level ${state.level}`;
-    drawText(c, title, Math.round((W - textWidth(title) * 2) / 2), 10, '#f4f0ff', 2);
-    const sub = state.place;
-    drawText(c, sub, Math.round((W - textWidth(sub)) / 2), 30, '#9fe8d8');
-    const lines = [
-      [state.name, '#ffffff'],
-      [`♥ ${state.hp} (${state.hpMax})`, '#ff5a6e'],
-      [`† ${state.attack}  ${state.weapon}`, '#62b0ff'],
-      [`◊ ${state.defence}`, '#c98bff'],
-      [`✦ ${state.xp}/${state.xpNext}`, '#92e56c'],
-      [`● ${state.gold}`, '#ffcb52'],
-    ];
-    let y = Hh - 8 - lines.length * 11;
-    for (const [text, color] of lines) { drawText(c, text, 8, y, color); y += 11; }
+  resize(cssW, cssH) {
+    this.zoom = Math.max(1, Math.min(3, Math.round(cssH / 330)));      // screen pixels per font pixel
+    this.canvas.width = Math.ceil(cssW / this.zoom); this.canvas.height = Math.ceil(cssH / this.zoom);
+  }
+  // ── things the game tells the HUD ──
+  say(text) { this.bubble = { text, lines: wrap(text, 132), age: 0, hold: Math.max(2.4, 1.2 + text.length * 0.06) }; }
+  float(text, wx, wy, color, big = false) { this.floats.push({ text, wx: wx + (Math.random() - 0.5) * 0.3, wy, color, big, age: 0 }); }
+  showReport(result, save) { this.report = { result, save, age: 0, shown: 0 }; }
+  askName(suggestion) { this.naming = { text: suggestion || '', age: 0 }; }
+  startRun() { this.report = null; this.naming = null; this.titleT = 0; this.floats = []; this.bubble = null; this.warnT = 0; }
+  warn() { this.warnT = 6; }
+
+  // Typing a name. Returns the finished name when Enter is pressed.
+  key(e) {
+    const n = this.naming; if (!n) return null;
+    if (e.key === 'Enter') { const name = n.text.trim() || 'Wren'; this.naming = null; return name; }
+    if (e.key === 'Backspace') n.text = n.text.slice(0, -1);
+    else if (e.key.length === 1 && FONT[e.key] && /[A-Za-z0-9 '\-]/.test(e.key) && n.text.length < 12) n.text += e.key;
+    return null;
+  }
+  // A click, in screen pixels. Returns the name of the button hit, if any.
+  click(cssX, cssY) {
+    const x = cssX / this.zoom, y = cssY / this.zoom;
+    for (const b of this.buttons) if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b.id;
+    return null;
+  }
+  hover(cssX, cssY) { this.mouse.x = cssX / this.zoom; this.mouse.y = cssY / this.zoom; return !!this.click(cssX, cssY); }
+
+  button(id, label, x, y, opts = {}) {
+    const c = this.ctx, w = textWidth(label) + 8, h = 13, hot = this.mouse.x >= x && this.mouse.x < x + w && this.mouse.y >= y && this.mouse.y < y + h;
+    c.fillStyle = opts.fill || (hot ? 'rgba(70,56,110,0.92)' : 'rgba(18,12,32,0.78)'); c.fillRect(x, y, w, h);
+    c.fillStyle = opts.edge || (hot ? '#c9b8ff' : '#5a4c86'); c.fillRect(x, y, w, 1); c.fillRect(x, y + h - 1, w, 1); c.fillRect(x, y, 1, h); c.fillRect(x + w - 1, y, 1, h);
+    drawText(c, label, x + 4, y + 3, opts.color || (hot ? '#ffffff' : '#d6ccf2'));
+    this.buttons.push({ id, x, y, w, h });
+    return w;
+  }
+
+  // ── drawing, once per frame ──
+  // view: { project(x,y,z) → [screenX, screenY] in screen pixels, hero, mobs, level, speed, nudges, muted, running }
+  draw(dt, view) {
+    const c = this.ctx, W = this.canvas.width, H = this.canvas.height, z = this.zoom;
+    const at = (x, y, zz = 0) => { const p = view.project(x, y, zz); return [Math.round(p[0] / z), Math.round(p[1] / z)]; };
+    this.time += dt; this.titleT += dt; this.warnT = Math.max(0, this.warnT - dt);
+    c.clearRect(0, 0, W, H); this.buttons = [];
+
+    if (view.running && view.hero) {
+      const h = view.hero;
+      // health bars over hurt creatures, and a long one for the boss
+      for (const m of view.mobs) {
+        if (m.rank === 'boss') {
+          if (!m.awake) continue;
+          const bw = Math.min(220, W - 160), bx = Math.round((W - bw) / 2), by = H - 22;
+          drawText(c, m.name, Math.round((W - textWidth(m.name)) / 2), by - 11, '#ffd9f4');
+          c.fillStyle = 'rgba(8,4,16,0.85)'; c.fillRect(bx - 1, by - 1, bw + 2, 7);
+          c.fillStyle = '#4a2140'; c.fillRect(bx, by, bw, 5);
+          c.fillStyle = '#ff5ab4'; c.fillRect(bx, by, Math.round(bw * Math.max(0, m.hp) / m.hpMax), 5);
+        } else if (m.hp < m.hpMax) {
+          const [sx, sy] = at(m.x, m.y + (m.span ? m.r * 2 + 0.25 : m.r + 0.3));
+          c.fillStyle = 'rgba(8,4,16,0.85)'; c.fillRect(sx - 7, sy - 1, 14, 4);
+          c.fillStyle = '#ff5a6e'; c.fillRect(sx - 6, sy, Math.max(1, Math.round(12 * m.hp / m.hpMax)), 2);
+        }
+      }
+      // damage numbers and pick-ups drift upward
+      for (let i = this.floats.length - 1; i >= 0; i--) {
+        const f = this.floats[i]; f.age += dt;
+        if (f.age > 1.1) { this.floats.splice(i, 1); continue; }
+        const [sx, sy] = at(f.wx, f.wy + f.age * 0.9 + (f.age < 0.12 ? f.age * 2.5 : 0.3)), s = f.big ? 2 : 1;
+        if (f.age < 0.95 || Math.floor(f.age * 30) % 2) drawText(c, f.text, sx - Math.round(textWidth(f.text, s) / 2), sy, f.color, s);
+      }
+      // what the adventurer is saying
+      if (this.bubble) {
+        const b = this.bubble; b.age += dt;
+        if (b.age > b.hold) this.bubble = null;
+        else {
+          const shown = Math.floor(b.age * 34); let left = shown;
+          const bw = Math.max(...b.lines.map((l) => textWidth(l))) + 10, bh = b.lines.length * 10 + 7;
+          const [hx, hy] = at(h.x, h.y + 2.05);
+          const bx = Math.max(3, Math.min(W - bw - 3, hx - Math.round(bw / 2))), by = Math.max(3, hy - bh - 5);
+          c.fillStyle = '#17111f'; c.fillRect(bx - 1, by, bw + 2, bh); c.fillRect(bx, by - 1, bw, bh + 2);
+          c.fillStyle = '#f6f0df'; c.fillRect(bx, by, bw, bh);
+          const tx = Math.max(bx + 4, Math.min(bx + bw - 8, hx));
+          c.fillStyle = '#17111f'; c.fillRect(tx - 1, by + bh, 5, 1); c.fillRect(tx, by + bh + 1, 3, 1); c.fillRect(tx + 1, by + bh + 2, 1, 2);
+          c.fillStyle = '#f6f0df'; c.fillRect(tx, by + bh - 1, 3, 2); c.fillRect(tx + 1, by + bh + 1, 1, 1);
+          b.lines.forEach((line, i) => { const part = line.slice(0, Math.max(0, left)); left -= line.length + 1; drawText(c, part, bx + 5, by + 5 + i * 10, '#2a2038', 1, false); });
+          b.typed = Math.min(shown, b.text.length);
+        }
+      }
+      // the stat block
+      const L = view.level, lines = [
+        [h.name, '#ffffff'],
+        [`♥ ${Math.max(0, h.hp)} (${h.hpMax})`, h.hp / h.hpMax < 0.35 && Math.floor(this.time * 4) % 2 ? '#ffffff' : '#ff5a6e'],
+        [`† ${h.atk}  ${h.weapon}`, '#62b0ff'],
+        [`◊ ${h.def}`, '#c98bff'],
+        [`✦ ${h.xp}/${h.xpNext}  Lv ${h.level}`, '#92e56c'],
+        [`● ${h.gold}` + (h.gems ? `  ◆ ${h.gems}` : ''), '#ffcb52'],
+      ];
+      if (h.web > 0) lines.push(['webbed', '#d9d6e6']);
+      let y = H - 8 - lines.length * 11;
+      for (const [text, color] of lines) { drawText(c, text, 8, y, color); y += 11; }
+      // title: large at first, then tucked into the corner with the clock
+      const mm = Math.floor(view.time / 60), ss = String(Math.floor(view.time % 60)).padStart(2, '0');
+      if (this.titleT < 5) {
+        c.globalAlpha = Math.min(1, 5 - this.titleT);
+        const title = `Level ${L.id}`;
+        drawText(c, title, Math.round((W - textWidth(title, 2)) / 2), 22, '#f4f0ff', 2);
+        drawText(c, L.name, Math.round((W - textWidth(L.name)) / 2), 42, '#9fe8d8');
+        c.globalAlpha = 1;
+      }
+      // buttons, right to left along the top
+      let bx = W - 6;
+      const place = (id, label, opts) => { bx -= textWidth(label) + 8; this.button(id, label, bx, 5, opts); bx -= 3; };
+      place('mute', view.muted ? '♪ off' : '♪ on');
+      place('speed', `▸ ${view.speed}x`);
+      if (!this.report) place('nudges', view.nudges ? 'Nudges on' : 'Nudges off');
+      if (view.nudges && !this.report) place('retreat', 'Call back', this.warnT > 0 && Math.floor(this.time * 3) % 2 ? { fill: 'rgba(150,40,50,0.95)', edge: '#ffb0a8', color: '#ffffff' } : undefined);
+      // where and when, shortened if the window is too narrow to fit it beside the buttons
+      const long = `Level ${L.id}  ${L.name}  ${mm}:${ss}`;
+      drawText(c, textWidth(long) < bx - 12 ? long : `${mm}:${ss}`, 8, textWidth(long) < bx - 12 || bx > 40 ? 8 : 22, '#cfc8e8');
+    }
+    if (this.naming) this.drawNaming(dt, W, H);
+    if (this.report) this.drawReport(dt, W, H);
+  }
+
+  panel(x, y, w, h) {
+    const c = this.ctx;
+    c.fillStyle = 'rgba(8,4,16,0.55)'; c.fillRect(x + 3, y + 4, w, h);
+    c.fillStyle = '#3d2c22'; c.fillRect(x - 2, y - 2, w + 4, h + 4);
+    c.fillStyle = '#eadfc4'; c.fillRect(x, y, w, h);
+    c.fillStyle = '#d6c8a6'; c.fillRect(x, y + h - 3, w, 3); c.fillRect(x + w - 2, y, 2, h);
+    c.fillStyle = '#b9a67e'; c.fillRect(x + 4, y + 4, w - 8, 1); c.fillRect(x + 4, y + h - 6, w - 8, 1);
+  }
+  drawNaming(dt, W, H) {
+    const c = this.ctx, n = this.naming; n.age += dt;
+    const w = 210, h = 86, x = Math.round((W - w) / 2), y = Math.round((H - h) / 2) - 10;
+    this.panel(x, y, w, h);
+    const mid = (text, yy, color, s = 1) => drawText(c, text, x + Math.round((w - textWidth(text, s)) / 2), yy, color, s, false);
+    mid('A new adventurer arrives', y + 12, '#3d2c22');
+    mid('at the mouth of the cave.', y + 23, '#3d2c22');
+    mid('What is their name?', y + 40, '#7a5a3a');
+    const shown = n.text + (Math.floor(n.age * 2.5) % 2 ? '_' : ' ');
+    c.fillStyle = '#fbf6e6'; c.fillRect(x + 40, y + 52, w - 80, 14); c.fillStyle = '#b9a67e'; c.fillRect(x + 40, y + 66, w - 80, 1);
+    drawText(c, shown, x + Math.round((w - textWidth(n.text + '_')) / 2), y + 56, '#2a2038', 1, false);
+    mid('Enter to set off', y + 72, '#9a8460');
+  }
+  drawReport(dt, W, H) {
+    const c = this.ctx, R = this.report, r = R.result; R.age += dt;
+    const rows = r.rows, w = 250, h = 60 + rows.length * 12 + 74, x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2));
+    const ink = '#3d2c22', faint = '#8a744e';
+    this.panel(x, y, w, h);
+    const heading = r.kind === 'won' ? 'REPORT CARD' : r.kind === 'failed' ? 'LIMPED HOME' : 'CALLED BACK';
+    drawText(c, heading, x + Math.round((w - textWidth(heading, 2)) / 2), y + 11, ink, 2, false);
+    const sub = `${r.hero.name}  -  Level ${r.level.id}: ${r.level.name}`;
+    drawText(c, sub, x + Math.round((w - textWidth(sub)) / 2), y + 31, faint, 1, false);
+    // one line appears at a time, each with a stamp
+    const step = 0.32, count = Math.min(rows.length, Math.floor((R.age - 0.5) / step));
+    for (let i = 0; i < count; i++) {
+      const row = rows[i], yy = y + 46 + i * 12;
+      drawText(c, row.name, x + 14, yy, ink, 1, false);
+      if (row.note) drawText(c, row.note, x + w - 44 - textWidth(row.note), yy, faint, 1, false);
+      c.fillStyle = GRADE_COLOR[row.letter]; c.fillRect(x + w - 34, yy - 2, 20, 11);
+      drawText(c, row.letter, x + w - 34 + Math.round((20 - textWidth(row.letter)) / 2), yy, '#ffffff', 1, false);
+    }
+    let tick = count;
+    const yy = y + 46 + rows.length * 12 + 4, tLoot = 0.5 + rows.length * step + 0.3;
+    if (R.age > tLoot) {
+      tick++;
+      c.fillStyle = '#b9a67e'; c.fillRect(x + 12, yy - 3, w - 24, 1);
+      const bonus = r.handsOff ? `Hands-off bonus  +${r.handsOff}` : 'Nudged along the way';
+      drawText(c, bonus, x + 14, yy + 2, r.handsOff ? '#3d7a3a' : faint, 1, false);
+      const mats = Object.entries(r.loot.materials).map(([k, v]) => `${v} ${k}`).join(', ');
+      drawText(c, `● ${r.loot.gold}` + (r.loot.gems ? `   ◆ ${r.loot.gems}` : '') + `   ✦ ${r.loot.xp}`, x + 14, yy + 15, ink, 1, false);
+      if (mats) drawText(c, mats, x + 14, yy + 27, faint, 1, false);
+      if (r.hero.levelsGained) drawText(c, `Reached level ${r.hero.level}!`, x + 14, yy + 39, '#3d7a3a', 1, false);
+    }
+    const tStamp = tLoot + 0.7;
+    if (R.age > tStamp) {
+      tick++;
+      const s = R.age - tStamp < 0.12 ? 5 : 4, col = GRADE_COLOR[r.letter], sx = x + w - 62, sy = yy + 6;
+      c.fillStyle = col; c.fillRect(sx - 3, sy - 3, 50, 44); c.fillStyle = '#eadfc4'; c.fillRect(sx - 1, sy - 1, 46, 40);
+      c.fillStyle = col; c.fillRect(sx + 1, sy + 1, 42, 36);
+      drawText(c, r.letter, sx + Math.round((44 - textWidth(r.letter, s)) / 2), sy + Math.round((38 - 7 * s) / 2), '#fff7e0', s, false);
+    }
+    if (R.age > tStamp + 0.6) {
+      const label = r.kind === 'won' ? 'Run it again' : 'Try again', bw = textWidth(label) + 8;
+      this.button('again', label, x + Math.round((w - bw) / 2) - 26, y + h - 19, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
+    }
+    const sound = tick > R.shown ? (tick === rows.length + 2 ? 'bigstamp' : 'stamp') : null;
+    R.shown = tick;
+    this.reportSound = sound;
   }
 }

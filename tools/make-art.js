@@ -152,6 +152,7 @@ function makeBlocks() {
     makeSurface('rock_moss', 202, { mossAt: 0.52 }),
     makeSurface('rock_top', 303, { mossAt: 0.44, level: 0.9, bump: 1.2 }),
     makeSurface('rock_lichen', 404, { mossAt: 0.78, lichen: [[70, 255, 214], [255, 96, 190], [120, 170, 255]] }),
+    makeSurface('rock_cracked', 505, { mossAt: 0.9, level: 1.7, cracks: 46 }),
   ];
 
   // mushroom cap: pale spots on a mid-grey cap; the game tints it with the glow colour
@@ -220,16 +221,22 @@ const PAL = {
   i: '#342e3e', I: '#5a5266', y: '#ffc85a', Y: '#fff0b8', f: '#ff8a2a', // lantern
   m: '#4f8060', M: '#7fb58a', n: '#7c5030', N: '#a47044',   // bedroll, pack
   A: '#52e0b2', a: '#2aa98c', c: '#1b7f70', L: '#d8fff0', E: '#0f2f2c', // slime
+  B: '#5b3a7a', D: '#3d2756', F: '#7a4fa0', G: '#563672', K: '#ff5ad0', // bat: body, wings, eyes
+  k: '#2a2433', J: '#45395a', Z: '#ff4a4a',                             // spider, eyes
+  1: '#6f6c84', 2: '#9a97ad', 3: '#c4c1d2', 4: '#2ad6e8', 5: '#9ff4ff', // spring: stone, water
+  6: '#c9c6d6', 7: '#f2f0f8',                                           // web
+  C: '#2f9c9a', Q: '#5fd0c0', l: '#1d6a78', z: '#14485a',               // boss jelly
+  8: '#8fe8ff', 9: '#2a9fd8', 0: '#ff8ade', '@': '#c23aa0',             // boss crystals
 };
 const RGB = Object.fromEntries(Object.entries(PAL).map(([k, v]) => [k, hex(v)]));
-const GLOW = { y: 1, Y: 1, f: 1 };                // letters that give off light
+const GLOW = { y: 1, Y: 1, f: 1, K: 1, Z: 1, 4: 0.9, 5: 1, 8: 1, 9: 0.9, 0: 1, '@': 0.9 };   // letters that give off light
 
 function newFrame(w, h) { return { w, h, rgba: new Uint8Array(w * h * 4), glow: new Uint8Array(w * h * 4) }; }
 function px(f, x, y, ch, o = {}) {
   if (ch === '.' || x < 0 || y < 0 || x >= f.w || y >= f.h) return;
   const c = RGB[ch], k = o.dark ? 0.7 : 1, i = (y * f.w + x) * 4;
   f.rgba[i] = c[0] * k; f.rgba[i + 1] = c[1] * k; f.rgba[i + 2] = c[2] * k; f.rgba[i + 3] = 255;
-  const gl = o.glowAll ? 0.55 : GLOW[ch] ? 1 : 0;
+  const gl = GLOW[ch] || (o.glow ?? (o.glowAll ? 0.55 : 0));
   f.glow[i] = c[0] * gl; f.glow[i + 1] = c[1] * gl; f.glow[i + 2] = c[2] * gl; f.glow[i + 3] = 255;
 }
 function stamp(f, grid, x, y, o = {}) {
@@ -258,13 +265,17 @@ function saveSheet(id, frames, meta) {
   savePNG(path.join(PREVIEW, id + '.png'), up.w, up.h, up.rgba);
 }
 
-// ── the first adventurer: 28×32 frames, facing right, soles on row 29 ──
+// ── the first adventurer: 32×32 frames, facing right, soles on row 29 ──
 const HEAD = ['..hHHh..', '.hhHHHh.', 'jhhhHHhh', 'jhhhhsSS', 'jhhseSeS', 'jhdsSSSS', '.jhsSSSs', '..jdsss.'];
+const HEAD_HURT = ['..hHHh..', '.hhHHHh.', 'jhhhHHhh', 'jhhhhsSS', 'jhhsdSdS', 'jhdsSSSS', '.jhsSdSs', '..jdsss.'];
+const HEAD_BACK = ['..hHHh..', '.hhHHHh.', 'jhhHHhhj', 'jhhhhhhj', 'jhhhhhhj', 'jjhhhhjj', '.jjhhjj.', '..dssd..'];
 const TORSO = ['qrRRRr', 'utTTtt', 'utTTtt', 'utTTtt', 'bbbbbg', 'utTTtt', 'utTTtt', '.uttt.'];
+const TORSO_BACK = ['rRRRRr', 'tTTTTt', 'tTTTTt', 'tTTTTt', 'bbbbbb', 'tTTTTt', 'tTTTTt', '.tttt.'];
 const NEAR_ARM = ['uTt', 'uTt', 'uTt', 'uTt', 'utt', '.Ss', '.sd'];
 const PACK = ['.MM.', 'mMMm', 'nNNn', 'nNnn', 'nnbn', 'nnnn', '.nn.'];
 const LANTERN = ['..i..', '.iIi.', 'iIIIi', 'iyYyi', 'iYfYi', 'iyYyi', 'iIIIi'];
 const LEG = ['pPp.', 'pPp.', 'pPp.', 'pPp.', 'pPp.', 'pPp.', 'oOo.', 'oOo.', 'oOo.', 'oOoo', 'bbbb'];
+const LEG_BACK = ['pPp', 'pPp', 'pPp', 'pPp', 'pPp', 'pPp', 'oOo', 'oOo', 'oOo', 'ooo', 'bbb'];
 const LEG_POSE = {
   stand: { dy: 0, shift: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   fwd:   { dy: 0, shift: [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2] },
@@ -275,22 +286,47 @@ const FAR_ARM = [[16, 13, 'u'], [17, 13, 'u'], [17, 12, 'u'], [18, 12, 't'], [19
 const SWORD = [[16, 19, 'g'], [15, 20, 'g'], [14, 21, 'g'],
   [16, 21, 'w'], [17, 21, 'W'], [17, 22, 'w'], [18, 22, 'W'], [18, 23, 'x'], [19, 23, 'W'], [19, 24, 'w'], [20, 24, 'x'],
   [20, 25, 'w'], [21, 25, 'W'], [21, 26, 'X'], [22, 26, 'W'], [22, 27, 'w']];
+// sword arm raised for the wind-up, and for cheering
+const ARM_UP = [[12, 13, 'u'], [13, 13, 'T'], [11, 12, 'u'], [12, 12, 'T'], [10, 11, 'u'], [11, 11, 'T'], [9, 10, 'u'], [10, 10, 't'], [9, 9, 'S'], [10, 9, 's'],
+  [8, 8, 'g'], [9, 8, 'g'], [10, 8, 'g'], [11, 8, 'g'],
+  [9, 7, 'W'], [10, 7, 'w'], [9, 6, 'W'], [10, 6, 'x'], [9, 5, 'W'], [10, 5, 'w'], [9, 4, 'x'], [10, 4, 'w'], [9, 3, 'W'], [10, 3, 'w'], [9, 2, 'W'], [10, 2, 'X'], [9, 1, 'W']];
+// sword arm at the end of the cut: low and well forward, under the lantern
+const ARM_STRIKE = [[13, 14, 'u'], [14, 14, 'T'], [13, 15, 'u'], [14, 15, 'T'], [14, 16, 'u'], [15, 16, 'T'], [14, 17, 'u'], [15, 17, 'T'], [15, 18, 'u'], [16, 18, 'T'], [15, 19, 'u'], [16, 19, 't'],
+  [16, 20, 'S'], [17, 20, 's'], [16, 21, 's'], [17, 21, 'd'],
+  [18, 19, 'g'], [18, 20, 'g'], [18, 21, 'g'], [18, 22, 'g'],
+  [19, 20, 'W'], [20, 20, 'W'], [21, 20, 'x'], [22, 20, 'W'], [23, 20, 'W'], [24, 20, 'W'], [25, 20, 'x'], [26, 20, 'W'], [27, 20, 'W'],
+  [19, 21, 'w'], [20, 21, 'x'], [21, 21, 'w'], [22, 21, 'w'], [23, 21, 'X'], [24, 21, 'w'], [25, 21, 'w'], [26, 21, 'w'], [28, 20, 'w']];
 const SCARF = [
   [[9, 12, 'r'], [8, 11, 'R'], [7, 11, 'r'], [6, 10, 'q']],
   [[9, 12, 'r'], [8, 12, 'R'], [7, 12, 'r'], [6, 11, 'q']],
 ];
 
-function heroFrame({ dy = 0, scarf = 0, near = 'stand', far = 'stand', arm = 0 }) {
-  const f = newFrame(28, 32), leg = (x, pose, dark) => stamp(f, LEG, x, 19 + LEG_POSE[pose].dy, { rowShift: LEG_POSE[pose].shift, dark });
-  dots(f, FAR_ARM, 0, dy, { dark: true });
-  stamp(f, LANTERN, 19, 13 + dy);
-  stamp(f, PACK, 6, 12 + dy);
+function heroFrame({ dy = 0, dx = 0, scarf = 0, near = 'stand', far = 'stand', arm = 0, pose = 'carry', hurt = false }) {
+  const f = newFrame(32, 32), leg = (x, p, dark) => stamp(f, LEG, x, 19 + LEG_POSE[p].dy, { rowShift: LEG_POSE[p].shift, dark });
+  dots(f, FAR_ARM, dx, dy, { dark: true });
+  stamp(f, LANTERN, 19 + dx, 13 + dy);
+  stamp(f, PACK, 6 + dx, 12 + dy);
   leg(13, far, true); leg(10, near, false);
-  stamp(f, TORSO, 10, 12 + dy);
-  dots(f, SCARF[scarf], 0, dy);
-  stamp(f, HEAD, 10, 4 + dy);
-  dots(f, SWORD, arm, dy);
-  stamp(f, NEAR_ARM, 12 + arm, 13 + dy);
+  stamp(f, TORSO, 10 + dx, 12 + dy);
+  dots(f, SCARF[scarf], dx, dy);
+  stamp(f, hurt ? HEAD_HURT : HEAD, 10 + dx, 4 + dy);
+  if (pose === 'up') dots(f, ARM_UP, dx, dy);
+  else if (pose === 'strike') dots(f, ARM_STRIKE, dx, dy);
+  else { dots(f, SWORD, arm + dx, dy); stamp(f, NEAR_ARM, 12 + arm + dx, 13 + dy); }
+  outline(f);
+  return f;
+}
+// seen from behind, on the ladder: a = which hand is reaching up
+function climbFrame(a) {
+  const f = newFrame(32, 32);
+  const arm = (x, top) => { for (let y = top + 2; y <= 13; y++) { px(f, x, y, 'u'); px(f, x + 1, y, 't'); } px(f, x, top, 's'); px(f, x + 1, top, 'S'); px(f, x, top + 1, 's'); px(f, x + 1, top + 1, 's'); };
+  stamp(f, LEG_BACK, 10, a ? 17 : 19); stamp(f, LEG_BACK, 13, a ? 19 : 17);
+  stamp(f, LANTERN, 17, 15);
+  stamp(f, TORSO_BACK, 10, 12);
+  stamp(f, PACK, 11, 12);
+  arm(8, a ? 5 : 8); arm(16, a ? 8 : 5);
+  stamp(f, HEAD_BACK, 9, 4);
+  dots(f, [[9, 11, 'g'], [9, 10, 'g'], [8, 9, 'n']], 0, 0);        // sword hilt over the shoulder
   outline(f);
   return f;
 }
@@ -299,22 +335,104 @@ function makeHero() {
     heroFrame({ dy: 0, scarf: 0 }), heroFrame({ dy: 0, scarf: 1 }), heroFrame({ dy: 1, scarf: 0 }), heroFrame({ dy: 1, scarf: 1 }),
     heroFrame({ dy: 0, scarf: 0, near: 'fwd', far: 'back', arm: -1 }), heroFrame({ dy: -1, scarf: 1, near: 'stand', far: 'lift' }),
     heroFrame({ dy: 0, scarf: 0, near: 'back', far: 'fwd', arm: 1 }), heroFrame({ dy: -1, scarf: 1, near: 'lift', far: 'stand' }),
+    heroFrame({ dx: -1, scarf: 1, pose: 'up', far: 'fwd' }), heroFrame({ dx: 1, scarf: 0, pose: 'strike', near: 'fwd', far: 'back' }), heroFrame({ scarf: 1, arm: 1 }),
+    heroFrame({ dx: -1, scarf: 0, hurt: true, near: 'back' }),
+    climbFrame(0), climbFrame(1),
+    heroFrame({ scarf: 0, pose: 'up' }), heroFrame({ dy: -1, scarf: 1, pose: 'up', near: 'lift' }),
   ];
   saveSheet('hero', frames, {
     anchorX: 13, baseline: 30, light: [21, 17],
-    anims: { idle: { frames: [0, 1, 0, 1, 2, 3, 2, 3], fps: 4 }, walk: { frames: [4, 5, 6, 7], fps: 7 } },
+    anims: {
+      idle: { frames: [0, 1, 0, 1, 2, 3, 2, 3], fps: 4 }, guard: { frames: [2, 3], fps: 5 }, walk: { frames: [4, 5, 6, 7], fps: 11 },
+      attack: { frames: [8, 9, 9, 10], fps: 11, once: true }, hurt: { frames: [11], fps: 1 }, fall: { frames: [5], fps: 1 },
+      climb: { frames: [12, 13], fps: 6, light: [19, 18] }, cheer: { frames: [14, 15], fps: 5 }, work: { frames: [2, 3], fps: 6 },
+    },
   });
 }
 
-// ── a slime, to show how creatures look: 18×14 frames ──
+// ── creatures and things ──
 const SLIME = [
   ['................', '................', '.....aAAAAa.....', '...aAALLAAAAa...', '..aALLAAAAAAAa..', '..AALAAAAAAAAa..', '.aAAAEAAAAEAAAa.', '.aAAAEAAAAEAAaa.', '.aAAAAAAAAAAAaa.', '.caAAAAAAAAAaac.', '..ccaaaaaaaacc..'],
   ['................', '................', '................', '....aAAAAAAa....', '..aAALLAAAAAAa..', '.aAALAAAAAAAAAa.', '.AAAAEAAAAEAAAa.', 'aAAAAEAAAAEAAAaa', 'aAAAAAAAAAAAAAaa', 'caAAAAAAAAAAAaac', '.ccaaaaaaaaaacc.'],
   ['................', '......aAAa......', '....aAALAAAa....', '...aALLAAAAAa...', '...AALAAAAAAa...', '..aAAEAAAEAAAa..', '..aAAEAAAEAAaa..', '..aAAAAAAAAAaa..', '..aAAAAAAAAAaa..', '..caAAAAAAAaac..', '...ccaaaaaacc...'],
 ];
-function makeSlime() {
-  const frames = SLIME.map((grid) => { const f = newFrame(18, 14); stamp(f, grid, 1, 1, { glowAll: true }); outline(f); return f; });
-  saveSheet('slime', frames, { anchorX: 9, baseline: 12, anims: { idle: { frames: [0, 0, 1, 0, 2, 0], fps: 5 } } });
+const SLIMELET = [
+  ['...aAAa...', '.aALAAAAa.', '.AAEAAEAa.', 'aAAAAAAAaa', 'caAAAAAaac', '.ccaaaacc.'],
+  ['..........', '..aAAAAa..', 'aALAAAAAAa', 'AAAEAAEAAa', 'caAAAAAAac', '.ccaaaacc.'],
+];
+const BAT_HANG = ['..DD..', '.DBBD.', '.GBBG.', '.GBBG.', '.GBBG.', '.DBBD.', '.BKKB.', '.DBBD.', '..D.D.'];
+const BAT_UP = ['G..............G', 'GG....D..D....GG', 'GFG..DBBBBD..GFG', '.GFFGBKBBKBGFFG.', '..GFFBBBBBBFFG..', '...GG.DBBD.GG...', '.......DD.......'];
+const BAT_DOWN = ['......D..D......', '.....DBBBBD.....', '..GGGBKBBKBGGG..', '.GFFFBBBBBBFFFG.', 'GFFG..DBBD..GFFG', 'GG.....DD.....GG', 'G..............G'];
+const SPIDER = [
+  ['.k..........k.', 'k.k..kJJk..k.k', 'k..kkJJJJkk..k', '...kJJJJJJk...', '.kkJZJJJJZJkk.', 'k..kJJJJJJk..k', 'k.k.kJJJJk.k.k', '.k...k..k...k.'],
+  ['k............k', '.kk..kJJk..kk.', '...kkJJJJkk...', 'k..kJJJJJJk..k', '.kkJZJJJJZJkk.', '...kJJJJJJk...', '.kk.kJJJJk.kk.', 'k....k..k....k'],
+];
+const CHEST = [
+  ['..bbbbbbbbbb..', '.bNNNNNNNNNNb.', 'bNnNNNNNNNNnNb', 'bggggggggggggb', 'bnnnnnggnnnnnb', 'bNNNNNgYNNNNNb', 'bNnNNNggNNNnNb', 'bNNNNNNNNNNNNb', 'bggggggggggggb', '.bbbbbbbbbbbb.'],
+  ['..bbbbbbbbbb..', '.bnnnnnnnnnnb.', '.bNNNNNNNNNNb.', '.bggggggggggb.', 'bbYYYYYYYYYYbb', 'bgYfYYfYYfYYgb', 'bNnNNNggNNNnNb', 'bNNNNNNNNNNNNb', 'bggggggggggggb', '.bbbbbbbbbbbb.'],
+];
+const COCOON = [
+  ['...66...', '...66...', '..6776..', '.677776.', '.67yY76.', '.67Yy76.', '.677776.', '..6776..', '...66...'],
+  ['...66...', '...66...', '..6..6..', '.6....6.', '........', '.6......', '......6.', '........', '........'],
+];
+const SPRING = ['................', '....5.....5.....', '..233333333332..', '.25454454454452.', '.23545445454532.', '..112222222211..', '...1112222111...', '.....122221.....', '......1221......', '......1221......', '.....112211.....', '....11222211....'];
+
+function gridSheet(id, grids, w, h, ox, oy, meta, opts = {}) {
+  saveSheet(id, grids.map((g) => { const f = newFrame(w, h); stamp(f, g, typeof ox === 'function' ? ox(g) : ox, oy, opts); outline(f); return f; }), meta);
+}
+
+// The boss is too big to type by hand, so it is painted: a jelly dome with crystals growing from its back.
+function bossFrame(w, hgt) {
+  const f = newFrame(52, 40), cx = 26, base = 38, rx = w / 2, ry = hgt;
+  const top = (u) => base + 1 - ry * Math.sqrt(Math.max(0, 1 - u * u));
+  // crystals first, so the jelly overlaps their roots
+  [[-0.62, 8, 3, '8', '9'], [-0.36, 13, 4, '0', '@'], [-0.08, 10, 3, '8', '9'], [0.16, 7, 3, '0', '@'], [-0.2, 6, 2, '8', '9']].forEach(([u, len, wide, light, dark]) => {
+    const bx = Math.round(cx + u * rx), by = Math.round(top(u)) + 2, lean = u * 0.35;
+    for (let k = 0; k <= len + 2; k++) {
+      const half = Math.max(0, Math.round(wide * (1 - k / (len + 2)) - 0.2)), y = by - k, mid = Math.round(bx + lean * k);
+      for (let x = mid - half; x <= mid + half; x++) px(f, x, y, x <= mid ? light : dark);
+    }
+  });
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const u = (x + 0.5 - cx) / rx, v = (base + 1 - (y + 0.5)) / ry;
+    if (v < 0 || u * u + v * v > 1) continue;
+    const n = -u * 0.45 + v * 0.8 + (BAYER[(y & 3) * 4 + (x & 3)] - 0.5) * 0.14;
+    px(f, x, y, v < 0.11 ? 'z' : n > 0.62 ? 'Q' : n > 0.16 ? 'C' : 'l', { glow: 0.2 });
+    const hu = u + 0.42, hv = v - 0.66;
+    if (hu * hu * 9 + hv * hv * 30 < 0.2) px(f, x, y, 'L', { glow: 0.3 });
+  }
+  // a face: small angry eyes and a flat mouth, set towards the way it faces
+  const ey = Math.round(base - ry * 0.46), ex = [Math.round(cx + rx * 0.06), Math.round(cx + rx * 0.44)];
+  for (const x of ex) { for (let k = 0; k < 4; k++) { px(f, x, ey + k, 'E'); px(f, x + 1, ey + k, 'E'); } px(f, x, ey, 'L'); }
+  dots(f, [[ex[0] - 1, ey - 2, 'z'], [ex[0], ey - 2, 'z'], [ex[0] + 1, ey - 1, 'z'], [ex[1] + 2, ey - 2, 'z'], [ex[1] + 1, ey - 2, 'z'], [ex[1], ey - 1, 'z']], 0, 0);
+  for (let x = ex[0] + 2; x <= ex[1] - 1; x++) px(f, x, ey + 6, 'z');
+  outline(f);
+  return f;
+}
+
+// The sweep of the sword: three frames of a pale crescent.
+function slashFrame(a0, a1, thick) {
+  const f = newFrame(28, 30), cx = 5, cy = 15;
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy, r = Math.hypot(dx, dy), ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (ang < a0 || ang > a1) continue;
+    const edge = Math.min(ang - a0, a1 - ang) / 28, t = thick * Math.min(1, edge + 0.25);
+    if (r > 19 - t && r <= 19) px(f, x, y, r > 18 - t * 0.5 ? 'Y' : 'y');
+  }
+  return f;
+}
+
+function makeCreatures() {
+  gridSheet('slime', SLIME, 18, 14, 1, 1, { anchorX: 9, baseline: 12, anims: { idle: { frames: [0, 0, 1, 0], fps: 4 }, hop: { frames: [1, 2, 2, 0], fps: 8 } } }, { glowAll: true });
+  gridSheet('slimelet', SLIMELET, 12, 8, 1, 1, { anchorX: 6, baseline: 7, anims: { idle: { frames: [0, 1], fps: 4 }, hop: { frames: [1, 0], fps: 8 } } }, { glowAll: true });
+  gridSheet('bat', [BAT_HANG, BAT_UP, BAT_DOWN], 18, 11, (g) => (g === BAT_HANG ? 6 : 1), 1, { anchorX: 9, baseline: 6, anims: { hang: { frames: [0], fps: 1 }, fly: { frames: [1, 2], fps: 10 } } });
+  gridSheet('spider', SPIDER, 16, 10, 1, 1, { anchorX: 8, baseline: 5, anims: { idle: { frames: [0, 1], fps: 5 } } });
+  gridSheet('chest', CHEST, 16, 12, 1, 1, { anchorX: 8, baseline: 11, anims: { shut: { frames: [0], fps: 1 }, open: { frames: [1], fps: 1 } } });
+  gridSheet('cocoon', COCOON, 10, 11, 1, 1, { anchorX: 5, baseline: 1, anims: { full: { frames: [0], fps: 1 }, empty: { frames: [1], fps: 1 } } });
+  gridSheet('spring', [SPRING], 18, 14, 1, 1, { anchorX: 9, baseline: 13, anims: { idle: { frames: [0], fps: 1 } } });
+  saveSheet('boss', [bossFrame(38, 22), bossFrame(40, 20), bossFrame(46, 14), bossFrame(30, 27), bossFrame(48, 12)],
+    { anchorX: 26, baseline: 39, anims: { idle: { frames: [0, 1], fps: 3 }, windup: { frames: [2], fps: 1 }, leap: { frames: [3], fps: 1 }, slam: { frames: [4], fps: 1 } } });
+  saveSheet('slash', [slashFrame(-82, -20, 3), slashFrame(-82, 52, 5), slashFrame(-5, 58, 2.5)], { anchorX: 5, baseline: 15, anims: { sweep: { frames: [0, 1, 1, 2], fps: 22, once: true } } });
 }
 
 // ───────────────────────── run ─────────────────────────
@@ -322,5 +440,5 @@ function makeSlime() {
 makeBlocks();
 makeFx();
 makeHero();
-makeSlime();
+makeCreatures();
 console.log('Art written to', OUT);

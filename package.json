@@ -8,7 +8,8 @@
   "scripts": {
     "start": "electron .",
     "art": "node tools/make-art.js",
-    "serve": "node tools/serve.js"
+    "serve": "node tools/serve.js",
+    "test": "node tools/sim-test.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

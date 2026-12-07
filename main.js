@@ -3,7 +3,8 @@
 // Opens a dungeon window. Later this process will also own the game simulation,
 // so runs carry on whether or not their window is open.
 
-const { app, BrowserWindow, protocol, net } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain } = require('electron');
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -20,6 +21,20 @@ const shotPath = arg('shot');
 const shotDelay = Number(arg('shot-delay') || 1500);
 const query = arg('query');
 if (shotPath) app.setPath('userData', path.join(app.getPath('temp'), 'diorama-dungeons-test'));
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');     // sound without a first click
+
+// Saved progress lives in the user's home folder, well away from anything Windows may redirect.
+// Test runs (--shot) use a throwaway folder so they can never touch a real save.
+const saveDir = shotPath ? path.join(os.tmpdir(), 'diorama-dungeons-test') : path.join(os.homedir(), '.diorama-dungeons');
+const saveFile = path.join(saveDir, 'save.json');
+ipcMain.handle('save:load', () => { try { return JSON.parse(fs.readFileSync(saveFile, 'utf8')); } catch { return null; } });
+ipcMain.handle('music:list', () => { try { return fs.readdirSync(path.join(ROOT, 'assets', 'music')); } catch { return []; } });
+ipcMain.handle('save:store', (event, data) => {
+  fs.mkdirSync(saveDir, { recursive: true });
+  fs.writeFileSync(saveFile + '.tmp', JSON.stringify(data, null, 2));
+  fs.renameSync(saveFile + '.tmp', saveFile);
+  return true;
+});
 
 // The game's own files are served under game://app/ so pages can load modules and images.
 protocol.registerSchemesAsPrivileged([
@@ -35,7 +50,7 @@ function openDungeonWindow() {
     title: 'Diorama Dungeons: Pocket Quests',
     autoHideMenuBar: true,
     show: false,
-    webPreferences: { contextIsolation: true, backgroundThrottling: false },
+    webPreferences: { contextIsolation: true, backgroundThrottling: false, preload: path.join(ROOT, 'preload.js') },
   });
   win.webContents.on('console-message', (m) => {
     console.log(`[page:${m.level}] ${m.message} (${path.basename(String(m.sourceId || ''))}:${m.lineNumber})`);

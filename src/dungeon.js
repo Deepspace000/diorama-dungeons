@@ -1,10 +1,15 @@
-// A dungeon window. For now it is the look test: one cave room, the hero idling with a lantern.
+// A dungeon window: one adventurer's run, shown as it happens.
+// The run itself is worked out by src/sim (no drawing); this file draws it and handles the player.
 import * as THREE from 'three';
-import { buildCave } from './cave.js';
-import { loadSprite } from './sprite.js';
+import { level1 } from './level1.js';
+import { DungeonRun, TICK } from './sim/run.js';
+import { buildWorld } from './world.js';
+import { loadSprites } from './sprite.js';
+import { RunView } from './view.js';
+import { Sparks } from './fx.js';
 import { Lens } from './post.js';
 import { Hud } from './hud.js';
-import { softTex } from './assets.js';
+import { sfx, setMuted, isMuted, playMusic } from './audio.js';
 
 window.addEventListener('error', (e) => console.error('page error:', e.message));
 window.addEventListener('unhandledrejection', (e) => console.error('page error:', e.reason && (e.reason.stack || e.reason)));
@@ -14,7 +19,19 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const rad = THREE.MathUtils.degToRad;
 
-const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: false, powerPreference: 'high-performance' });
+// ── saved progress: kept by the desktop app, or by the browser when opened there ──
+const blank = { name: '', level: 1, xp: 0, gold: 0, gems: 0, materials: {}, runs: 0, clears: {}, nudges: true };
+async function loadSave() {
+  try { const s = window.desk ? await window.desk.load() : JSON.parse(localStorage.getItem('diorama-save') || 'null'); return { ...blank, ...(s || {}) }; } catch { return { ...blank }; }
+}
+function storeSave() {
+  if (params.has('nosave')) return;
+  if (window.desk) window.desk.store(save); else localStorage.setItem('diorama-save', JSON.stringify(save));
+}
+
+// ── the picture ──
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
@@ -24,80 +41,104 @@ renderer.toneMappingExposure = Number(params.get('exposure') || 1.0);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x020106);
 const FOV = 24, PITCH = rad(16);
-const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 3, 120);
+const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 3, 160);
 
-const cave = buildCave();
-scene.add(cave.group);
+const level = level1();
+const started = performance.now();
+const world = buildWorld(level);
+scene.add(world.group);
+await loadSprites(['hero', 'slime', 'slimelet', 'bat', 'spider', 'boss', 'chest', 'cocoon', 'spring', 'slash']);
 const lens = new Lens(renderer);
 const hud = new Hud(document.getElementById('hud'));
+const sparks = new Sparks(scene);
+const view = new RunView(scene, world, level, sparks, hud);
+console.log(`dungeon ready in ${Math.round(performance.now() - started)} ms`);
 
-// ── the hero and a slime ──
-const blobTex = softTex('fx/blob.png');
-function contactShadow(w, d) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.6 }));
-  m.rotation.x = -Math.PI / 2;
-  return m;
-}
-const hero = await loadSprite('hero', { glow: 3.2 });
-hero.group.position.set(cave.spawn.x, cave.spawn.y, 0);
-const heroShadow = contactShadow(1.2, 0.7);
-scene.add(hero.group, heroShadow);
+// ── the game around the run ──
+let save = await loadSave();
+if (params.has('name')) save.name = params.get('name');
+let run = null, mode = 'idle', acc = 0, speed = Number(params.get('speed') || 1), nudges = save.nudges !== false;
+if (params.has('mute')) setMuted(true);
 
-const slime = await loadSprite('slime', { glow: 1.0 });
-slime.group.position.set(cave.slimeAt.x, cave.slimeAt.y, 0.15);
-const slimeShadow = contactShadow(1.2, 0.6);
-slimeShadow.position.set(cave.slimeAt.x, cave.slimeAt.y + 0.02, 0.15);
-const slimeLight = new THREE.PointLight(0x2dffc8, 1.3, 4, 1.6);
-slimeLight.position.set(cave.slimeAt.x, cave.slimeAt.y + 0.4, 0.6);
-scene.add(slime.group, slimeShadow, slimeLight);
+// camera state: mouse wheel zooms between the whole cross-section and a close view of the adventurer
+let zoom = clamp(Number(params.get('zoom') ?? 0.05), 0, 1), zoomTo = zoom;
 
-// The lantern is the one light that casts hard shadows; it travels with the hero's hand.
-const LAMP = 22;
-const lantern = new THREE.PointLight(0xffb46a, LAMP, 17, 1.5);
-lantern.castShadow = true;
-lantern.shadow.mapSize.set(1024, 1024);
-lantern.shadow.bias = -0.004; lantern.shadow.normalBias = 0.03; lantern.shadow.radius = 4;
-lantern.shadow.camera.near = 0.1; lantern.shadow.camera.far = 18;
-const lanternHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex('fx/halo.png'), color: 0xffb46a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.14 }));
-lanternHalo.scale.setScalar(3.2);
-scene.add(lantern, lanternHalo);
-
-// ── a little life: stand a while, wander, stand again ──
-const brain = { walking: false, wait: 3.2, target: cave.spawn.x };
-function think(dt) {
-  const p = hero.group.position;
-  if (!brain.walking) {
-    brain.wait -= dt;
-    if (brain.wait <= 0) { brain.walking = true; brain.target = p.x < (cave.walk[0] + cave.walk[1]) / 2 ? cave.walk[1] : cave.walk[0]; }
-    return;
+function startRun() {
+  const seed = Number(params.get('seed') || 0) || (save.runs * 7919 + Math.floor(Math.random() * 100000) + 1);
+  run = new DungeonRun(level1(), { name: save.name, level: save.level, xp: save.xp }, seed, { nudges, repeat: !!save.clears[level.id], weak: params.has('weak') });
+  acc = 0; mode = 'run';
+  view.begin(run); hud.startRun();
+  for (const e of run.drain()) view.handle(e, run);
+  const skip = Number(params.get('ff') || 0);                     // testing aid: jump ahead this many seconds
+  for (let i = 0; i < skip / TICK && !run.finished; i++) {
+    run.tick();
+    if (params.get('nudge') === 'secret' && Math.abs(run.t - 24) < TICK / 2) run.nudge('secret');
+    if (params.has('callback') && Math.abs(run.t - Number(params.get('callback'))) < TICK / 2) run.nudge('retreat');
+    const quiet = run.t < skip - 1.5;
+    for (const e of run.drain()) { view.handle(e, run, quiet); if (e.type === 'done') finishRun(e.result); }
   }
-  const dx = brain.target - p.x, step = 0.9 * dt;
-  hero.face(Math.sign(dx)); hero.play('walk');
-  if (Math.abs(dx) <= step) { p.x = brain.target; brain.walking = false; brain.wait = 3 + Math.random() * 2.5; hero.play('idle'); if (dx < 0) hero.face(1); }
-  else p.x += Math.sign(dx) * step;
+  if (!params.has('zoom')) { zoom = 0.05; zoomTo = 0.72; }
 }
-if (params.get('pose') === 'walk') { brain.wait = 0; }
+function finishRun(result) {
+  mode = 'report';
+  save.gold += result.loot.gold; save.gems += result.loot.gems; save.level = result.hero.level; save.xp = result.hero.xp; save.runs++;
+  for (const [k, v] of Object.entries(result.loot.materials)) save.materials[k] = (save.materials[k] || 0) + v;
+  if (result.kind === 'won') { const best = save.clears[level.id]; if (!best || result.total > best.total) save.clears[level.id] = { letter: result.letter, total: result.total, time: Math.round(result.time) }; }
+  storeSave();
+  hud.showReport(result, save);
+  playMusic('report');
+  if (result.kind === 'retreat') sfx('retreat');
+}
 
-// ── camera: mouse wheel zooms between the whole cross-section and a close view of the hero ──
-let zoom = clamp(Number(params.get('zoom') ?? 0.6), 0, 1), zoomTo = zoom;
-const mouse = { x: 0, y: 0 };
-window.addEventListener('wheel', (e) => { zoomTo = clamp(zoomTo - e.deltaY * 0.0012, 0, 1); }, { passive: true });
-window.addEventListener('pointermove', (e) => { mouse.x = e.clientX / window.innerWidth * 2 - 1; mouse.y = e.clientY / window.innerHeight * 2 - 1; });
-
-const focusPoint = new THREE.Vector3();
+let aside = 0;
+const mouse = { x: 0, y: 0 }, follow = new THREE.Vector3(level.start.x + 0.5, world.size.h - 2, 0), focusPoint = new THREE.Vector3(), v3 = new THREE.Vector3();
 function placeCamera(t, dt) {
-  zoom += (zoomTo - zoom) * Math.min(1, dt * 6);
-  const wideH = Math.max(cave.size.h * 0.9, cave.size.w / camera.aspect), closeH = 5.0;
+  zoom += (zoomTo - zoom) * Math.min(1, dt * 2.2);
+  const h = run ? run.hero : null;
+  if (h) { follow.x += (h.x - follow.x) * Math.min(1, dt * 4); follow.y += (Math.min(h.y, world.size.h + 0.5) - follow.y) * Math.min(1, dt * 4); }
+  const wideH = Math.max(world.size.h + 3, (world.size.w + 2) / camera.aspect), closeH = 5.2;
   const viewH = lerp(wideH, closeH, zoom), dist = viewH / (2 * Math.tan(rad(FOV / 2)));
-  const p = hero.group.position;
-  const tx = lerp(cave.centre.x, p.x + 0.7, zoom), ty = lerp(cave.centre.y + 0.6, p.y + 1.25, zoom);
-  const swayX = Math.sin(t * 0.21) * 0.3 + mouse.x * 0.6, swayY = Math.sin(t * 0.17 + 1) * 0.14 - mouse.y * 0.35;
+  aside += ((mode === 'report' ? viewH * camera.aspect * 0.27 : 0) - aside) * Math.min(1, dt * 2);     // step aside so the report card does not cover the adventurer
+  const tx = lerp(world.centre.x, follow.x + (h ? h.face * 0.5 : 0), zoom) + aside * zoom, ty = lerp(world.centre.y, follow.y + 1.2, zoom);
+  const swayX = Math.sin(t * 0.21) * 0.3 + mouse.x * 0.6 + (Math.random() - 0.5) * view.shake, swayY = Math.sin(t * 0.17 + 1) * 0.14 - mouse.y * 0.35 + (Math.random() - 0.5) * view.shake;
   camera.position.set(tx + swayX, ty + Math.sin(PITCH) * dist + swayY, Math.cos(PITCH) * dist);
   camera.lookAt(tx, ty, 0);
   camera.updateMatrixWorld();
-  focusPoint.set(p.x, p.y + 0.8, 0).project(camera);
+  focusPoint.set(follow.x, follow.y + 0.8, 0).project(camera);
   return clamp(focusPoint.y * 0.5 + 0.5, 0.2, 0.8);
 }
+const project = (x, y, z = 0) => { v3.set(x, y, z).project(camera); return [(v3.x * 0.5 + 0.5) * window.innerWidth, (-v3.y * 0.5 + 0.5) * window.innerHeight]; };
+
+// ── the player's hands ──
+// The cracked wall can be clicked to send the adventurer to look at it.
+function overSecretWall(cx, cy) {
+  if (!run || run.secret.state !== 'hidden' || !nudges || mode !== 'run') return false;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [wx, wy] of level.secret.wall) for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const p = project(wx + ox, wy + oy, 1.5); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
+  }
+  return cx > x0 - 8 && cx < x1 + 8 && cy > y0 - 8 && cy < y1 + 8;
+}
+window.addEventListener('wheel', (e) => { zoomTo = clamp(zoomTo - e.deltaY * 0.0012, 0, 1); }, { passive: true });
+window.addEventListener('pointermove', (e) => {
+  mouse.x = e.clientX / window.innerWidth * 2 - 1; mouse.y = e.clientY / window.innerHeight * 2 - 1;
+  document.body.style.cursor = hud.hover(e.clientX, e.clientY) || overSecretWall(e.clientX, e.clientY) ? 'pointer' : 'default';
+});
+window.addEventListener('pointerdown', (e) => {
+  const hit = hud.click(e.clientX, e.clientY);
+  if (hit) sfx('click');
+  if (hit === 'again') startRun();
+  else if (hit === 'retreat' && run) run.nudge('retreat');
+  else if (hit === 'nudges') { nudges = !nudges; save.nudges = nudges; storeSave(); if (run) run.allowNudges = nudges; }
+  else if (hit === 'speed') speed = speed >= 4 ? 1 : speed * 2;
+  else if (hit === 'mute') setMuted(!isMuted());
+  else if (!hit && overSecretWall(e.clientX, e.clientY) && run.nudge('secret')) { sfx('click'); sparks.burst(level.secret.wall[0][0] + 0.5, level.secret.wall[0][1] + 1, 1.6, [2.2, 2.0, 1.2], { count: 12, speed: 1.6, life: 0.6 }); }
+});
+window.addEventListener('keydown', (e) => {
+  if (mode === 'naming') { const name = hud.key(e); if (name) { save.name = name; storeSave(); sfx('click'); startRun(); } e.preventDefault(); return; }
+  if (e.key === 'm' || e.key === 'M') setMuted(!isMuted());
+  if (e.key === '1') speed = 1; if (e.key === '2') speed = 2; if (e.key === '3') speed = 4;
+});
 
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -106,27 +147,38 @@ function resize() {
   lens.setSize(); hud.resize(w, h);
 }
 window.addEventListener('resize', resize);
-hud.draw({ level: 1, place: 'Glowcap Hollow', name: 'Adventurer', hp: 30, hpMax: 30, attack: 4, weapon: 'slash', defence: 1, xp: 0, xpNext: 20, gold: 0 });
 resize();
 
-const lampAt = new THREE.Vector3();
-let last = performance.now(), t = Number(params.get('t') || 0);
+if (save.name) startRun(); else { mode = 'naming'; hud.askName(''); }
+
+// ── every frame ──
+let last = performance.now(), t = 0, talked = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-  think(dt);
-  hero.update(dt); slime.update(dt);
-  heroShadow.position.set(hero.group.position.x, hero.group.position.y + 0.02, 0);
-
-  hero.group.updateMatrixWorld(true);
-  hero.pixelToWorld(hero.meta.light[0], hero.meta.light[1], lampAt);
-  const flicker = 1 + 0.05 * Math.sin(t * 11.3) + 0.035 * Math.sin(t * 17.7 + 1.3) + 0.03 * Math.sin(t * 5.1 + 0.4);
-  lantern.position.set(lampAt.x, lampAt.y + 0.1, 0.55);
-  lantern.intensity = LAMP * flicker;
-  lanternHalo.position.set(lampAt.x, lampAt.y, 0.3); lanternHalo.material.opacity = 0.14 * flicker;
-
+  if (mode === 'run' && run) {
+    if (view.freeze > 0 && speed === 1) view.freeze -= dt;          // a held breath when a blow lands
+    else {
+      acc += dt * speed;
+      while (acc >= TICK && !run.finished) {
+        run.tick(); acc -= TICK;
+        for (const e of run.drain()) { view.handle(e, run); if (e.type === 'done') finishRun(e.result); }
+      }
+    }
+  }
+  if (run) view.frame(run, mode === 'run' ? clamp(acc / TICK, 0, 1) : 1, dt, t);
+  // a glint on the cracked wall now and then, so a watchful player may think to click it
+  if (mode === 'run' && nudges && run.secret.state === 'hidden' && Math.random() < dt * 1.4) {
+    const [wx, wy] = level.secret.wall[Math.floor(Math.random() * level.secret.wall.length)];
+    sparks.burst(wx + 0.5, wy + 0.5, 1.6, [2.4, 2.2, 1.4], { count: 1, speed: 0.3, up: 0.2, gravity: 0, life: 0.7, spread: 0.8 });
+  }
+  sparks.update(dt);
   const focusY = placeCamera(t, dt);
-  cave.update(t, renderer.domElement.height, FOV);
+  world.update(t, renderer.domElement.height, FOV);
   lens.render(scene, camera, focusY, lerp(0.3, 0.17, zoom));
+
+  hud.draw(dt, { project, running: !!run && mode !== 'naming', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed, nudges, muted: isMuted() });
+  if (hud.bubble && hud.bubble.typed > talked + 2) { talked = hud.bubble.typed; sfx('talk'); } else if (!hud.bubble || hud.bubble.typed < talked) talked = 0;
+  if (hud.reportSound) { sfx(hud.reportSound); hud.reportSound = null; }
   window.__frames = (window.__frames || 0) + 1;
   requestAnimationFrame(frame);
 }
