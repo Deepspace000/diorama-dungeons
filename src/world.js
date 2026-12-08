@@ -389,6 +389,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   const sun = new THREE.SpotLight(0xbcd6ff, daylight ? 320 : 0, 0, 0.2, 0.85, 2);
   sun.position.set(sx, H + 6, 0.6); sun.target.position.set(sx + 0.2, H - 9, 0);
   sun.castShadow = daylight; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002;
+  sun.shadow.autoUpdate = false; let sunTurn = 0;            // daylight shadows hardly move: redraw them now and then
   group.add(sun, sun.target);
   const rayTex = softTex('fx/ray.png'), rays = [];
   for (const [dx, dz, w, o] of [[0, 0.3, 1.9, 0.3], [0.25, -0.5, 1.5, 0.22], [-0.2, 0.9, 1.3, 0.16]]) {
@@ -463,6 +464,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
       return out;
     },
     update(t, viewHeightPx, fovDeg) {
+      if (daylight && sunTurn++ % 6 === 0) sun.shadow.needsUpdate = true;
       for (const h of haloSprites) h.s.material.opacity = 0.09 * (0.82 + 0.18 * Math.sin(t * h.speed + h.phase));
       rays.forEach(({ m, o }, i) => { m.material.opacity = o * (0.8 + 0.2 * Math.sin(t * 0.4 + i * 2.1)); });
       for (const m of mists) { m.s.position.x = m.x + Math.sin(t * m.speed + m.phase) * 2.2; m.s.material.opacity = m.o * (0.7 + 0.3 * Math.sin(t * 0.31 + m.phase * 2)); }

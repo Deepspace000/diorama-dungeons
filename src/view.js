@@ -40,6 +40,7 @@ export class RunView {
     this.lantern.castShadow = true; this.lantern.shadow.mapSize.set(1024, 1024);
     this.lantern.shadow.bias = -0.004; this.lantern.shadow.normalBias = 0.03; this.lantern.shadow.radius = 4;
     this.lantern.shadow.camera.near = 0.1; this.lantern.shadow.camera.far = 18;
+    this.lantern.shadow.autoUpdate = false; this.shadowTurn = 0;       // its shadows are redrawn every other frame: six views of the whole floor is the dearest thing on screen
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex('fx/halo.png'), color: 0xffb46a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.14 }));
     this.halo.scale.setScalar(3.2);
     this.root.add(this.hero.group, this.heroShadow, this.slash.group, this.lantern, this.halo);
@@ -138,6 +139,7 @@ export class RunView {
     const flicker = 1 + 0.05 * Math.sin(t * 11.3) + 0.035 * Math.sin(t * 17.7 + 1.3) + 0.03 * Math.sin(t * 5.1 + 0.4);
     this.lantern.position.set(this.lampAt.x, this.lampAt.y + 0.1, 0.55);
     this.lantern.intensity = LAMP * flicker * (h.state === 'down' ? 0.35 : 1);
+    if (this.shadowTurn++ % 2 === 0) this.lantern.shadow.needsUpdate = true;
     this.halo.position.set(this.lampAt.x, this.lampAt.y, 0.3); this.halo.material.opacity = 0.14 * flicker;
 
     if (this.slash.group.visible) { this.slash.update(dt); if (this.slash.ended) this.slash.group.visible = false; }

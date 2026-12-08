@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { pixelTex, softTex, PX } from './assets.js';
 import { rng } from './sim/rng.js';
-import { bevelBoxTris } from './world.js';
+import { bevelBoxTris, takesBakedLight } from './world.js';
 import { PixelSprite } from './sprite.js';
 
 export const YAW = Math.PI / 4;              // the camera looks along the diagonal of the island
@@ -23,7 +23,30 @@ function plainBoxTris(w, h, d) {
 
 // Gathers bricks by surface and joins each surface into one mesh.
 export class Bricks {
-  constructor(rand) { this.rand = rand; this.buckets = new Map(); }
+  constructor(rand) { this.rand = rand; this.buckets = new Map(); this.glows = []; this.near = new Map(); this.far = []; }
+  // A lamp whose light is worked out once, when the bricks are built, and stored in them. A town
+  // has dozens of small coloured lamps; lit this way they cost nothing while the game runs.
+  glow(color, x, y, z, power, range) {
+    const c = new THREE.Color(color), L = { x, y, z, r: c.r * power, g: c.g * power, b: c.b * power, range };
+    this.glows.push(L);
+    if (range > 16) { this.far.push(L); return; }             // the big washes reach everything
+    for (let gx = Math.floor((x - range) / 8); gx <= Math.floor((x + range) / 8); gx++) for (let gz = Math.floor((z - range) / 8); gz <= Math.floor((z + range) / 8); gz++) {
+      const k = gx * 1000 + gz; if (!this.near.has(k)) this.near.set(k, []); this.near.get(k).push(L);
+    }
+  }
+  // Stored light arriving at a point that faces a given way. wrap: lit from both sides, for flat sprites.
+  lightAt(x, y, z, nx, ny, nz, out, wrap = false) {
+    out[0] = out[1] = out[2] = 0;
+    for (const list of [this.far, this.near.get(Math.floor(x / 8) * 1000 + Math.floor(z / 8))]) for (const L of list || []) {
+      const dx = L.x - x, dy = L.y - y, dz = L.z - z, d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > L.range * L.range) continue;
+      const d = Math.sqrt(d2) || 0.001; let facing = (nx * dx + ny * dy + nz * dz) / d;
+      if (wrap) facing = Math.abs(facing) * 0.7 + 0.3; else if (facing <= 0) continue;
+      const w = d / L.range, k = facing * Math.pow(Math.max(0, 1 - w * w * w * w), 2) / Math.max(Math.pow(d, 1.6), 0.01);
+      out[0] += L.r * k; out[1] += L.g * k; out[2] += L.b * k;
+    }
+    return out;
+  }
   // o.plain: a simple box with square edges, a quarter of the work, for blocks nobody sees closely
   add(mat, cx, cy, cz, w, h, d, o = {}) {
     const tint = o.tint || [1, 1, 1], uo = Math.floor(this.rand() * 64) / 64, vo = Math.floor(this.rand() * 64) / 64;
@@ -46,8 +69,13 @@ export class Bricks {
       geo.setAttribute('uv', new THREE.InterleavedBufferAttribute(buf, 2, 6));
       geo.setAttribute('color', new THREE.InterleavedBufferAttribute(buf, 3, 8));
       const flat = name.startsWith('#');        // '#rrggbb' is a plain colour, anything else a surface in assets/blocks
-      const mat = new THREE.MeshStandardMaterial(flat ? { color: name, vertexColors: true, roughness: 0.9, ...(extra[name] || {}) }
+      let mat = new THREE.MeshStandardMaterial(flat ? { color: name, vertexColors: true, roughness: 0.9, ...(extra[name] || {}) }
         : { map: pixelTex(`blocks/${name}.png`), normalMap: pixelTex(`blocks/${name}_n.png`, { srgb: false }), normalScale: new THREE.Vector2(0.8, 0.8), vertexColors: true, roughness: 0.92 });
+      if (this.glows.length) {                               // store the lamps' light at every corner
+        const n = data.length / 11, baked = new Float32Array(n * 3), lit = [0, 0, 0];
+        for (let i = 0; i < n; i++) { const o = i * 11; this.lightAt(data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4], data[o + 5], lit); baked.set(lit, i * 3); }
+        geo.setAttribute('baked', new THREE.BufferAttribute(baked, 3)); mat = takesBakedLight(mat, true);
+      }
       const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh);
     }
   }
@@ -302,10 +330,9 @@ export function buildTown() {
   for (const [x, z, c] of patches) for (let i = 0; i < 4; i++) mushroom(x + (rand() - 0.5) * 1.2, z + (rand() - 0.5) * 1.2, c, 0.7 + rand() * 1.1);
   // crystals growing out of the rock above the cave, and beside the boarded mine
   for (const [x, y, z, c, hgt] of [[hx - 1.8, 3, hz - 0.4, CYAN, 1.3], [hx - 1.2, 3, hz + 0.4, CYAN, 0.9], [hx - 2.4, 3, hz + 0.6, VIOLET, 1.0], [hx - 0.6, 2, hz - 1.6, CYAN, 0.7], [mx + 0.2, 2, mz - 0.6, PINK, 1.0], [mx + 1.0, 2, mz - 0.1, PINK, 0.7]]) B.add(c, x, y + hgt / 2, z, 0.22, hgt, 0.22, { gap: 0, bevel: 0.07 });
-  B.build(group, glow);
-
   // ── fittings drawn as sprites ──
-  const fitting = (id, x, y, z, turnY, glowAmount = 2.4) => { const s = new PixelSprite(id, { glow: glowAmount }); s.group.position.set(x, y, z); s.group.rotation.y = turnY; s.mesh.castShadow = false; group.add(s.group); return s; };
+  const fittings = [];
+  const fitting = (id, x, y, z, turnY, glowAmount = 2.4) => { const s = new PixelSprite(id, { glow: glowAmount }); s.group.position.set(x, y, z); s.group.rotation.y = turnY; s.mesh.castShadow = false; group.add(s.group); fittings.push(s); return s; };
   fitting('door', tx + 2.5, 0, tz + T.d + 0.06, 0, 0);
   fitting('window', tx + 0.9, 1.0, tz + T.d + 0.06, 0); fitting('window', tx + 4.5, 1.0, tz + T.d + 0.06, 0);
   fitting('window', tx + T.w + 0.06, 1.0, tz + 1.2, Math.PI / 2); fitting('window', tx + T.w + 0.06, 1.0, tz + 3.7, Math.PI / 2);
@@ -316,26 +343,33 @@ export function buildTown() {
   const sun = new THREE.DirectionalLight(0xffb27a, 3.0);
   sun.position.set(W / 2 - 16, 22, D / 2 + 23); sun.target.position.set(W / 2, 0, D / 2);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.05;
+  sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;      // nothing that casts a shadow here moves: draw the shadows once
   Object.assign(sun.shadow.camera, { left: -56, right: 56, top: 42, bottom: -42, near: 1, far: 130 });
   group.add(sun, sun.target, new THREE.HemisphereLight(0x9aa6ff, 0x4a3668, 1.5));
-  const lamp = (hex, x, y, z, power, reach) => { const l = new THREE.PointLight(hex, power, reach, 1.6); l.position.set(x, y, z); group.add(l); return l; };
+  // Only the fire is a live light (it flickers). Every other lamp is stored in the bricks.
+  const lamp = (hex, x, y, z, power, reach) => B.glow(hex, x, y, z, power, reach);
+  const live = (hex, x, y, z, power, reach) => { const l = new THREE.PointLight(hex, power, reach, 1.6); l.position.set(x, y, z); group.add(l); return l; };
   lamp(0xffb060, tx + 2.7, 1.3, tz + T.d + 1.0, 11, 8); lamp(0xffb060, tx + T.w + 1.0, 1.3, tz + 2.5, 9, 8);
   lamp(0xffc070, posts[0][0] + 0.5, 2.0, posts[0][1] + 0.3, 7, 8);
   lamp(0x2dffc8, hx + 1.6, 0.9, hz + 0.5, 14, 9);
-  const fireLight = lamp(0xff9a40, fire.x, 0.9, fire.z, 14, 10);
+  const fireLight = live(0xff9a40, fire.x, 0.9, fire.z, 14, 10);
   // the mushroom patches, crystals, lamp posts and ponds light the ground around them
   const haloTex = softTex('fx/halo.png');
   const halo = (hex, x, y, z, size, strength = 0.055) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: hex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: strength })); s.position.set(x, y, z); s.scale.setScalar(size); group.add(s); };
   for (const [x, z, c] of patches) halo(c, x, 0.6, z, 3.2);
-  for (const [x, z, c] of patches.filter((q, i) => i % 4 === 0).slice(0, 8)) lamp(c, x, 0.7, z, 7, 6.5);
-  for (const [lx, lz] of posts.slice(1)) halo(0xffb060, lx + 0.5, 2.0, lz, 3.4, 0.07);
-  for (const [lx, lz] of lanterns) halo(0xffb060, lx, 0.5, lz, 2.2, 0.09);
+  for (const [x, z, c] of patches) lamp(c, x, 0.7, z, 7, 6.5);
+  for (const [lx, lz] of posts.slice(1)) { halo(0xffb060, lx + 0.5, 2.0, lz, 3.4, 0.07); lamp(0xffc070, lx + 0.5, 2.0, lz + 0.3, 6, 7); }
+  for (const [lx, lz] of lanterns) { halo(0xffb060, lx, 0.5, lz, 2.2, 0.09); lamp(0xffb060, lx, 0.55, lz, 2.4, 4); }
   for (const p of ponds) halo(0x49c8ff, p.x, 0.3, p.z, 5.5, 0.05);
-  for (const p of ponds.slice(0, 3)) lamp(0x49c8ff, p.x, 0.8, p.z, 8, 7);
+  for (const p of ponds) lamp(0x49c8ff, p.x, 0.8, p.z, 7, 7);
   lamp(0x49c8ff, hx - 1.6, 4.4, hz, 9, 8); halo(0x49c8ff, hx - 1.6, 4.0, hz, 4); halo(0x2dffc8, hx + 1.6, 1.0, hz + 0.5, 4.5); halo(0xffb060, tx + 3, 1.4, tz + T.d + 0.8, 6); halo(0xff9a40, fire.x, 0.8, fire.z, 4);
   // broad washes of colour from beyond the edges, as the dungeons have
   lamp(0x7a5cff, -4, 9, D / 2, 150, 60); lamp(0xff4f9a, W + 4, 9, D / 2 - 4, 140, 60); lamp(0x22e0c8, W * 0.3, 8, D + 6, 120, 56); lamp(0x49a8ff, W * 0.72, 8, D + 6, 110, 56);
   for (const f of field) { lamp(f.glow, f.x + 0.5, 0.9, f.z + 2.5, 11, 7); halo(f.glow, f.x + 0.5, 1.0, f.z + 2.4, 3.6); }
+  B.build(group, glow);
+  // sprites take the same stored light, softened as the lantern's is in the dungeons
+  const spriteLight = (x, y, z, out) => { B.lightAt(x, y, z, 0, 0, 1, out, true); const k = 0.7 / (1 + 0.3 * Math.max(out[0], out[1], out[2])); out[0] *= k; out[1] *= k; out[2] *= k; return out; };
+  for (const s of fittings) s.setLight(spriteLight(s.group.position.x, s.group.position.y + 0.6, s.group.position.z, [0, 0, 0]));
 
   // fireflies
   const N = 260, pos = new Float32Array(N * 3), seed = new Float32Array(N * 3);
@@ -364,7 +398,7 @@ export function buildTown() {
     ],
     // where adventurers stand about, the way to each dungeon's mouth by dungeon number, and the way in from the road
     spots: [[fire.x - 1.1, fire.z - 0.9], [fire.x + 1.2, fire.z - 1.0], [fire.x - 0.9, fire.z + 1.2], [fire.x + 1.4, fire.z + 0.8], [hub[0] + 0.3, hub[1] - 1.2]],
-    wayToCave: ways[1], ways, roadIn: roadOut.slice().reverse(),
+    wayToCave: ways[1], ways, roadIn: roadOut.slice().reverse(), spriteLight,
     update(t, dt, viewHeightPx, fovDeg) {
       flame.update(dt);
       fireLight.intensity = 11 * (1 + 0.08 * Math.sin(t * 12.1) + 0.06 * Math.sin(t * 19.3 + 1) + 0.05 * Math.sin(t * 5.3));

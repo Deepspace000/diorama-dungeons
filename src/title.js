@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { buildTown, YAW } from './town.js';
 import { loadSprites } from './sprite.js';
 import { Lens } from './post.js';
+import { Governor } from './pace.js';
 import { Hud, drawText, textWidth, wrapText } from './hud.js';
 import { webDesk } from './webdesk.js';
 import { sfx, setMuted, isMuted } from './audio.js';
@@ -16,7 +17,7 @@ const desk = window.desk || webDesk(), desktop = !!window.desk;
 
 // ── the picture behind the menu: the town, seen from a little further off, drifting ──
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.15;
@@ -24,7 +25,7 @@ const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a0818);
 const FOV = 20, PITCH = rad(34), camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 5, 400);
 await loadSprites(['door', 'window', 'sign', 'fire']);
 const town = buildTown(); scene.add(town.group);
-const lens = new Lens(renderer, { flat: true }), hud = new Hud(document.getElementById('hud'));
+const lens = new Lens(renderer, { flat: true }), governor = new Governor(renderer, lens), hud = new Hud(document.getElementById('hud'));
 
 let state = await desk.state();
 if (state.settings.muted || params.has('mute')) setMuted(true);
@@ -121,6 +122,7 @@ window.addEventListener('resize', resize); resize();
 
 let last = performance.now(), t = 0;
 function frame(now) {
+  governor.frame((now - last) / 1000);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
   const viewH = Math.max(town.view * 0.8, town.view * 1.45 / camera.aspect), dist = viewH / (2 * Math.tan(rad(FOV / 2)));
   const tx = town.centre.x + Math.sin(t * 0.05) * 7, tz = town.centre.z + Math.cos(t * 0.04) * 4;                 // a slow drift across the island

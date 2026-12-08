@@ -11,11 +11,13 @@ import { webDesk } from './webdesk.js';
 import { DungeonRun, TICK, MOBS, heroStats } from './sim/run.js';
 import { CREATURE, CAST, KNOW_AT } from './sim/gear.js';
 import { moraleChange, LOOKS } from './game/state.js';
+import { conduct } from './game/conduct.js';
 import { buildWorld } from './world.js';
 import { loadSprites } from './sprite.js';
 import { RunView } from './view.js';
 import { Sparks } from './fx.js';
 import { Lens } from './post.js';
+import { Governor } from './pace.js';
 import { Hud } from './hud.js';
 import { sfx, setMuted, isMuted, playMusic } from './audio.js';
 
@@ -32,7 +34,7 @@ const framed = (() => { try { return window.parent !== window && !!window.parent
 // ── the picture ──
 const canvas = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping }[params.get('tone')] || THREE.NeutralToneMapping;
@@ -50,7 +52,7 @@ const levelId = record ? record.levelId : Number(params.get('dungeon') || 1);
 const level = getLevel(levelId);
 await loadSprites([...Array.from({ length: LOOKS }, (_, i) => (i ? 'hero' + (i + 1) : 'hero')), 'slime', 'slimelet', 'bat', 'spider', 'boss', 'beetle', 'sporeling', 'bossBeetle', 'bossBat', 'bossSpider', 'bossSpore',
   'chest', 'cocoon', 'spring', 'slash', 'glowcap', 'vein', 'fire']);
-const lens = new Lens(renderer);
+const lens = new Lens(renderer), governor = new Governor(renderer, lens);
 const hud = new Hud(document.getElementById('hud'));
 const sparks = new Sparks(scene);
 const view = new RunView(scene, sparks, hud);
@@ -184,6 +186,7 @@ function finishRun(result) {
   }
   // what else is worth knowing about how it went
   const notes = [], left = result.left || { materials: {} }, things = [left.gold ? `${left.gold} gold` : '', left.gems ? `${left.gems} gem${left.gems > 1 ? 's' : ''}` : '', ...Object.entries(left.materials).map(([k, v]) => `${v} ${k}`)].filter(Boolean);
+  notes.push({ text: conduct(result, run.hero), color: '#5a3a7a' });          // a remark on their behaviour, as on a school report
   // carried home, or called back: what was kept, and what was gained all the same
   const found = result.found || { gold: 0, gems: 0, materials: {} }, plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   if (result.kind === 'failed') {
@@ -314,6 +317,7 @@ else { mode = 'naming'; hud.askName(''); }
 // ── every frame ──
 let last = performance.now(), t = 0, talked = 0;
 function frame(now) {
+  governor.frame((now - last) / 1000);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
   let alpha = 1;
   if (mode === 'run' && run) {

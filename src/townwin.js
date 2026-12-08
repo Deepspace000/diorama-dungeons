@@ -8,6 +8,7 @@ import { loadSprites, PixelSprite } from './sprite.js';
 import { softTex } from './assets.js';
 import { Sparks } from './fx.js';
 import { Lens } from './post.js';
+import { Governor } from './pace.js';
 import { Hud, drawText, textWidth, wrapText, drawIcon, drawSlot } from './hud.js';
 import { DUNGEONS, sizeFeel } from './levels.js';
 import { PITCHES, POSTER_STYLE, STRENGTHS } from './game/posters.js';
@@ -37,7 +38,7 @@ const desk = params.has('sample') ? { state: async () => sample, onChange() {}, 
 
 // ── the picture ──
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -57,7 +58,7 @@ scene.add(town.group, inside.group);
 let place = params.get('place') === 'inside' ? 'inside' : 'outside', fade = 0;      // which of the two you are looking at
 const sitesNow = () => (place === 'inside' ? inside.sites : town.sites);
 function go(where) { place = where; fade = 1; chosen = null; hover = null; pan.set(0, 0, 0); zoomTo = 1; sfx('thud'); }
-const lens = new Lens(renderer, { flat: true });
+const lens = new Lens(renderer, { flat: true }), governor = new Governor(renderer, lens);
 const sparks = new Sparks(scene);
 const blobTex = softTex('fx/blob.png');
 
@@ -71,7 +72,7 @@ const free = (h, now) => !h.runId && !(h.doing && h.doing.until > now && (h.doin
 // ── adventurers standing about, leaving and coming home ──
 const TAVERN_TALK = ['Good stew tonight.', 'My boots are finally dry.', 'Any work going?', 'Best fire for miles.', 'I could sleep for a week.', 'Who snores? Somebody snores.'];
 const HOME_AGAIN = { won: ['Back in one piece.', 'That went well.', 'Told you I would be back.'], failed: ['Do not ask.', 'I need a bed. Now.'], retreat: ['Good call, pulling me out.', 'Another day, then.'] };
-const actors = new Map();
+const actors = new Map(), lightBuf = [0, 0, 0], noLight = [0, 0, 0];
 const right = new THREE.Vector3(Math.cos(YAW), 0, -Math.sin(YAW));        // which way is "right" on screen, on the ground
 function freeSpot(but) {
   const taken = [...actors.values()].filter((a) => a !== but && a.spot !== undefined).map((a) => a.spot);
@@ -137,6 +138,7 @@ function moveActors(dt) {
     const lying = indoors && abed;                           // flat on the bed, head to the pillow
     if (lying) { s.group.rotation.set(-1.15, 0, 0, 'YXZ'); s.mesh.rotation.z = Math.PI / 2; } else { s.group.rotation.set(-0.3, YAW, 0, 'YXZ'); s.mesh.rotation.z = 0; }
     if (lying && Math.random() < dt * 2.2) sparks.burst(ix - 0.8, 1.0, iz, [0.5, 2.2, 1.2], { count: 1, speed: 0.25, up: 0.8, gravity: -0.4, life: 1.3, spread: 0.5 });      // mending
+    if (!indoors && a.shown) s.setLight(town.spriteLight(a.sx, 0.8, a.sz, lightBuf)); else if (indoors) s.setLight(noLight);      // out of doors they stand in the stored lamplight
     s.group.visible = a.shown; a.shadow.visible = a.shown && !lying;
     s.group.position.set(a.sx, lying ? 0.68 : 0, a.sz); a.shadow.position.set(a.sx, 0.03, a.sz);
     s.update(dt);
@@ -564,8 +566,13 @@ desk.onChange((s) => { state = s; sync(false); });
 sync(true);
 
 let last = performance.now(), t = 0, smoke = 0;
+let turn = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  requestAnimationFrame(frame);
+  // with a dungeon open in a frame on top, the town only needs drawing now and then: the run is what is being watched
+  if (frames.size && turn++ % 4) return;
+  if (!frames.size) governor.frame((now - last) / 1000);
+  const dt = Math.min(frames.size ? 0.2 : 0.05, (now - last) / 1000); last = now; t += dt;
   moveActors(dt);
   smoke -= dt;
   if (smoke <= 0) { smoke = 0.22; sparks.burst(town.chimney.x, town.chimney.y, town.chimney.z, [0.42, 0.4, 0.5], { count: 1, speed: 0.25, up: 1.0, gravity: -0.35, life: 3.2, spread: 0.2, size: 3 }); }
@@ -576,6 +583,5 @@ function frame(now) {
   lens.render(scene, camera, place === 'inside' ? 0.5 : 0.52, place === 'inside' ? 0.24 : 0.15);
   hud.drawTown(dt, { state, now: Date.now(), chosen, hover, muted: isMuted() });
   window.__frames = (window.__frames || 0) + 1;
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
