@@ -391,8 +391,10 @@ class TownHud extends Hud {
         const face = portraits[hero.look]; c.imageSmoothingEnabled = false; if (face && face.complete) c.drawImage(face, 8, 2, 12, 11, tx + Math.round(tw * prog) - 6, ty - 9, 12, 11);
       } else drawText(c, hero && hero.last ? `${hero.name} is home: ${hero.last.kind === 'won' ? 'grade ' + hero.last.letter : hero.last.kind === 'failed' ? 'limped back' : 'called back'}` : 'Home again', bx0 + 5, my + 6, '#cfc8e8');
       let mx = bx0 + 5;
-      if (rec) { mx += this.button(`mini:open:${id}`, 'Open', mx, my + 44) + 3; mx += this.button(`mini:side:${id}`, 'Side', mx, my + 44) + 3; }
+      if (rec || frames.has(id)) mx += this.button(`mini:open:${id}`, rec ? 'Open' : 'Report card', mx, my + 44) + 3;
+      if (rec) mx += this.button(`mini:side:${id}`, 'Side', mx, my + 44) + 3;
       this.button(`mini:shut:${id}`, 'x', bx0 + bw - 5 - textWidth('x') - 8, my + 44);
+      this.buttons.push({ id: rec || frames.has(id) ? `mini:open:${id}` : 'nothing', x: bx0, y: my, w: bw, h: 60 });      // a click anywhere on it opens it
       my += 66;
     }
     const mw = this.button('mute', view.muted ? '♪ off' : '♪ on', W - 6 - textWidth(view.muted ? '♪ off' : '♪ on') - 8, 5);
@@ -799,7 +801,7 @@ window.addEventListener('pointerdown', async (e) => {
   else if (what === 'send') { const out = await desk.send(Number(a), Number(b), false, chosen && chosen.id === 'where' ? chosen.with || [] : []); if (out) openFrame(out.rec.id); chosen = null; }       // the run opens in a frame inside this window
   else if (what === 'with') { if (chosen) { const id = Number(a), list = chosen.with || []; chosen.with = list.includes(id) ? list.filter((q) => q !== id) : [...list, id]; } }      // someone to go along, or not after all
   else if (what === 'dismiss') { if (await desk.act('dismiss', Number(a))) { sfx('thud'); chosen = null; } }
-  else if (what === 'mini') { const id = Number(b); if (a === 'shut') { minis.delete(id); layout(); } else openFrame(id, a === 'side' ? 'dock' : 'float'); }
+  else if (what === 'mini') { const id = Number(b); if (a === 'shut') { minis.delete(id); const f = frames.get(id); if (f) f.shut(); else layout(); } else openFrame(id, a === 'side' ? 'dock' : 'float'); }
   else if (what === 'watch') openFrame(Number(a));
   else if (what === 'hire') { const h = await desk.hire(Number(a)); if (h) { sfx('chime'); chosen = null; } }
   else if (what === 'pick') chosen = { id: 'where', name: 'Where to?', heroId: Number(a), at: town.sites[0].at };
@@ -838,9 +840,11 @@ if (params.has('sheet')) chosen = { id: 'sheet', name: 'Kit', heroId: Number(par
 if (params.has('where')) chosen = { id: 'where', name: 'Where to?', heroId: Number(params.get('where')) || state.heroes[0].id, at: town.sites[0].at, with: (params.get('with') || '').split(',').filter(Boolean).map(Number) };
 
 // ── dungeon runs, shown inside this window ──
-// A run opens in a frame over the town. It can float (drag it by its bar, pull its corner),
+// A run opens in a frame over the town. It can float (drag it by its bar, pull any corner or side),
 // fill the window, sit small down the right-hand side, or be minimised to a box of facts with
-// a progress bar and no picture at all. Closing it never stops the run.
+// a progress bar and no picture at all. A minimised one also has a tab along the foot of the window,
+// which nothing can cover; its page is kept, so its report card is still there after the run.
+// Closing it never stops the run.
 const frames = new Map(), minis = new Map(); let topZ = 10, miniTop = 34;
 const runTitle = (rec) => { const n = (rec.mates || []).length; return `${rec.hero.name}${n === 1 ? ` and ${rec.mates[0].name}` : n ? ` and ${n} others` : ''} in ${DUNGEONS[rec.levelId].name}`; };
 const dockSize = () => { const w = Math.max(250, Math.min(430, Math.round(window.innerWidth * 0.29))); return [w, Math.round(w * 0.6) + 24]; };
@@ -849,45 +853,78 @@ function layout() {                                        // docked frames go d
   // as many as five: they shrink to fit, and go two abreast only when they would get too small to watch
   let cols = 1, rows = Math.max(1, docked), dh = Math.min(dh0, Math.floor(room / rows) - 6);
   if (dh < 125 && docked > 3) { cols = 2; rows = Math.ceil(docked / 2); dh = Math.min(dh0, Math.floor(room / rows) - 6); }
-  const dw = Math.min(dw0, Math.round((dh - 24) / 0.6)); let n = 0;
+  const dw = Math.min(dw0, Math.round((dh - 24) / 0.6)), keep = (v, lo, hi) => Math.max(lo, Math.min(hi, v)); let n = 0;
   for (const box of frames.values()) {
-    if (box.mode === 'dock') { Object.assign(box.style, { left: window.innerWidth - (cols - n % cols) * (dw + 6) + 'px', top: 44 + Math.floor(n / cols) * (dh + 6) + 'px', width: dw + 'px', height: dh + 'px', resize: 'none' }); n++; }
-    else if (box.mode === 'max') Object.assign(box.style, { left: '0px', top: '0px', width: window.innerWidth + 'px', height: window.innerHeight + 'px', resize: 'none' });
-    else Object.assign(box.style, { left: box.float.left + 'px', top: box.float.top + 'px', width: box.float.width + 'px', height: box.float.height + 'px', resize: 'both' });
+    box.classList.toggle('min', box.mode === 'min'); box.classList.toggle('max', box.mode === 'max');
+    if (box.mode === 'min') continue;
+    const f = box.float; f.left = keep(f.left, 60 - f.width, window.innerWidth - 60); f.top = keep(f.top, 0, Math.max(0, window.innerHeight - 30));      // never lost off the edge when the game's own window shrinks
+    if (box.mode === 'dock') { Object.assign(box.style, { left: window.innerWidth - (cols - n % cols) * (dw + 6) + 'px', top: 44 + Math.floor(n / cols) * (dh + 6) + 'px', width: dw + 'px', height: dh + 'px' }); n++; }
+    else if (box.mode === 'max') Object.assign(box.style, { left: '0px', top: '0px', width: window.innerWidth + 'px', height: window.innerHeight + 'px' });
+    else Object.assign(box.style, { left: box.float.left + 'px', top: box.float.top + 'px', width: box.float.width + 'px', height: box.float.height + 'px' });
     box.side.textContent = box.mode === 'dock' ? '<' : '>'; box.side.title = box.mode === 'dock' ? 'Float again' : 'Small, at the side';
     box.big.textContent = box.mode === 'max' ? '-' : '+'; box.big.title = box.mode === 'max' ? 'Back to a window' : 'Fill the window';
   }
   miniTop = docked ? 44 + rows * (dh + 6) : 44;
+  tabs();
 }
+// the tabs for minimised runs: press one and its window is back as it was
+const tabBar = document.getElementById('tabs'); let tabsNow = '';
+function tabs() {
+  const list = [...minis.keys()].map((id) => { const rec = state.runs.find((r) => r.id === id), box = frames.get(id); return { id, box, home: !rec, text: rec ? runTitle(rec) : box ? `${box.who} is home: report card` : '' }; }).filter((q) => q.text);
+  const key = JSON.stringify(list.map((q) => [q.id, q.text])); if (key === tabsNow) return; tabsNow = key;
+  tabBar.replaceChildren(...list.map((q) => { const b = document.createElement('button'); b.textContent = q.text; b.title = 'Open this window again'; if (q.home) b.className = 'home'; b.addEventListener('click', () => { sfx('click'); openFrame(q.id); }); return b; }));
+}
+for (const type of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) tabBar.addEventListener(type, (e) => e.stopPropagation());
 function setMode(box, mode) {
   if (box.mode === 'float') box.float = { left: box.offsetLeft, top: box.offsetTop, width: box.offsetWidth, height: box.offsetHeight };       // remember where it was floating
   box.mode = mode; box.style.zIndex = ++topZ; layout();
 }
 function openFrame(runId, mode = 'float') {
   minis.delete(runId);
-  const had = frames.get(runId); if (had) { setMode(had, mode === 'float' ? had.mode : mode); return; }
+  const had = frames.get(runId); if (had) { setMode(had, mode !== 'float' ? mode : had.mode === 'min' ? had.was : had.mode); return; }
   const rec = state.runs.find((r) => r.id === runId), n = [...frames.values()].filter((b) => b.mode === 'float').length, W = window.innerWidth, H = window.innerHeight;
   const make = (tag, cls, text, title) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (title) e.title = title; return e; };
   const box = make('div', 'runframe'), bar = make('div', 'bar'), name = make('span'), tools = make('span', 'tools'), frame = make('iframe');
   const small = make('button', '', '_', 'Minimise: just the facts'), side = make('button'), big = make('button'), shut = make('button', 'shut', 'x', 'Close (the run carries on)');
   const bw = Math.max(320, Math.min(720, Math.round(W * 0.5))), bh = Math.max(230, Math.min(470, Math.round(H * 0.56)));
-  Object.assign(box, { mode, side, big, float: { width: bw, height: bh, left: Math.max(4, Math.min(W - bw - 6, Math.round(W * 0.4) + n * 26)), top: Math.max(4, Math.min(H - bh - 6, 40 + n * 26)) } });
+  Object.assign(box, { mode, side, big, who: rec ? rec.hero.name : 'Your adventurer', float: { width: bw, height: bh, left: Math.max(4, Math.min(W - bw - 6, Math.round(W * 0.4) + n * 26)), top: Math.max(4, Math.min(H - bh - 6, 40 + n * 26)) } });
   name.textContent = rec ? runTitle(rec) : 'A dungeon run';
   frame.src = new URL(`./dungeon.html?run=${runId}` + (params.get('slot') ? `&slot=${params.get('slot')}` : ''), location.href).href;
   tools.append(small, side, big, shut); bar.append(name, tools); box.append(bar, frame); document.body.append(box); frames.set(runId, box);
   const idOf = () => [...frames].find(([, v]) => v === box)[0];
   const close = () => { box.remove(); frames.delete(idOf()); layout(); };
   shut.addEventListener('click', close);
-  small.addEventListener('click', () => { const id = idOf(); close(); minis.set(id, {}); layout(); });
+  small.addEventListener('click', () => { const was = box.mode; minis.set(idOf(), {}); setMode(box, 'min'); box.was = was; });
   side.addEventListener('click', () => setMode(box, box.mode === 'dock' ? 'float' : 'dock'));
   big.addEventListener('click', () => setMode(box, box.mode === 'max' ? 'float' : 'max'));
   bar.addEventListener('dblclick', (e) => { if (e.target === bar || e.target === name) setMode(box, box.mode === 'max' ? 'float' : 'max'); });
   for (const type of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) box.addEventListener(type, (e) => e.stopPropagation());      // none of this is a click on the town
   box.addEventListener('pointerdown', () => { box.style.zIndex = ++topZ; });
+  // the bar moves it; the corners and sides change its size. One at the side of the window comes loose when pulled.
   let grab = null;
-  bar.addEventListener('pointerdown', (e) => { if (e.target.tagName === 'BUTTON' || box.mode !== 'float') return; grab = { x: e.clientX - box.offsetLeft, y: e.clientY - box.offsetTop }; bar.setPointerCapture(e.pointerId); box.classList.add('moving'); });
-  bar.addEventListener('pointermove', (e) => { if (!grab) return; box.style.left = clamp(e.clientX - grab.x, 40 - box.offsetWidth, window.innerWidth - 40) + 'px'; box.style.top = clamp(e.clientY - grab.y, 0, window.innerHeight - 24) + 'px'; });
-  bar.addEventListener('pointerup', () => { if (grab) box.float = { left: box.offsetLeft, top: box.offsetTop, width: box.offsetWidth, height: box.offsetHeight }; grab = null; box.classList.remove('moving'); });
+  const hold = (el, e, how) => { grab = { how, x: e.clientX, y: e.clientY, from: null }; el.setPointerCapture(e.pointerId); document.body.classList.add('pulling'); e.preventDefault(); };
+  const move = (e) => {
+    if (!grab) return;
+    const dx = e.clientX - grab.x, dy = e.clientY - grab.y, how = grab.how, small = [Math.min(300, window.innerWidth), 200];
+    if (!grab.from) {
+      if (Math.abs(dx) + Math.abs(dy) < 4) return;
+      grab.from = { left: box.offsetLeft, top: box.offsetTop, width: box.offsetWidth, height: box.offsetHeight };
+      if (box.mode === 'dock') { box.float = { ...grab.from }; box.mode = 'float'; layout(); }
+    }
+    const s = grab.from, f = { ...s };
+    if (how === 'move') { f.left = clamp(s.left + dx, 60 - s.width, window.innerWidth - 60); f.top = clamp(s.top + dy, 0, window.innerHeight - 30); }
+    else {
+      if (how.includes('e')) f.width = Math.max(small[0], Math.min(window.innerWidth, s.width + dx));
+      if (how.includes('s')) f.height = Math.max(small[1], Math.min(window.innerHeight, s.height + dy));
+      if (how.includes('w')) { const right = s.left + s.width; f.width = Math.max(small[0], Math.min(right, s.width - dx)); f.left = right - f.width; }
+      if (how.includes('n')) { const foot = s.top + s.height; f.height = Math.max(small[1], Math.min(foot, s.height - dy)); f.top = foot - f.height; }
+    }
+    box.float = f; Object.assign(box.style, { left: f.left + 'px', top: f.top + 'px', width: f.width + 'px', height: f.height + 'px' });
+  };
+  const drop = () => { grab = null; document.body.classList.remove('pulling'); };
+  for (const how of ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se']) { const el = make('div', 'pull ' + how); el.addEventListener('pointerdown', (e) => hold(el, e, how)); box.append(el); }
+  bar.addEventListener('pointerdown', (e) => { if (e.target.tagName !== 'BUTTON' && box.mode !== 'max') hold(bar, e, 'move'); });
+  box.addEventListener('pointermove', move); for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, drop);
   box.shut = close; box.rename = (text) => { name.textContent = text; };
   box.style.zIndex = ++topZ; layout();
 }
@@ -896,12 +933,12 @@ window.addEventListener('resize', layout);
 window.__closeFrame = (el) => { const hit = [...frames.values()].find((box) => box.contains(el)); if (hit) hit.shut(); };
 window.__frameRun = (el, rec) => {
   const hit = [...frames].find(([, box]) => box.contains(el)); if (!hit) return;
-  frames.delete(hit[0]); frames.set(rec.id, hit[1]); hit[1].rename(runTitle(rec));
+  frames.delete(hit[0]); frames.set(rec.id, hit[1]); hit[1].who = rec.hero.name; hit[1].rename(runTitle(rec));
 };
 if (desk.setViewer) desk.setViewer(openFrame);
 if (params.has('frame')) { const r = state.runs[0]; if (r) { if (params.get('frame') === 'min') { minis.set(r.id, {}); layout(); } else openFrame(r.id, params.get('frame')); } }       // testing aid: float, dock, max or min
 
-desk.onChange((s) => { state = s; town.setBuilt(state.built); sync(false); });
+desk.onChange((s) => { state = s; town.setBuilt(state.built); sync(false); tabs(); });
 town.setBuilt(state.built); sync(true);
 window.__town = town; window.__hud = hud; window.__actors = actors; window.__project = project; window.__showAll = (mode) => { for (const r of state.runs) openFrame(r.id, mode); };       // testing aids
 
@@ -910,9 +947,10 @@ let turn = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   // with a dungeon open in a frame on top, the town only needs drawing now and then: the run is what is being watched
-  if (frames.size && turn++ % 4) return;
-  if (!frames.size) governor.frame((now - last) / 1000);
-  const dt = Math.min(frames.size ? 0.2 : 0.05, (now - last) / 1000); last = now; t += dt;
+  const open = [...frames.values()].some((b) => b.mode !== 'min');
+  if (open && turn++ % 4) return;
+  if (!open) governor.frame((now - last) / 1000);
+  const dt = Math.min(open ? 0.2 : 0.05, (now - last) / 1000); last = now; t += dt;
   moveActors(dt);
   smoke -= dt;
   if (smoke <= 0) { smoke = 0.22; sparks.burst(town.chimney.x, town.chimney.y, town.chimney.z, [0.42, 0.4, 0.5], { count: 1, speed: 0.25, up: 1.0, gravity: -0.35, life: 3.2, spread: 0.2, size: 3 }); }

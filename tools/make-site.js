@@ -1,15 +1,18 @@
 'use strict';
 // Gathers what a browser needs to play the game into _site/, ready to put on a web host:
 // the pages and code in src/, the art in assets/, and the parts of three.js they load.
+// It also holds the few files only the Windows version needs, and win.json, which lists them all: the
+// Windows version reads that every time it starts, and updates itself from here (see updater.js).
 // Run with:  npm run site
 const fs = require('fs');
 const path = require('path');
+const { gather, list, APP } = require('./gather.js');
 
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '_site');
 for (const name of fs.existsSync(OUT) ? fs.readdirSync(OUT) : []) if (name !== '.git') fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
-const copy = (rel) => fs.cpSync(path.join(ROOT, rel), path.join(OUT, rel), { recursive: true });
-copy('src'); copy('assets');
-for (const part of ['build/three.module.js', 'build/three.core.js', 'examples/jsm/postprocessing', 'examples/jsm/shaders', 'examples/jsm/utils', 'LICENSE']) copy('node_modules/three/' + part);
+fs.mkdirSync(OUT, { recursive: true });
+fs.writeFileSync(path.join(OUT, 'win.json'), JSON.stringify(list(gather(APP, OUT)), null, 1));
+fs.writeFileSync(path.join(OUT, '.gitattributes'), '* -text\n');      // git must not touch line ends, or the files would not match the list
 fs.writeFileSync(path.join(OUT, 'index.html'), '<!doctype html>\n<meta charset="utf-8">\n<title>Diorama Dungeons: Pocket Quests</title>\n<meta http-equiv="refresh" content="0; url=src/index.html">\n<a href="src/index.html">Play Diorama Dungeons</a>\n');
 fs.writeFileSync(path.join(OUT, 'README.md'), ['# Diorama Dungeons: Pocket Quests', '', 'The playable web copy of the game. Play it at <https://deepspace000.github.io/diorama-dungeons-play/>.', '', 'Progress is saved in your own browser. This repository is written by a tool; the game is developed elsewhere.', ''].join('\n'));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');       // so the host serves the node_modules folder as it is

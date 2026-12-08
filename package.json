@@ -1,9 +1,10 @@
 {
   "name": "diorama-dungeons",
   "productName": "Diorama Dungeons: Pocket Quests",
-  "version": "0.0.3",
+  "version": "0.0.4",
+  "shell": 1,
   "description": "An idle game of pocket-sized dungeon runs.",
-  "main": "main.js",
+  "main": "boot.js",
   "private": true,
   "scripts": {
     "start": "electron .",

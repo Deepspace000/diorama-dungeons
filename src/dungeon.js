@@ -137,6 +137,7 @@ function attach(rec) {
 function keepPace(catchingUp) {
   const elapsed = (Date.now() - record.startedAt) / 1000;
   let guard = 0;
+  catchingUp = catchingUp || elapsed - step * TICK > 2;       // the window was minimised for a while: skip the noise of what was missed
   while (!run.finished && (step + 1) * TICK <= elapsed && guard++ < 200000) {
     for (const n of record.nudges) if (n.step === step && !n.mine) run.nudge(n.kind);
     run.tick(); step++; reveal();
@@ -271,9 +272,11 @@ function overSecretWall(cx, cy) {
   }
   return cx > x0 - 8 && cx < x1 + 8 && cy > y0 - 8 && cy < y1 + 8;
 }
-window.addEventListener('wheel', (e) => { zoomTo = clamp(zoomTo - e.deltaY * 0.0012, 0, 1); }, { passive: true });
+let pull = null;                                             // the report card being dragged up or down
+window.addEventListener('wheel', (e) => { if (mode === 'report' && hud.scrollReport(e.deltaY * 0.3)) return; zoomTo = clamp(zoomTo - e.deltaY * 0.0012, 0, 1); }, { passive: true });
 window.addEventListener('pointermove', (e) => {
   mouse.x = e.clientX / window.innerWidth * 2 - 1; mouse.y = e.clientY / window.innerHeight * 2 - 1;
+  if (pull && hud.report) { const R = hud.report, d = (e.clientY - pull.y) / hud.zoom; pull.y = e.clientY; hud.scrollReport(pull.bar && R.bar ? d * R.max / R.bar.travel : -d); }
   document.body.style.cursor = hud.hover(e.clientX, e.clientY) || overSecretWall(e.clientX, e.clientY) ? 'pointer' : 'default';
 });
 window.addEventListener('pointerdown', (e) => {
@@ -282,6 +285,7 @@ window.addEventListener('pointerdown', (e) => {
   if (mode === 'hint') { if (hit === 'hintsoff') hintsOff(); if (hud.hint.age > 0.3) setOff(); return; }       // any click starts; the button also silences hints for good
   if (hit === 'hintsoff') { hintsOff(); hud.hint = null; return; }
   if (hit === 'hintbox') { hud.hint = null; return; }
+  if (!hit && mode === 'report' && hud.report && hud.report.max) { const b = hud.report.bar, x = e.clientX / hud.zoom; pull = { y: e.clientY, bar: !!b && x >= b.x && x < b.x + b.w }; document.body.setPointerCapture(e.pointerId); return; }
   if (hit === 'again') again();
   else if (hit === 'town') { if (framed) window.parent.__closeFrame(window.frameElement); else desk.town(params.has('intro')); }
   else if (hit === 'close') { if (framed) window.parent.__closeFrame(window.frameElement); else if (window.desk) window.close(); else desk.town(); }
@@ -292,7 +296,10 @@ window.addEventListener('pointerdown', (e) => {
   else if (hit === 'mute') { setMuted(!isMuted()); if (desk) desk.setting('muted', isMuted()); }
   else if (!hit && overSecretWall(e.clientX, e.clientY) && nudge('secret')) { sfx('click'); sparks.burst(run.floor.secret.wall[0][0] + 0.5, run.floor.secret.wall[0][1] + 1, 1.6, [2.2, 2.0, 1.2], { count: 12, speed: 1.6, life: 0.6 }); }
 });
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { pull = null; });
 window.addEventListener('keydown', async (e) => {
+  const by = { ArrowUp: -14, ArrowDown: 14, PageUp: -80, PageDown: 80, Home: -9999, End: 9999 }[e.key];
+  if (by && mode === 'report' && hud.scrollReport(by)) { e.preventDefault(); return; }
   if (mode === 'naming') {
     const name = hud.key(e); e.preventDefault();
     if (!name) return;
@@ -323,6 +330,7 @@ else { mode = 'naming'; hud.askName(''); }
 // ── every frame ──
 let last = performance.now(), t = 0, talked = 0;
 function frame(now) {
+  if (framed && window.frameElement && window.frameElement.parentElement.classList.contains('min')) { last = now; requestAnimationFrame(frame); return; }      // minimised: nothing to draw, and it catches up when it is opened again
   governor.frame((now - last) / 1000);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
   let alpha = 1;

@@ -8,15 +8,12 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
-const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '_itch'), pkg = require('../package.json');
-const THREE = ['build/three.module.js', 'build/three.core.js', 'examples/jsm/postprocessing', 'examples/jsm/shaders', 'examples/jsm/utils', 'LICENSE'];
-const copy = (rel, dir, to = rel) => fs.cpSync(path.join(ROOT, rel), path.join(dir, to), { recursive: true });
+const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '_itch'), { gather, WEB, APP } = require('./gather.js');
 fs.rmSync(OUT, { recursive: true, force: true });
 
 // the browser version: three.js goes in lib/, as web hosts may refuse a folder called node_modules
 const html = path.join(OUT, 'html');
-copy('src', html); copy('assets', html);
-for (const part of THREE) copy('node_modules/three/' + part, html, 'lib/three/' + part);
+gather(WEB, html, (rel) => rel.replace(/^node_modules\//, 'lib/'));
 for (const name of fs.readdirSync(path.join(html, 'src')).filter((n) => n.endsWith('.html'))) {
   const file = path.join(html, 'src', name);
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('../node_modules/three/', '../lib/three/'));
@@ -25,9 +22,7 @@ fs.writeFileSync(path.join(html, 'index.html'), '<!doctype html>\n<meta charset=
 
 // the Windows version: the same files the game runs from here, put together with Electron
 const app = path.join(OUT, 'app');
-for (const rel of ['main.js', 'preload.js', 'src', 'assets']) copy(rel, app);
-for (const part of THREE) copy('node_modules/three/' + part, app);
-fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: pkg.name, productName: 'Diorama Dungeons', version: pkg.version, description: pkg.description, main: pkg.main }, null, 2));
+gather(APP, app);
 const electron = require('electron/package.json').version;
 execSync(`npx --yes @electron/packager@20.3.1 "${app}" "Diorama Dungeons" --platform=win32 --arch=x64 --electron-version=${electron} --no-prune --overwrite --out="${path.join(OUT, 'packed')}" --win32metadata.CompanyName="Bickering Goat" --icon="${path.join(__dirname, 'icon.ico')}"`, { stdio: 'inherit', cwd: ROOT });
 fs.renameSync(path.join(OUT, 'packed', 'Diorama Dungeons-win32-x64'), path.join(OUT, 'windows'));

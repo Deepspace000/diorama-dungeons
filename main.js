@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+const updater = require('./updater.js');
 
 const ROOT = __dirname;
 const arg = (name) => {
@@ -165,6 +166,11 @@ function wire() {
     return true;
   });
   ipcMain.handle('app:quit', () => { if (!testing) writeSave(); setTimeout(() => app.quit(), 50); return true; });
+  updater.listen((s) => { for (const w of allWindows()) w.webContents.send('update:changed', s); });
+  ipcMain.handle('update:state', () => { updater.good(); return updater.state(); });
+  ipcMain.handle('update:check', () => { updater.check(true); return true; });
+  ipcMain.handle('update:restart', () => { writeSave(); app.relaunch(); app.quit(); return true; });
+  ipcMain.handle('update:page', () => { updater.page(); return true; });
   ipcMain.handle('music:list', () => { try { return fs.readdirSync(path.join(ROOT, 'assets', 'music')); } catch { return []; } });
 }
 
@@ -189,6 +195,7 @@ async function boot() {
   else if (!game.heroes.length) openRun('intro');                 // test runs go straight in
   else openTown();
 
+  if (!testing || process.env.DIORAMA_UPDATE_URL) updater.check(false);      // look for a newer version every time the game starts
   if (testing) test();
 }
 

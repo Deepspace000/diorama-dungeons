@@ -117,6 +117,7 @@ export class Hud {
     this.report = null; this.naming = null; this.titleT = 0; this.warnT = 0; this.time = 0; this.bannerT = 0; this.bannerText = '';
   }
   resize(cssW, cssH) {
+    if (this.css && (this.css[0] !== cssW || this.css[1] !== cssH)) this.shrink = 0;      // a window of another size: work out the lettering afresh
     this.css = [cssW, cssH];
     this.zoom = Math.max(1, Math.min(3, Math.round(Math.min(cssH / 330, cssW / 300))) - (this.shrink || 0));      // screen pixels per font pixel: big, but never so big that a narrow window runs out of room
     this.canvas.width = Math.ceil(cssW / this.zoom); this.canvas.height = Math.ceil(cssH / this.zoom);
@@ -373,18 +374,27 @@ export class Hud {
     drawText(c, shown, x + Math.round((w - textWidth(n.text + '_')) / 2), y + 56, '#2a2038', 1, false);
     mid('Enter to set off', y + 72, '#9a8460');
   }
+  // The report card scrolls when the window is too short for all of it. by: font pixels, down is more.
+  scrollReport(by) { const R = this.report; if (!R || !R.max) return false; R.scroll = Math.max(0, Math.min(R.max, (R.scroll || 0) + by)); R.held = true; return true; }
   drawReport(dt, W, H) {
     const c = this.ctx, R = this.report, r = R.result; R.age += dt;
-    const rows = r.rows, notes = R.notes || [], w = 250, h = 60 + rows.length * 12 + 86 + notes.length * 10 + (notes.length ? 2 : 0), x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2));
+    const rows = r.rows, notes = R.notes || [], w = 250, h = 60 + rows.length * 12 + 86 + notes.length * 10 + (notes.length ? 2 : 0), x = Math.round((W - w) / 2), tall = Math.min(h, H - 8), top = Math.max(4, Math.round((H - h) / 2));
     const ink = '#3d2c22', faint = '#8a744e';
     if (h > H - 4 && this.zoom > 1) { this.shrink = (this.shrink || 0) + 1; this.resize(...this.css); return; }      // too tall for this window: letter it smaller
-    this.panel(x, y, w, h);
+    this.panel(x, top, w, tall);
+    // the buttons stay at the foot; everything above them moves
+    const step = 0.32, count = Math.min(rows.length, Math.floor((R.age - 0.5) / step)), tLoot = 0.5 + rows.length * step + 0.3, tStamp = tLoot + 0.7, room = tall - 30;
+    R.max = h - tall;
+    if (!R.max) R.scroll = 0;
+    else if (!R.held) { const to = R.age > tLoot ? R.max : Math.max(0, Math.min(R.max, 46 + count * 12 + 14 - room)); R.scroll = (R.scroll || 0) + (to - (R.scroll || 0)) * Math.min(1, dt * 6); }      // follow the lines as they are stamped, until the player scrolls
+    R.scroll = Math.max(0, Math.min(R.max, R.scroll));
+    const y = top - Math.round(R.scroll);
+    c.save(); if (R.max) { c.beginPath(); c.rect(x, top + 5, w, tall - 29); c.clip(); }
     const heading = r.kind === 'won' ? 'REPORT CARD' : r.kind === 'failed' ? 'LIMPED HOME' : 'CALLED BACK';
     drawText(c, heading, x + Math.round((w - textWidth(heading, 2)) / 2), y + 11, ink, 2, false);
     const sub = `${r.hero.name}  -  Level ${r.level.level}: ${r.level.name}`;
     drawText(c, sub, x + Math.round((w - textWidth(sub)) / 2), y + 31, faint, 1, false);
     // one line appears at a time, each with a stamp
-    const step = 0.32, count = Math.min(rows.length, Math.floor((R.age - 0.5) / step));
     for (let i = 0; i < count; i++) {
       const row = rows[i], yy = y + 46 + i * 12;
       drawText(c, row.name, x + 14, yy, ink, 1, false);
@@ -393,7 +403,7 @@ export class Hud {
       drawText(c, row.letter, x + w - 34 + Math.round((20 - textWidth(row.letter)) / 2), yy, '#ffffff', 1, false);
     }
     let tick = count;
-    const yy = y + 46 + rows.length * 12 + 4, tLoot = 0.5 + rows.length * step + 0.3;
+    const yy = y + 46 + rows.length * 12 + 4;
     if (R.age > tLoot) {
       tick++;
       c.fillStyle = '#b9a67e'; c.fillRect(x + 12, yy - 3, w - 24, 1);
@@ -406,7 +416,6 @@ export class Hud {
       if (r.hero.levelsGained) drawText(c, 'New level!', x + 14 + 150, yy + 40, '#3d7a3a', 1, false);
       notes.forEach((n, i) => drawText(c, n.text, x + 14, yy + 54 + i * 10, n.color || faint, 1, false));
     }
-    const tStamp = tLoot + 0.7;
     if (R.age > tStamp) {
       tick++;
       const s = R.age - tStamp < 0.12 ? 5 : 4, col = GRADE_COLOR[r.letter], sx = x + w - 62, sy = yy + 6;
@@ -414,10 +423,18 @@ export class Hud {
       c.fillStyle = col; c.fillRect(sx + 1, sy + 1, 42, 36);
       drawText(c, r.letter, sx + Math.round((44 - textWidth(r.letter, s)) / 2), sy + Math.round((38 - 7 * s) / 2), '#fff7e0', s, false);
     }
+    c.restore();
+    R.bar = null;
+    if (R.max) {                                             // how far down the card you are
+      const len = tall - 34, thumb = Math.max(10, Math.round(len * len / (len + R.max))), bx = x + w - 10, by = top + 7;
+      c.fillStyle = '#b9a67e'; c.fillRect(x + 4, top + tall - 24, w - 8, 1);
+      c.fillStyle = '#cbbd98'; c.fillRect(bx, by, 5, len); c.fillStyle = '#7a5a3a'; c.fillRect(bx, by + Math.round((len - thumb) * R.scroll / R.max), 5, thumb);
+      R.bar = { x: bx - 3, w: 12, y: by, travel: Math.max(1, len - thumb) };
+    }
     if (R.age > tStamp + 0.6) {
       const total = R.buttons.reduce((a, b) => a + textWidth(b.label) + 8, 0) + (R.buttons.length - 1) * 5;
       let bx = x + 14 + Math.max(0, Math.round((w - 90 - total) / 2));
-      for (const b of R.buttons) bx += this.button(b.id, b.label, bx, y + h - 19, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' }) + 5;
+      for (const b of R.buttons) bx += this.button(b.id, b.label, bx, top + tall - 19, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' }) + 5;
     }
     const sound = tick > R.shown ? (tick === rows.length + 2 ? 'bigstamp' : 'stamp') : null;
     R.shown = tick;

@@ -63,6 +63,8 @@ The small map in the corner fills in as they explore, with the floors already be
 
 `npm run itch` builds the browser and Windows versions for itch.io into `_itch/`. Upload them with `butler push _itch/html bickering-goat/diorama-dungeons:html5 --userversion X` and `butler push _itch/windows bickering-goat/diorama-dungeons:windows --userversion X`.
 
+The Windows version updates itself from the public play copy: every time it starts it reads `win.json` there, downloads the files that changed, and uses them from the next start. So **every release also needs `npm run site` and a push of `_site/`** (see NEXT.md), or players of the Windows version will not get it. Raise `shell` in `package.json` only when Electron or `boot.js` changes: the game then asks players to download it again from itch.io.
+
 `NEXT.md` says where the work stands and what is still to be checked.
 
 Progress is saved in `.diorama-dungeons/save.json` in your home folder. Delete that file to start over.
@@ -73,6 +75,7 @@ A run is never played by the window that shows it. It is fully decided by its le
 
 | Path | What it is |
 |---|---|
+| `boot.js`, `updater.js` | What the Windows version starts with (it picks the installed copy of the game or a newer downloaded one), and the part that looks for and downloads a new version. |
 | `main.js`, `preload.js` | The desktop shell (Electron): keeps and saves the game, opens the town and run windows, sends notices. |
 | `src/webdesk.js`, `src/index.html` | The same game kept in the browser, for playing without the desktop shell. |
 | `src/game/state.js` | The game outside a run: adventurers, hiring, the shop, sending, rewards, morale, plans, runs finishing while away. |

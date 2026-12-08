@@ -20,5 +20,9 @@ contextBridge.exposeInMainWorld('desk', {
   newGame: ask('game:new'),            // throw the game away and begin again
   quit: ask('app:quit'),               // save and leave
   music: ask('music:list'),
+  update: {                            // the Windows version updating itself: see updater.js
+    state: ask('update:state'), check: ask('update:check'), restart: ask('update:restart'), page: ask('update:page'),
+    onChange: (fn) => ipcRenderer.on('update:changed', (event, state) => fn(state)),
+  },
   onChange: (fn) => ipcRenderer.on('game:changed', (event, state) => fn(state)),
 });

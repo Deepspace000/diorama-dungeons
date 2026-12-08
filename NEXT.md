@@ -4,7 +4,7 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 ## What this push holds
 
-Everything below is in this repository. **None of it is on the public play copy yet** (<https://deepspace000.github.io/diorama-dungeons-play/>), which still has the version with the raised building prices and nothing after it.
+Everything below is in this repository. It is also on the public play copy (<https://deepspace000.github.io/diorama-dungeons-play/>) since version 0.0.4.
 
 | New | How it works |
 |---|---|
@@ -19,7 +19,7 @@ Everything below is in this repository. **None of it is on the public play copy 
 
 ## Since then: itch.io, one place at a time, and the adventurer card
 
-Version 0.0.2, on itch.io as a browser game and a Windows download (<https://bickering-goat.itch.io/diorama-dungeons>). The GitHub play copy does not have it.
+Version 0.0.2, on itch.io as a browser game and a Windows download (<https://bickering-goat.itch.io/diorama-dungeons>).
 
 | New | How it works |
 |---|---|
@@ -33,7 +33,7 @@ Version 0.0.2, on itch.io as a browser game and a Windows download (<https://bic
 
 ## Version 0.0.3: the shops, and sending several
 
-On itch.io, browser and Windows. Not on the GitHub play copy yet.
+On itch.io, browser and Windows.
 
 | New | How it works |
 |---|---|
@@ -43,6 +43,21 @@ On itch.io, browser and Windows. Not on the GitHub play copy yet.
 | Cheaper loft | 750 gold, was 1,000. |
 
 All prices and effects are first guesses. The sprite in a dungeon still shows the same sword whatever is carried.
+
+## Version 0.0.4: updates, and better dungeon windows
+
+On itch.io (browser and Windows) and on the GitHub play copy.
+
+| New | How it works |
+|---|---|
+| The Windows version updates itself | It looks every time it starts, and when **Check for update** on the title page is pressed. A new version downloads with a progress bar, then **Restart now**, or it is used at the next start. A version that will not start is dropped and the installed one is used. Files are in `~/.diorama-dungeons/update`. |
+| Report card scrolls | When the window is too short: wheel, drag, scrollbar or arrow keys. Its buttons stay in view. |
+| Dungeon windows | Pull any corner or side to change the size; drag the bar to move. One docked at the side comes loose when pulled. |
+| Minimised runs | A tab along the foot of the window, above everything, brings the window back. After the run it opens the report card. |
+
+To test the updater, start the game with `DIORAMA_UPDATE_URL` set to a web server holding a copy of `_site/` with a higher version in `win.json` and `package.json`. The copy in the project folder never updates itself otherwise.
+
+**Not tried yet:** an update from the real play copy, which has no `win.json` until 0.0.4 is put there.
 
 ## What was checked, and what was not
 
@@ -61,7 +76,7 @@ All prices and effects are first guesses. The sprite in a dungeon still shows th
 ## Do next, in this order
 
 1. **Play it.** Double-click `Play Diorama Dungeons.cmd`. Look at the items in the "not seen" list above.
-2. **Put it on the play copy** once it feels right:
+2. **Put it on the play copy** once it feels right. This is also what updates the Windows version. `_site/` must be a clone of the play repository (`git clone https://github.com/Deepspace000/diorama-dungeons-play.git _site`) before `npm run site`:
    ```
    npm run site
    cd _site
