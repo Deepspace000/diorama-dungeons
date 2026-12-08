@@ -13,6 +13,7 @@ const nums = args.filter((a) => /^\d+$/.test(a)).map(Number), heroLevel = Number
 const ids = nums.length ? [nums[0]] : Object.keys(DUNGEONS).map(Number), seeds = nums.length > 1 ? [nums[1]] : Array.from({ length: args.includes('many') ? 40 : 8 }, (_, i) => i + 1);
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const kitted = args.includes('bare') ? {} : { kit: { atk: 2, hp: 2, def: 2 }, weapons: ['sword', 'club', 'spear'], potions: 2, slots: 12, knows: Object.fromEntries(Object.keys(MOBS).map((k) => [k, 9])) };
+const hills = { ...kitted, level: 5, kit: { atk: 4, hp: 4, def: 4 }, potions: 3 };       // the Painted Hills are for seasoned adventurers
 let bad = 0;
 
 for (const id of ids) {
@@ -20,7 +21,7 @@ for (const id of ids) {
   if (args.includes('map')) level.floors.forEach((f, i) => console.log(`-- floor ${i + 1}\n${f.grid.toText()}`));
   const rows = [];
   for (const seed of seeds) {
-    const run = new DungeonRun(level, { name: 'Tester', level: heroLevel, xp: 0, ...kitted }, seed, { weak });
+    const run = new DungeonRun(level, { name: 'Tester', level: heroLevel, xp: 0, ...(level.area && !args.includes('bare') ? hills : kitted) }, seed, { weak });
     let ticks = 0, said = 0;
     while (!run.finished && ticks < 30 * 3600) {
       run.tick(); ticks++;

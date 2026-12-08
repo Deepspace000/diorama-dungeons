@@ -7,7 +7,7 @@ import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '
 import { SKILLS, gearOf } from '../src/sim/gear.js';
 import { DUNGEONS, getLevel } from '../src/levels.js';
 import { makeFloor } from '../src/sim/gen.js';
-import { tongue } from '../src/sim/barks.js';
+import { tongue, VOICES, VOICE_LINES } from '../src/sim/barks.js';
 
 let failed = 0;
 const check = (what, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${detail ? '  (' + detail + ')' : ''}`); };
@@ -243,6 +243,17 @@ const shapes = new Set(); let builtAll = true;
 for (const d of Object.values(DUNGEONS)) for (const fl of getLevel(d.id).floors) shapes.add(fl.shape || 'by hand');
 for (const shape of ['zigzag', 'stair', 'shaft', 'ring']) for (let s = 1; s <= 12; s++) { try { makeFloor({ seed: s * 91, shape, bands: 2, length: 44, flip: s % 2 === 0, creatures: ['slime', 'bat', 'beetle'], gather: 1, chests: 1, secret: true, webs: 1 }); } catch { builtAll = false; } }
 check('dungeons come in different shapes', shapes.size >= 5 && builtAll, [...shapes].join(', '));
+
+// ── the Painted Hills ──
+{ const hills = Object.values(DUNGEONS).filter((d) => d.area === 2), near = Object.values(DUNGEONS).filter((d) => d.area !== 2), all = hills.map((d) => getLevel(d.id)), floors = all.flatMap((L) => L.floors), old = near.flatMap((d) => getLevel(d.id).floors);
+  check('six dungeons in the Painted Hills, each with its own colours and its own boss', hills.length === 6 && new Set(all.map((L) => L.theme)).size === 6 && new Set(all.flatMap((L) => L.floors.at(-1).mobs.map((m) => m.kind).filter((k) => MOBS[k].rank === 'boss'))).size === 6, hills.map((d) => d.name).join(', '));
+  const per = (fs, f) => fs.reduce((a, x) => a + f(x), 0) / fs.length, rooms = (f) => (f.secrets ? f.secrets.length : f.secret ? 1 : 0);
+  check('more hidden rooms than before, traps and jumps on every floor, and platforms in every dungeon', per(floors, rooms) > 2 * per(old, rooms) && floors.every((f) => f.traps.length && f.grid.jumps) && all.every((L) => L.floors.some((f) => f.grid.toText().includes('-'))), `${per(floors, rooms).toFixed(1)} hidden rooms a floor against ${per(old, rooms).toFixed(1)}, ${per(floors, (f) => f.traps.length).toFixed(1)} traps and pits`);
+  const strong = { name: 'Bram', level: 5, xp: 0, traits: [], slots: 12, weapons: ['sword', 'club', 'spear'], potions: 3, kit: { atk: 4, hp: 4, def: 4 }, knows: {} }, a = play(all[2], strong, 4), b = play(all[2], strong, 4);
+  check('a run there replays identically, with jumps and traps', JSON.stringify(a.seen) === JSON.stringify(b.seen) && a.seen.some((e) => e.type === 'jump') && a.seen.some((e) => e.type === 'trapSeen'));
+  const kinds = ['idleHills', 'trapDodge', 'jump', 'jumpMiss', 'splash', 'duck', 'blocked'], beasts = [...new Set(floors.flatMap((f) => f.mobs.map((m) => m.kind)))].filter((k) => !old.some((f) => f.mobs.some((m) => m.kind === k)));
+  const lacking = Object.keys(VOICES).filter((v) => { const L = VOICE_LINES[v]; return !(kinds.every((k) => L[k] && L[k].length) && all.every((x) => L.place[x.theme]) && beasts.every((k) => L.see[k]) && L.trapSee.any && L.trapHit.any); });
+  check('every personality has its own words for the new places, creatures, traps and jumps', beasts.length === 13 && !lacking.length, lacking.join(', ') || `${beasts.length} new creatures`); }
 check('every creature has a weakness', Object.values(MOBS).every((m) => m.weak));
 
 // ── a reward ──

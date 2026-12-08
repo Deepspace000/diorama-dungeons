@@ -59,6 +59,38 @@ To test the updater, start the game with `DIORAMA_UPDATE_URL` set to a web serve
 
 Tried on release day: a copy marked 0.0.3 updated itself to 0.0.4 from the real play copy.
 
+## Version 0.0.5: tablets, and the Painted Hills
+
+On itch.io (browser and Windows) and on the GitHub play copy.
+
+| New | How it works |
+|---|---|
+| Touch | Tap, drag to slide the town, two fingers to zoom (town and dungeon). Every button answers as if it were at least 44 screen pixels each way. Code: `src/touch.js`, `Hud.tap`, `src/page.css`. |
+| Naming the first adventurer | Tap the box for the tablet's keyboard, then **Set off**. |
+| The pack | The first tap says what a thing is, the second uses it. |
+| Dungeon windows | Bigger bars, buttons, tabs and corners on a touch screen. Held upright, the window opens across the foot of the page and the town is drawn lower down. |
+| Sound | A dungeon window plays through the town's sound, because a tablet unlocks sound one page at a time. |
+| Home-screen icon | `assets/icon/`. Opened from the home screen it fills the screen. Safari and the home-screen copy keep separate saved games. |
+
+Tested with touch input in Chrome and in WebKit (Safari's engine) on Windows, at the sizes of both iPad Pros, both ways up. **Not tried on a real iPad:** speed, sound, the on-screen keyboard. The WebKit that Playwright installs on Windows shows any WebGL canvas black once it changes size, and has no sound: test there with `&quality=0.42` so that the size stays put.
+
+## Area two: the Painted Hills
+
+Part of version 0.0.5.
+
+| New | How it works |
+|---|---|
+| The way there | The road runs out of the town, over a bridge, to a second island. **Go to the Painted Hills** at the top right slides the view across. The list of dungeons has a page for each area. |
+| Six dungeons | Rosestone Cellars, Peachstone Steps, Turquoise Cistern, Orange Kilns, Lilac Vaults, Citrine Keep. Each has its own colours and its own size and pattern of brick. Ratings and pay are in `docs/progression.md`. |
+| Layout | Floors are strings of rooms (`src/sim/rooms.js`): pits to jump, platforms, climbs, cellars, balconies. About three hidden rooms a floor. |
+| Traps | Spikes, flame jets, swinging blades, falling rocks, dart plates, embers and water. Adventurers often see them in time and wait. |
+| Creatures | Wasp, frog, crab, mimic, salamander, wisp, golem, and six bosses. |
+| Dialogue | 965 new lines in `src/sim/barks2.js`: every personality, and the undead, orcs and goblins, on the new places, creatures, traps and jumps. |
+
+Layouts and runs in the first five dungeons are exactly as they were.
+
+**Not tried:** the new sounds have not been heard by anyone; speed of the bigger town on a real iPad.
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.
@@ -91,7 +123,7 @@ Tried on release day: a copy marked 0.0.3 updated itself to 0.0.4 from the real 
    - *Which skills come at which score, and how fast newcomers' levels rise.* See the tables in `docs/progression.md`.
    - *Standing orders ("Repeat") and "try again" plans only work for someone going alone.*
 4. **Rough edges in parties:** companions do not speak; they overlap one another in a fight; everyone is drawn holding a sword whatever they carry.
-5. **Still open from before:** the club or spear shown in the hand; a look at statues, mist, puddles and roof light on screen; the README does not yet cover the title page, buildings, pastimes or window modes; dungeons for level 2; orders before a run; music.
+5. **Still open from before:** the club or spear shown in the hand; a look at statues, mist, puddles and roof light on screen; the README does not yet cover the title page, buildings, pastimes or window modes; dungeons for level 4 and up; orders before a run; music.
 
 ## Sound
 

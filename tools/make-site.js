@@ -13,7 +13,7 @@ for (const name of fs.existsSync(OUT) ? fs.readdirSync(OUT) : []) if (name !== '
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'win.json'), JSON.stringify(list(gather(APP, OUT)), null, 1));
 fs.writeFileSync(path.join(OUT, '.gitattributes'), '* -text\n');      // git must not touch line ends, or the files would not match the list
-fs.writeFileSync(path.join(OUT, 'index.html'), '<!doctype html>\n<meta charset="utf-8">\n<title>Diorama Dungeons: Pocket Quests</title>\n<meta http-equiv="refresh" content="0; url=src/index.html">\n<a href="src/index.html">Play Diorama Dungeons</a>\n');
+fs.writeFileSync(path.join(OUT, 'index.html'), '<!doctype html>\n<meta charset="utf-8">\n<title>Diorama Dungeons: Pocket Quests</title>\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="apple-mobile-web-app-title" content="Diorama">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">\n<link rel="manifest" href="assets/icon/manifest.webmanifest">\n<meta http-equiv="refresh" content="0; url=src/index.html">\n<a href="src/index.html">Play Diorama Dungeons</a>\n');
 fs.writeFileSync(path.join(OUT, 'README.md'), ['# Diorama Dungeons: Pocket Quests', '', 'The playable web copy of the game. Play it at <https://deepspace000.github.io/diorama-dungeons-play/>.', '', 'Progress is saved in your own browser. This repository is written by a tool; the game is developed elsewhere.', ''].join('\n'));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');       // so the host serves the node_modules folder as it is
 let files = 0, bytes = 0;

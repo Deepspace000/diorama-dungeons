@@ -831,4 +831,5 @@ makeKeeper('keeper_herbs', { j: '#2f5a2a', h: '#4a8a3a', H: '#8aca5a', ...SKIN.t
 makeGoods();
 makeAreaOne();
 makeTown();
+require('./art-hills')({ hex, RGB, GLOW, newFrame, px, stamp, outline, saveSheet, gridSheet, line, lump, makeSurface, paintSurface, MOTIFS, CHEST });      // area two
 console.log('Art written to', OUT);

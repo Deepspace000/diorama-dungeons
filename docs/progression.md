@@ -44,7 +44,7 @@ To hold these times, a dungeon of level L should pay about **8 experience a minu
 | Area | Opens at | Adventurer levels | Dungeons |
 |---|---|---|---|
 | 1: around the village | start | 1 to 8 | The tutorial cave, then about four per level, from 2 minutes up to about an hour, and a final boss dungeon of about two hours |
-| 2 | about 20 h | 9 to 11 | One to three hours each |
+| 2: the Painted Hills | first six built, open from the start | 2 to 5 for these six | 5 to 22 minutes each. The plan of one to three hours each is for later ones |
 | 3 | about 40 h | 12 to 14 | Several hours each |
 | 4 and on | every 20 h | three levels each | Longer still |
 
@@ -86,6 +86,19 @@ Each **dungeon is rated** with two numbers. Under the first, an adventurer will 
 | Dusk Depths | 7-9 | x2.0 | a shaft with ledges | 2 in 10 | nearly always |
 | Spinner's Deep | 8-10 | x1.9 | loops round a middle room | 1 to 5 in 10 | 9 in 10 |
 | Sporefall | 8-11 | x2.45 | long stairs and drops | up to 3 in 10 | 8 in 10 |
+
+The Painted Hills, measured the same way with the three plain weapons:
+
+| Dungeon | Rated | Creatures' health and attack | Floors | Typical time | Gold in one slot | Colours |
+|---|---|---|---|---|---|---|
+| Rosestone Cellars | 9-12 | x2.2 | 3 | 5 min | 60 | rose and blush, with mint |
+| Peachstone Steps | 10-13 | x2.3 | 4 | 7 min | 70 | peach, with sky blue |
+| Turquoise Cistern | 11-14 | x2.5 | 5 | 10 min | 85 | turquoise, with coral |
+| Orange Kilns | 12-15 | x2.75 | 6 | 12 min | 105 | orange and amber, with deep blue |
+| Lilac Vaults | 13-17 | x2.95 | 7 | 15 min | 135 | lilac and plum, with lemon |
+| Citrine Keep | 14-18 | x3.2 | 9 | 22 min | 190 | golden yellow, with violet |
+
+Gold there comes in bars, so more fits in a slot. Without that, a full pack made the longest dungeon pay no more than the shortest.
 
 Every run also has a good or bad day behind it (each blow up to 14% stronger or weaker), so a dungeon near the edge of an adventurer's reach can go either way. That is what makes trying again worth it.
 
@@ -197,4 +210,5 @@ When a run ends, won or lost, nothing is in the pot yet. Each adventurer walks b
 - The five dungeons of level 1: Glowcap Hollow (about 1 minute), Mossback Burrow (2), Dusk Depths (5), Spinner's Deep (10) and Sporefall (15), each with its own shape, look and rating.
 - Power, kit, weapons, packs, knowledge of creatures, working styles, morale and plans, as described above.
 - A level and gauge in the dungeon window and in the town's roster, and fireworks on a new level.
-- Not yet: dungeons for level 2 and up, buildings on the empty plots, the map of the continent.
+- The Painted Hills: six dungeons for levels 2 and 3, with jumps, traps and hidden rooms.
+- Not yet: dungeons for level 4 and up, the map of the continent.

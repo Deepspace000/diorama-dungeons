@@ -17,7 +17,7 @@ function gather(parts, out, rename = (rel) => rel) {
     const from = path.join(ROOT, rel);
     if (fs.statSync(from).isDirectory()) { for (const name of fs.readdirSync(from).sort()) take(rel + '/' + name); return; }
     const data = fs.readFileSync(from);
-    put(rel, /\.(js|json|html|css|md)$|LICENSE$/.test(rel) ? Buffer.from(data.toString('utf8').replaceAll('\r\n', '\n')) : data);
+    put(rel, /\.(js|json|html|css|md|webmanifest)$|LICENSE$/.test(rel) ? Buffer.from(data.toString('utf8').replaceAll('\r\n', '\n')) : data);
   };
   parts.forEach(take);
   if (parts === APP) put('package.json', Buffer.from(JSON.stringify({ name: pkg.name, productName: 'Diorama Dungeons', version: pkg.version, shell: pkg.shell, description: pkg.description, main: pkg.main }, null, 2)));

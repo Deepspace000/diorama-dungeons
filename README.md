@@ -2,7 +2,7 @@
 
 An idle game for Windows: send adventurers into pocket-sized dungeons, get their runs graded, and build a town from a tiny tavern.
 
-This build has **the town and the five dungeons of the first area**. On first launch you name an adventurer and watch them through Glowcap Hollow. After the report card they arrive at the tavern, and from then on the game opens on the town.
+This build has **the town, the five dungeons around it, and six more in the Painted Hills**, over a bridge at the end of the road. On first launch you name an adventurer and watch them through Glowcap Hollow. After the report card they arrive at the tavern, and from then on the game opens on the town.
 
 ## Run it
 
@@ -24,7 +24,7 @@ To play it in a browser instead, run `npm run serve` and open <http://localhost:
 | **Kit** | Sharpening (+1 attack), a padded jerkin (+6 health) and a buckler (+1 defence) are bought a step at a time from the innkeeper's shelf. Their level limits how many steps. |
 | **Weapons** | Sword (slash), club (bash), spear (stab). Creatures are weak to one kind of blow and may shrug off another. |
 | **Knowledge** | An adventurer learns what hurts a creature by beating it (three of a kind, or one meeting with a boss), and from then on takes up the right weapon if they carry it. Until then they find out by trial. |
-| **Pack** | Everything carried takes a slot: each weapon, each healing draught, coins (40 to a slot), gems and finds. They start with a three-slot belt pouch. What does not fit is left behind. |
+| **Pack** | Everything carried takes a slot: each weapon, each healing draught, coins (40 to a slot, more in the Painted Hills), gems and finds. They start with a three-slot belt pouch. What does not fit is left behind. |
 | **Morale** | A fall knocks it down; rest, a drink and winning mend it. Low morale weakens them until they are steady again. Worn out, they will not go at all. |
 | **Plan** | What they do after a fall with nobody watching: rest, have a drink, or patch up and try again for 15 minutes, an hour or four. |
 | **Style** | Brisk, plodding, fussy, overthinker, reckless, dreamy or steady. It changes how fast they get through a dungeon and what it costs them. |
@@ -75,6 +75,7 @@ A run is never played by the window that shows it. It is fully decided by its le
 
 | Path | What it is |
 |---|---|
+| `src/touch.js`, `src/page.css` | Playing with fingers on a tablet: pinching, and what every page shares. |
 | `boot.js`, `updater.js` | What the Windows version starts with (it picks the installed copy of the game or a newer downloaded one), and the part that looks for and downloads a new version. |
 | `main.js`, `preload.js` | The desktop shell (Electron): keeps and saves the game, opens the town and run windows, sends notices. |
 | `src/webdesk.js`, `src/index.html` | The same game kept in the browser, for playing without the desktop shell. |
@@ -83,11 +84,15 @@ A run is never played by the window that shows it. It is fully decided by its le
 | `src/sim/gear.js` | Weapons, packs, kit, working styles, the cast of looks and kinds. |
 | `src/sim/gen.js` | Builds a floor from a recipe, in one of four shapes: halls joined by ladders, long stairs, a shaft with ledges, a loop round a middle room. |
 | `src/sim/grid.js` | The dungeon as a grid of blocks, and route-finding through it. |
+| `src/sim/rooms.js` | Builds the floors of the Painted Hills from rooms: halls, pits, platforms, climbs, traps and hidden rooms. `node tools/rooms-test.mjs 8` prints them. |
+| `src/sim/barks2.js` | What adventurers say in the Painted Hills. Added to the lines below when the game loads. |
 | `src/sim/barks.js` | What adventurers say: lines by moment, ten kinds of talker, and the rules that keep it from repeating. |
 | `src/level1.js`, `src/levels.js` | The hand-made first dungeon, and the list of dungeons with their ratings. |
 | `src/themes.js` | What each kind of dungeon looks like: stone, brick shapes, carved signs, statues, growths, webs, mist, wet patches, light through the roof. |
 | `src/dungeon.js`, `src/view.js`, `src/world.js` | A dungeon window: the scene built from the layout, and the sprites and effects that follow the run. |
 | `src/townwin.js`, `src/town.js`, `src/tavern.js` | The town window: the wooded island, the inside of the tavern, the roster, the sheet. |
+| `src/masonry.js`, `src/hillprops.js`, `src/trapview.js` | The Painted Hills' six ways of laying bricks; their pillars, lamps, banners and platforms; their moving traps. |
+| `src/hills.js` | The bridge and the second island. |
 | `src/hud.js` | Pixel font, stat block, pack bar, minimap, speech bubbles, report card. |
 | `src/atlas.html` | A reference page: every floor of every dungeon drawn as a map, and every creature. |
 | `tools/make-art.js` | Draws every texture and sprite in code and writes the PNG files in `assets/`. |
@@ -95,7 +100,7 @@ A run is never played by the window that shows it. It is fully decided by its le
 
 ## Art and music
 
-All art is generated by `npm run art` and saved as ordinary PNG files in `assets/`. Any of them can be repainted or replaced by hand. Sprites and stone share one scale: 16 pixels to a block. Adventurers are put together from a head, a body and a pair of legs; `tools/_preview/cast.png` shows them all.
+All art is generated by `npm run art` (`tools/make-art.js`, and `tools/art-hills.js` for the Painted Hills) and saved as ordinary PNG files in `assets/`. Any of them can be repainted or replaced by hand. Sprites and stone share one scale: 16 pixels to a block. Adventurers are put together from a head, a body and a pair of legs; `tools/_preview/cast.png` shows them all.
 
 Music is not generated. Put your own tracks in `assets/music/` under the names listed in the README there.
 
