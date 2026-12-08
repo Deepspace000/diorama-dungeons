@@ -437,9 +437,10 @@ export class Hud {
       R.bar = { x: bx - 3, w: 12, y: by, travel: Math.max(1, len - thumb) };
     }
     if (R.age > tStamp + 0.6) {
+      for (const b of R.buttons) if (b.live) Object.assign(b, b.live());      // a button whose words and use change while the card is up
       const total = R.buttons.reduce((a, b) => a + textWidth(b.label) + 8, 0) + (R.buttons.length - 1) * 5;
       let bx = x + 14 + Math.max(0, Math.round((w - 90 - total) / 2));
-      for (const b of R.buttons) bx += this.button(b.id, b.label, bx, top + tall - 19, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' }) + 5;
+      for (const b of R.buttons) bx += this.button(b.off ? 'nothing' : b.id, b.label, bx, top + tall - 19, b.off ? { fill: '#cfc3a4', edge: '#b9ab88', color: '#978a6c', flat: true } : { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' }) + 5;
     }
     const sound = tick > R.shown ? (tick === rows.length + 2 ? 'bigstamp' : 'stamp') : null;
     R.shown = tick;

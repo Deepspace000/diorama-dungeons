@@ -2,7 +2,7 @@
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
 import fs from 'node:fs';
-import { startOver, Game, AWAY_CAP, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
+import { againWhy, startOver, Game, AWAY_CAP, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
 import { SKILLS, gearOf } from '../src/sim/gear.js';
@@ -194,7 +194,16 @@ check('new buildings give new plans', plansFor(g.built).length > PLANS.length &&
 g = new Game(null, T0); h = g.addHero('Vesper'); h.kit = { ...STRONG };
 g.send(h.id, 1, T0); let homeAt = null; for (let t = T0; t < T0 + 400000 && !homeAt; t += 1000) if (g.advance(t).length) homeAt = t;
 const carried = h.haul ? h.haul.gold : -1;
-check('what they found is not in the pot the moment the run ends', homeAt && g.gold === 0 && carried > 0 && !g.canSend(h, 1, homeAt).ok && !g.act('treat', [h.id, 'meal'], homeAt), `carrying ${carried}`);
+check('what they found is not in the pot the moment the run ends', homeAt && g.gold === 0 && carried > 0 && !g.canSend(h, 2, homeAt).ok && !g.act('treat', [h.id, 'meal'], homeAt), `carrying ${carried}`);
+{ // straight back down, from the report card
+  const now = homeAt + 500, copy = () => { const q = new Game(JSON.parse(JSON.stringify(g)), now); return [q, q.heroes[0]]; };
+  let [q, w] = copy(); w.health = 0.26; const rec = q.send(w.id, 1, now);
+  check('over a quarter health they can be sent straight back, as hurt as they are', rec && Math.abs(rec.hero.health - 0.26) < 0.01 && q.gold === 0 && w.stash.gold === carried && againWhy([w], 1, now) === 'out');
+  let end = null; for (let t = now; t < now + 400000 && !end; t += 1000) if (q.advance(t).length) end = t;
+  const both = w.haul.gold; q.advance(end + 90000);
+  check('and what they found the first time comes home with the rest', both >= carried && q.gold === both && !w.stash && !w.haul, `${carried}, then ${both} in all`);
+  [q, w] = copy(); w.health = 0.25; check('at a quarter or less they must rest first', !q.send(w.id, 1, now) && againWhy([w], 1, now) === 'needs rest' && !!w.haul);
+}
 g.advance(homeAt + 10000);
 check('nor while they are on the trail home', g.gold === 0 && !!h.haul);
 g.advance(homeAt + 30000);

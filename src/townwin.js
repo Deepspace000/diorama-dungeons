@@ -338,17 +338,22 @@ class TownHud extends Hud {
       if (mark && !under) { const w2 = textWidth(mark[0]); c.fillStyle = mark[1]; c.fillRect(fx - 6, fy - 9 + bob, 13, 13); c.fillRect(fx - 1, fy + 4 + bob, 3, 2); c.fillStyle = 'rgba(16,10,32,0.95)'; c.fillRect(fx - 5, fy - 8 + bob, 11, 11); drawText(c, mark[0], Math.round(fx + 1 - w2 / 2), fy - 6 + bob, mark[1]); }
       if (f === view.hover || f === view.chosen) this.tag(f.name, fx, fy - 22, '#fff2a8');
     }
-    // a name over whoever is pointed at or chosen
-    for (const a of actors.values()) {
-      const who = a.shown && (a === hoverWho || (view.chosen && view.chosen.id === 'person' && view.chosen.heroId === a.id)) && s.heroes.find((h) => h.id === a.id);
-      if (who) { const [nx, ny] = at(a.sx, 2.1, a.sz); if (!a.line) this.tag(who.name, nx, ny - 10, '#fff2a8'); }
+    // everyone's name over their head, so they can be told apart; yellow on a dark strip for whoever is pointed at or chosen
+    const names = [], listW = 190, listH = 51 + s.heroes.length * 77;
+    for (const a of [...actors.values()].filter((q) => q.shown).map((q) => [q, at(q.sx, 2.1, q.sz)]).sort((p, q) => q[1][1] - p[1][1])) {
+      const [who, [nx, ny]] = a, hero = s.heroes.find((h) => h.id === who.id); if (!hero) continue;
+      const lit = who === hoverWho || (view.chosen && view.chosen.id === 'person' && view.chosen.heroId === who.id), w = textWidth(hero.name), x = Math.round(nx - w / 2);
+      let y = ny - 9; for (let again = true; again;) { again = false; for (const n of names) if (x < n.x + n.w + 3 && x + w + 3 > n.x && Math.abs(y - n.y) < 9) { y = n.y - 9; again = true; } }      // people standing close: one name above the other
+      names.push({ x, y, w }); who.nameY = y;
+      if (x < listW && y < listH) continue;                  // behind the list of adventurers
+      if (lit) this.tag(hero.name, nx, y, '#fff2a8'); else drawText(c, hero.name, x, y, '#ffffff');
     }
     // what people are saying
     for (const a of actors.values()) {
       if (!a.line || !a.shown) continue;
       const b = a.line, shown = Math.floor(b.age * 34); let left = shown;
       const bw = Math.max(...b.lines.map((l) => textWidth(l))) + 10, bh = b.lines.length * 10 + 7, [hx, hy] = at(a.sx, 2.1, a.sz);
-      const bx = Math.max(3, Math.min(W - bw - 3, hx - Math.round(bw / 2))), by = Math.max(3, hy - bh - 5);
+      const bx = Math.max(3, Math.min(W - bw - 3, hx - Math.round(bw / 2))), by = Math.max(3, (a.nameY ?? hy) - bh - 4);
       c.fillStyle = '#17111f'; c.fillRect(bx - 1, by, bw + 2, bh); c.fillRect(bx, by - 1, bw, bh + 2);
       c.fillStyle = '#f6f0df'; c.fillRect(bx, by, bw, bh); c.fillRect(hx, by + bh, 3, 2);
       b.lines.forEach((line, i) => { drawText(c, line.slice(0, Math.max(0, left)), bx + 5, by + 5 + i * 10, '#2a2038', 1, false); left -= line.length + 1; });
@@ -356,7 +361,7 @@ class TownHud extends Hud {
 
     // what you own
     drawText(c, `● ${view.pot}   ◆ ${s.gems}   ★ ${s.fame}`, 8, 8, '#ffcb52');
-    const coming = s.heroes.reduce((n, h) => n + (h.haul ? h.haul.gold : 0), 0);
+    const coming = s.heroes.reduce((n, h) => n + (h.haul ? h.haul.gold : 0) + (h.stash ? h.stash.gold : 0), 0);
     if (coming) drawText(c, `+${coming} on the trail home`, 8 + textWidth(`● ${view.pot}   ◆ ${s.gems}   ★ ${s.fame}`) + 10, 8, '#b9a458');
     let mx = 8; for (const k of Object.keys(MATERIAL_PRICE)) { const v = s.materials[k]; if (!v) continue; drawSmall(c, 'find:' + k, mx, 19); drawText(c, String(v), mx + 12, 20, '#9fe8d8'); const lw = 12 + textWidth(String(v)); if (this.mouse.y >= 17 && this.mouse.y < 31 && this.mouse.x >= mx && this.mouse.x < mx + lw + 4) this.findTip = [some(v, k), mx]; mx += lw + 7; }      // what has been brought home, a picture and a number each
     if (this.findTip) { const [t, tx] = this.findTip, tw = textWidth(t) + 8; c.fillStyle = 'rgba(12,8,26,0.92)'; c.fillRect(tx, 31, tw, 12); drawText(c, t, tx + 4, 33, '#fff2a8'); this.findTip = null; }
@@ -915,9 +920,9 @@ window.addEventListener('pointerdown', async (e) => {
   else if (what === 'shoppage') { if (chosen) chosen.page = Number(a); }
   else if (what === 'closeshop') { const c = chosen; chosen = c && c.from === 'person' ? person(c.heroId) : c && c.from === 'sheet' ? { id: 'sheet', name: 'Kit', heroId: c.heroId, at: town.sites[0].at } : null; }
   else if (what === 'crew') {                                        // several from a dungeon's card: one party, or a run each
-    const ids = (chosen && chosen.with || []).filter((id) => { const h = state.heroes.find((q) => q.id === id); return h && free(h, Date.now()); }), sets = b === 'together' ? [ids] : ids.map((id) => [id]), many = sets.length > 1;
+    const ids = (chosen && chosen.with || []).filter((id) => { const h = state.heroes.find((q) => q.id === id); return h && free(h, Date.now()); }), sets = b === 'together' ? [ids] : ids.map((id) => [id]);
     if (chosen) chosen.with = []; chosen = null;
-    for (const set of sets) { const out = set.length ? await desk.send(set[0], Number(a), false, set.slice(1)) : null; if (out) openFrame(out.rec.id, many ? 'dock' : 'float'); }
+    for (const set of sets) { const out = set.length ? await desk.send(set[0], Number(a), false, set.slice(1)) : null; if (out) openFrame(out.rec.id, 'dock'); }
   }
   else if (what === 'carry' || what === 'favour' || what === 'sell') { if (await desk.act(what, Number(a), b) && what === 'sell') sfx('coin'); }
   else if (what === 'brew' || what === 'quaff') { if (await desk.act(what, Number(a))) sfx('heal'); }
@@ -931,7 +936,7 @@ window.addEventListener('pointerdown', async (e) => {
   else if (what === 'treat') { if (await desk.act('treat', Number(a), b)) { sfx(ACTIVITIES[b] && ACTIVITIES[b].cost ? 'coin' : 'thud'); thank(Number(a), 'treat'); if (chosen && chosen.from === 'person') chosen = person(chosen.heroId); else if (chosen) chosen.ask = null; } else if (chosen) chosen.ask = 'list'; }
   else if (what === 'plan') { const h = state.heroes.find((q) => q.id === Number(a)); desk.act('plan', Number(a), (planIndex(h, state.built) + 1) % plansFor(state.built).length); }
   else if (what === 'auto') desk.act('auto', Number(a));
-  else if (what === 'send') { const out = await desk.send(Number(a), Number(b), false, chosen && chosen.id === 'where' ? chosen.with || [] : []); if (out) openFrame(out.rec.id); chosen = null; }       // the run opens in a frame inside this window
+  else if (what === 'send') { const out = await desk.send(Number(a), Number(b), false, chosen && chosen.id === 'where' ? chosen.with || [] : []); if (out) openFrame(out.rec.id, 'dock'); chosen = null; }       // the run opens in a frame inside this window
   else if (what === 'with') { if (chosen) { const id = Number(a), list = chosen.with || []; chosen.with = list.includes(id) ? list.filter((q) => q !== id) : [...list, id]; } }      // someone to go along, or not after all
   else if (what === 'dismiss') { if (await desk.act('dismiss', Number(a))) { sfx('thud'); chosen = null; } }
   else if (what === 'mini') { const id = Number(b); if (a === 'shut') { minis.delete(id); const f = frames.get(id); if (f) f.shut(); else layout(); } else openFrame(id, a === 'side' ? 'dock' : 'float'); }

@@ -10,7 +10,7 @@ import { getLevel } from './levels.js';
 import { webDesk } from './webdesk.js';
 import { DungeonRun, TICK, MOBS, heroStats, secretsOf, ratedOf, HARD } from './sim/run.js';
 import { CREATURE, CAST, KNOW_AT } from './sim/gear.js';
-import { moraleChange, LOOKS, runOptions } from './game/state.js';
+import { moraleChange, LOOKS, runOptions, againWhy } from './game/state.js';
 import { conduct } from './game/conduct.js';
 import { buildWorld } from './world.js';
 import { loadSprites } from './sprite.js';
@@ -160,7 +160,7 @@ function finishRun(result) {
   let buttons;
   if (desk) {
     const firstEver = game.heroes.length <= 1 && Object.keys(game.clears).length === 0 && params.has('intro');
-    buttons = firstEver ? [{ id: 'town', label: 'To the tavern' }] : framed ? [{ id: 'again', label: 'Send again' }, { id: 'close', label: 'Close' }] : [{ id: 'again', label: 'Send again' }, { id: 'town', label: 'Tavern' }, { id: 'close', label: 'Close' }];
+    buttons = firstEver ? [{ id: 'town', label: 'To the tavern' }] : framed ? [{ id: 'again', label: 'Send again', live: againButton }, { id: 'close', label: 'Close' }] : [{ id: 'again', label: 'Send again', live: againButton }, { id: 'town', label: 'Tavern' }, { id: 'close', label: 'Close' }];
   } else {
     save.gold += result.loot.gold; save.gems += result.loot.gems; save.level = result.hero.level; save.xp = result.hero.xp; save.runs++;
     for (const [k, v] of Object.entries(result.loot.materials)) save.materials[k] = (save.materials[k] || 0) + v;
@@ -201,12 +201,20 @@ function finishRun(result) {
   playMusic('report');
   if (result.kind === 'retreat') sfx('retreat');
 }
+// "Send again" as it stands: grey for anyone who must rest first, and with the health they would set out on if they are hurt.
+function againButton() {
+  const crew = [record.heroId, ...(record.party || [])].map((id) => game.heroes.find((h) => h.id === id)), why = againWhy(crew, record.levelId, Date.now());
+  if (why) return { off: true, label: why === 'out' ? 'Send again' : `Send again: ${why}` };
+  const low = Math.min(...crew.map((h) => h.health ?? 1));
+  return { off: false, label: low < 0.995 ? `Send again at ${Math.round(low * 100)}% health` : 'Send again' };
+}
 async function again() {
   if (!desk) { startSolo(); return; }
   const out = await desk.send(record.heroId, record.levelId, 'here', record.party || []);
   if (out) attach(out.rec); else hud.say('Not just now.');
 }
 
+window.__hud = hud;                                  // testing aid
 let aside = 0;
 const mouse = { x: 0, y: 0 }, follow = new THREE.Vector3(level.floors[0].start.x + 0.5, level.floors[0].grid.h - 2, 0), focusPoint = new THREE.Vector3(), v3 = new THREE.Vector3();
 function placeCamera(t, dt) {
