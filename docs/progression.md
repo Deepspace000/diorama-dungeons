@@ -122,6 +122,26 @@ Oak club 55, short spear 55, healing draught 18.
 
 Under 45 they are shaken: 12% weaker until back up to 60. Under 20 they are worn out: 25% weaker, will not go, and see to their own rest. At 85 and over they hit 5% harder.
 
+## What buildings cost
+
+Buildings are dear on purpose: each is several good runs' worth of gold. A run of the first dungeon brings home at most 80 gold with a belt pouch; the long dungeons bring 300 or more once the pack is big enough.
+
+| Building | Cost | What it gives |
+|---|---|---|
+| Outdoor area | 300 | Sketching: a restful skill that improves with practice and leaves them calmer for good |
+| Park | 400 | A walk (morale, a little health), exercise (limber for 20 minutes), the park cat (morale) |
+| Trader | 500 | Buys finds; sells the backpack and explorer's pack; retail therapy |
+| Blacksmith | 650 | Sharpening past the first step; weapons bought, and bought back at half price |
+| Armourer | 650 | Padded jerkin and buckler past the first step |
+| Herbatorium | 800 | Draughts for 12 gold instead of 18; brews one from 3 glowcaps |
+| Library | 900 | Reading: knowledge of a creature without fighting it |
+| Tavern loft | 1,000 | Two more beds, so two more adventurers |
+| **Everything** | **5,200** | |
+
+The tavern itself is there from the start: bed (free), a hot meal (8 gold), a drink (6), an evening of talk (free). The innkeeper sells the first step of each kind of kit, the satchel and draughts.
+
+What the trader pays for finds: glowcap 4, crystal shard 8, beetle shell 10, bat wing 10, spider silk 12, spore cap 12.
+
 ## What is built so far
 
 - The level curve and the health and attack growth above (`src/sim/run.js`).
