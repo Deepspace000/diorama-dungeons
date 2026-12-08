@@ -68,13 +68,13 @@ const listOf = (by) => Object.values(QUESTS).filter((q) => q.by === by);
 
 // Places off the trails that cannot be seen until somebody looks behind the trees. Each holds something, and somebody.
 export const PLACES_HIDDEN = {
-  orchard: { name: 'The old orchard', area: 1, hint: 'The trees stand in rows here, with bramble grown over them. It smells of apples.', blurb: 'An orchard nobody has picked for years. Orla has kept it going on her own.', gold: 60, finds: { glowcap: 3 } },
-  shrine:  { name: 'The hidden shrine', area: 1, hint: 'There is a gap between these trees, and the sound of water.', blurb: 'A small pool with a stone shrine beside it. Brother Moss lives here. He says visitors are rare.', gold: 80, gems: 2 },
-  cove:    { name: "Nan's cove", area: 1, hint: 'A plank is lying across the mud, and there is a lantern behind the trees.', blurb: 'A landing place at the edge of the island, with crates stacked under a sheet. Nan Pike would rather you had not seen it.', gold: 150 },
-  circle:  { name: 'The stone circle', area: 1, hint: 'The air hums here. Something tall and grey stands behind the pines.', blurb: 'A ring of old stones with three gaps in it. Ivo looks after them.', gold: 60, finds: { 'crystal shard': 4 } },
-  meadow:  { name: 'The quiet meadow', area: 1, hint: 'Petals are blowing out between these trunks.', blurb: 'A round meadow full of flowers. Adventurers come here when they want to be left alone.', gold: 40, gems: 3 },
-  lake:    { name: 'The glass lake', area: 2, hint: 'Something bright is shining through the leaves.', blurb: 'A small lake, so still that it looks like glass. Old coins lie along the bottom.', gold: 300, gems: 2 },
-  garden:  { name: "The painters' garden", area: 2, hint: 'Somebody has hung coloured cloth behind these trees.', blurb: 'Every flower here was planted by colour. This is where the hills got their paint.', gold: 200, finds: { 'lamp glass': 1, 'fire scale': 1 } },
+  orchard: { name: 'The old orchard', area: 1, hint: 'The trees stand in rows here, with bramble grown over them. It smells of apples.', blurb: 'An orchard nobody has picked for years. Orla has kept it going on her own.', gold: 15, finds: { glowcap: 3 } },
+  shrine:  { name: 'The hidden shrine', area: 1, hint: 'There is a gap between these trees, and the sound of water.', blurb: 'A small pool with a stone shrine beside it. Brother Moss lives here. He says visitors are rare.', gold: 15, gems: 2 },
+  cove:    { name: "Nan's cove", area: 1, hint: 'A plank is lying across the mud, and there is a lantern behind the trees.', blurb: 'A landing place at the edge of the island, with crates stacked under a sheet. Nan Pike would rather you had not seen it.', gold: 40 },
+  circle:  { name: 'The stone circle', area: 1, hint: 'The air hums here. Something tall and grey stands behind the pines.', blurb: 'A ring of old stones with three gaps in it. Ivo looks after them.', gold: 15, finds: { 'crystal shard': 4 } },
+  meadow:  { name: 'The quiet meadow', area: 1, hint: 'Petals are blowing out between these trunks.', blurb: 'A round meadow full of flowers. Adventurers come here when they want to be left alone.', gold: 10, gems: 3 },
+  lake:    { name: 'The glass lake', area: 2, hint: 'Something bright is shining through the leaves.', blurb: 'A small lake, so still that it looks like glass. Old coins lie along the bottom.', gold: 50, gems: 2 },
+  garden:  { name: "The painters' garden", area: 2, hint: 'Somebody has hung coloured cloth behind these trees.', blurb: 'Every flower here was planted by colour. This is where the hills got their paint.', gold: 30, finds: { 'lamp glass': 1, 'fire scale': 1 } },
 };
 
 // What somebody has to say at the moment: { state: 'offer' | 'active' | 'ready' | 'wait' | 'none', quest, entry, again }

@@ -329,7 +329,9 @@ check('the restless dead are terribly well spoken', deadTalk.length > 5 && deadT
   check('done a second time it pays half, and gives nothing to wear', payOf(QUESTS.mailbag, true).gold === QUESTS.mailbag.gold / 2 && payOf(QUESTS.mailbag, true).gift === null);
   for (const id of ['dill', 'hettie', 'agnes', 'orla', 'celeste', 'rusk']) q.act('quest', ['accept', id], sec(700)); check('only so many at once', q.quests.active.length === QUESTS_AT_ONCE && q.act('quest', ['drop', q.quests.active[0].id], sec(700)) && q.quests.active.length === QUESTS_AT_ONCE - 1);
 
-  check('a dungeon cannot be made harder before it has been beaten', !q.act('hard', [5, 1], sec(700)));
+  { const r = new DungeonRun(getLevel(2), { name: 'A', level: 5, kit: { atk: 4, hp: 4, def: 4 }, weapons: ['sword', 'club', 'spear'], potions: 0, slots: 3, traits: [], knows: {} }, 5); let n = 0; while (!r.finished && n++ < 60000) { r.tick(); r.drain(); }
+  check('finds from the treasure come home even with a full pack', r.result.kind === 'won' && r.result.loot.materials['beetle shell'] === 2, JSON.stringify(r.result.loot)); }
+check('a dungeon cannot be made harder before it has been beaten', !q.act('hard', [5, 1], sec(700)));
   check('once it has, it can, one step at a time', q.act('hard', [1, 1], sec(700)) && !q.act('hard', [1, 2], sec(700)) && q.hard[1] === 1);
   const hardRec = q.send(h.id, 1, sec(5000)); check('a run remembers how hard it was set', hardRec && hardRec.hard === 1);
   q.advance(sec(5400)); check('beating it opens the next', q.act('hard', [1, 2], sec(5400)), JSON.stringify(q.clears[1]));

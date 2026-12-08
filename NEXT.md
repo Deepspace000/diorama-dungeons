@@ -106,9 +106,20 @@ Built on the night of 8 December 2026. In the repository only: itch.io and the p
 
 Numbers are in `docs/progression.md`. Code: `src/game/quests.js`, `src/sim/gear.js`, `src/game/buildings.js`, `src/country.js`, `src/sim/barks3.js`.
 
-**Checked:** `npm test`; every quest was won with all its pieces found, six runs each, on Normal; runs in the older dungeons replay as they did; accepting, exploring, handing in and changing the setting were pressed in the real window.
+**Checked:** `npm test`; every quest was won with all its pieces found, six runs each, on Normal; runs in dungeons 1 to 6 go as they did in 0.0.5 (9 and 11 do not, so a run under way there when the game updates may end differently); accepting, exploring, handing in and changing the setting were pressed in the real window.
 
-**Not tried:** speed of the bigger town on a real iPad; a whole game played from the start with these prices; the rescued brother on screen in a dungeon.
+**Not tried:** speed of the bigger town on a real iPad; the prices with a person playing (see the next paragraph); the rescued brother on screen in a dungeon.
+
+**Whole games were played by a script** (`tools/playthrough.mjs`), which sends people out the moment they are ready, so a person will take much longer. It found two faults, both mended: finds were left behind because gold filled the pack (finds from the treasure now need no pack space), and the hidden places paid enough to buy a blacksmith in the first minute. Prices of the top two tiers and of shop improvements were then raised, and gold on the harder settings lowered.
+
+| Reached by the script | One adventurer | Three |
+|---|---|---|
+| First steel thing | 2.5 h | 1.7 h |
+| First fire-steel thing | 3.8 h | 2.8 h |
+| First citrine thing | 5.7 h | 3.8 h |
+| Citrine Keep beaten on Deadly | 12.7 h | 7.8 h |
+
+After that there is nothing left to spend gold on, and it piles up.
 
 **My guesses, easy to change:**
 
@@ -163,6 +174,7 @@ Sound was muted in the two copies of the game that were open in Claude's browser
 | Command | What it does |
 |---|---|
 | `npm test` | Plays every dungeon without graphics, then about 100 checks of the game outside a run |
+| `node tools/playthrough.mjs 3 24` | Plays a whole game from the start with three adventurers, for 24 hours of the game's clock, and prints when each thing was reached |
 | `node tools/hard.mjs 11 12` | How often each tier of gear gets through dungeon 11 at every setting, over 12 runs |
 | `node tools/calibrate.mjs 0 20 mates=1` | How often a pair gets through each dungeon (`mates=2` for three) |
 | `npx electron . --shots=_shots/x --save=_shots/save7.json` | A picture of a five-adventurer town (the fixtures in `_shots/` are not in the repository) |

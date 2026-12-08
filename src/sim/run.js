@@ -85,8 +85,8 @@ export const TRAPS = {
 const PIT = { spikes: 3, embers: 2.5, water: 0 };
 
 // A dungeon that has been beaten can be gone into again on a harder setting. tough: creatures and traps
-// against the usual   power: the dungeon's rating against the usual   pay: gold and experience   finds: what the treasure holds
-export const HARD = [{ name: 'Normal', tough: 1, power: 1, pay: 1, finds: 1 }, { name: 'Hard', tough: 1.4, power: 1.4, pay: 1.7, finds: 2 }, { name: 'Very hard', tough: 1.9, power: 1.85, pay: 2.6, finds: 3 }, { name: 'Deadly', tough: 2.75, power: 2.6, pay: 4, finds: 4 }];
+// against the usual   power: the dungeon's rating against the usual   pay: gold   xp: experience   finds: what the treasure holds
+export const HARD = [{ name: 'Normal', tough: 1, power: 1, pay: 1, xp: 1, finds: 1 }, { name: 'Hard', tough: 1.4, power: 1.4, pay: 1.3, xp: 1.7, finds: 2 }, { name: 'Very hard', tough: 1.9, power: 1.85, pay: 1.7, xp: 2.6, finds: 3 }, { name: 'Deadly', tough: 2.75, power: 2.6, pay: 2.2, xp: 4, finds: 4 }];
 export const ratedOf = (level, hard = 0) => level.power.map((p) => Math.round(p * HARD[hard].power));
 
 // The hidden rooms on a floor. The older floors have one at most.
@@ -106,7 +106,7 @@ export class DungeonRun {
     this.tough = (level.tough || 1) * this.hard.tough;          // how much hardier this dungeon's creatures are than the plain kind
     this.style = STYLES[heroSave.style] || STYLES.steady;
     this.form = 0.86 + this.rand() * 0.28;  // the day they are having: some days every blow lands, some days none do
-    this.learned = {}; this.felt = {}; this.fought = {}; this.left = { gold: 0, gems: 0, materials: {} }; this.armedFor = null;
+    this.byHand = {}; this.learned = {}; this.felt = {}; this.fought = {}; this.left = { gold: 0, gems: 0, materials: {} }; this.armedFor = null;
     this.hero = {
       name: heroSave.name || 'Adventurer', x: 0, y: 0, px: 0, py: 0, face: 1,
       hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, level: heroSave.level || 1, xp: Math.max(heroSave.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
@@ -461,7 +461,7 @@ export class DungeonRun {
     const h = this.hero, d = MOBS[m.kind];
     m.dead = true; this.stats.kills++; if (this.fight) this.fight.kills++;
     const gold = this.stow('gold', this.paid(m.errand ? d.gold * 4 : d.gold));
-    this.emit('die', { id: m.id, kind: m.kind, rank: m.rank, x: m.x, y: m.span ? m.y + m.r * 0.6 : m.y, gold, xp: d.xp * (this.repeat ? 0.6 : 1) * this.share * this.hard.pay });
+    this.emit('die', { id: m.id, kind: m.kind, rank: m.rank, x: m.x, y: m.span ? m.y + m.r * 0.6 : m.y, gold, xp: d.xp * (this.repeat ? 0.6 : 1) * this.share * this.hard.xp });
     if (m.rank !== 'boss') this.learn(m.kind);
     if (m.errand) this.gotErrand(m.errand);
     if (m.kind === 'slime') {
@@ -472,7 +472,7 @@ export class DungeonRun {
     this.gainXp(d.xp);
   }
   gainXp(n) {
-    const h = this.hero, got = n * (this.repeat ? 0.6 : 1) * this.share * this.hard.pay;        // a dungeon already beaten teaches less; a party shares it out
+    const h = this.hero, got = n * (this.repeat ? 0.6 : 1) * this.share * this.hard.xp;        // a dungeon already beaten teaches less; a party shares it out
     h.xp += got; this.stats.xp += got;
     while (h.xp >= h.xpNext) {
       h.level++; this.stats.levels++;
@@ -662,8 +662,8 @@ export class DungeonRun {
       next();
       this.doAct('loot', 1.0, () => {
         const gold = this.stow('gold', Math.round(this.paid(stop.gold) * (this.repeat ? 0.5 : 1))); this.done[i] = true;
-        const materials = {};
-        for (const [k, v] of Object.entries(stop.materials || {})) { const n = this.stow('material', v * this.hard.finds, k); if (n) materials[k] = n; }
+        const materials = {};                             // what the treasure holds is carried out by hand: it needs no room in the pack, or gold would always crowd it out
+        for (const [k, v] of Object.entries(stop.materials || {})) materials[k] = this.byHand[k] = v * this.hard.finds;
         this.emit('chest', { which: 'treasure', stop: i, x: stop.x, y: stop.y, gold, materials }); this.say('treasure');
         if (this.level.clearXp) this.gainXp(this.level.clearXp);
         this.ending = { t: 0, kind: 'won', dur: 2.8 };
@@ -1100,6 +1100,7 @@ export class DungeonRun {
     const graded = rows.filter((r) => r.score !== null);
     const handsOff = this.nudgesUsed === 0 ? 4 : 0;
     const total = score(graded.reduce((a, r) => a + r.score * r.weight, 0) / graded.reduce((a, r) => a + r.weight, 0) + handsOff);
+    const finds = { ...h.materials }; for (const [k, v] of Object.entries(this.byHand)) finds[k] = (finds[k] || 0) + v;
     const keep = kind === 'failed' ? h.gear.keep : 1;                // limping home costs half the gold, or less with a hidden purse
     for (const k of Object.keys(this.fought)) if (!this.knowsOf(k)) { h.knows[k] = (h.knows[k] || 0) + 1; this.learned[k] = (this.learned[k] || 0) + 1; }      // having faced a boss, they know it next time
     for (const k of Object.keys(this.fought)) for (const c of this.mates) if (!c.out && !this.knowsOf(k, c)) { c.knows[k] = (c.knows[k] || 0) + 1; c.learned[k] = (c.learned[k] || 0) + 1; }
@@ -1107,9 +1108,9 @@ export class DungeonRun {
     return {
       kind, time: this.t, rows, handsOff, total,
       letter: kind === 'won' ? letter(total) : kind === 'failed' ? 'D' : '-',
-      loot: { gold: Math.round(h.gold * keep), gems: kind === 'failed' ? 0 : h.gems, materials: kind === 'failed' ? {} : { ...h.materials }, xp: Math.round(s.xp * 10) / 10 },
+      loot: { gold: Math.round(h.gold * keep), gems: kind === 'failed' ? 0 : h.gems, materials: kind === 'failed' ? {} : finds, xp: Math.round(s.xp * 10) / 10 },
       hero: { name: h.name, level: h.level, xp: h.xp, xpFrom: h.xpFrom, xpNext: h.xpNext, levelsGained: s.levels, hp: h.hp, hpMax: h.hpMax, power: h.power, potions: h.potions, auto: h.auto },
-      found: { gold: h.gold, gems: h.gems, materials: { ...h.materials } }, knows: { ...h.knows }, kit: h.kit, traits: h.traits, mood: h.mood,      // what they were carrying before any was lost, and what they now know
+      found: { gold: h.gold, gems: h.gems, materials: { ...finds } }, knows: { ...h.knows }, kit: h.kit, traits: h.traits, mood: h.mood,      // what they were carrying before any was lost, and what they now know
       form: this.form, potionsUsed: s.potions, learned: { ...this.learned }, nowKnown, left: { gold: Math.round(this.left.gold), gems: this.left.gems, materials: { ...this.left.materials } }, packFull: this.flags.full,
       said: this.voice.said || null,
       mates: this.mates.map((c) => ({ name: c.name, level: c.level, xp: c.xp, levelsGained: c.levels, hp: c.hp, hpMax: c.hpMax, out: c.out, potionsUsed: c.potionsUsed, learned: { ...c.learned }, gained: Math.round(c.gained * 10) / 10 })), power: this.power,

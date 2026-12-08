@@ -124,6 +124,7 @@ plays every dungeon with no graphics, then checks hiring, the shop, packs, knowl
 |---|---|
 | `node tools/sim-test.mjs 3 7 -v` | Dungeon 3, seed 7, every event. Add `bare` for a newcomer with no kit, `map` to print the floors |
 | `node tools/calibrate.mjs 2 30` | How often each strength of adventurer gets through dungeon 2, over 30 runs. This is what the ratings are set from |
+| `node tools/playthrough.mjs 3 24` | Plays a whole game from the start and prints when each thing was reached |
 | `node tools/hard.mjs 11 12` | How often each tier of gear gets through dungeon 11 at every setting, over 12 runs |
 | `node tools/shape-test.mjs ring` | Prints a floor of one shape as text |
 | `npx electron . --shots=_shots/x --save=fixture.json` | Opens the game on a saved fixture, takes a picture of every window, and quits |

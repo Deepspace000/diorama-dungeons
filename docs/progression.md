@@ -106,12 +106,12 @@ Every run also has a good or bad day behind it (each blow up to 14% stronger or 
 
 Beating a dungeon opens the next setting for it, one at a time.
 
-| Setting | Creatures' health and attack | Rating | Gold | Finds |
-|---|---|---|---|---|
-| Normal | x1 | x1 | x1 | x1 |
-| Hard | x1.4 | x1.4 | x1.7 | x2 |
-| Very hard | x1.9 | x1.85 | x2.6 | x3 |
-| Deadly | x2.75 | x2.6 | x4 | x4 |
+| Setting | Creatures' health and attack | Rating | Gold | Experience | Finds in the treasure |
+|---|---|---|---|---|---|
+| Normal | x1 | x1 | x1 | x1 | x1 |
+| Hard | x1.4 | x1.4 | x1.3 | x1.7 | x2 |
+| Very hard | x1.9 | x1.85 | x1.7 | x2.6 | x3 |
+| Deadly | x2.75 | x2.6 | x2.2 | x4 | x4 |
 
 How often a typical adventurer of each tier gets through, 12 runs each (`node tools/hard.mjs`):
 
@@ -136,7 +136,7 @@ How often a typical adventurer of each tier gets through, 12 runs each (`node to
 
 Oak club 55, short spear 55, healing draught 18.
 
-**Packs** limit what comes home. A slot holds 40 coins, 5 gems, or 5 of one find; each weapon and each draught takes a slot too.
+**Packs** limit what comes home. A slot holds 40 coins, 5 gems, or 5 of one find; each weapon and each draught takes a slot too. Finds from the treasure at the end need no slot, so gold cannot crowd them out.
 
 | Pack | Slots | Price | Most gold home with one weapon |
 |---|---|---|---|
@@ -199,15 +199,15 @@ Weapons and armour by tier:
 | I Plain | 1 | built | club, spear 55 | cap 45, gloves 80, boots 60, wool cloak 50 |
 | II Iron | 1 or 2 | built | 120 to 200, +1 attack | helm 160, gauntlets 170, soft boots 150, quilted cloak 170 |
 | III Steel | 3 or 4 | built | 340 to 480, +2 attack | helm 300, gauntlets 330, boots 310, waxed cloak 310 |
-| IV Fire-steel | 4 | improved once | 620 to 660 and finds, +3.5 attack | 520 to 580 and finds |
-| V Citrine | 5 | improved twice | 1,500 to 1,600 and finds, +5.5 attack | 1,200 to 1,300 and finds |
+| IV Fire-steel | 4 | improved once | 1,350 to 1,450 and finds, +3.5 attack | 1,150 to 1,300 and finds |
+| V Citrine | 5 | improved twice | 4,500 to 4,800 and finds, +5.5 attack | 3,600 to 3,900 and finds |
 
 | Shop | First improvement | Second improvement |
 |---|---|---|
-| Blacksmith | 900, 4 beetle shell, 6 crystal shard: fire-steel weapons | 2,400, 4 golem brick, 4 fire scale: citrine weapons |
-| Armourer | 900, 4 spider silk, 4 beetle shell: fire-steel armour | 2,400, 4 golem brick, 4 crab claw: citrine armour |
-| Trader | 800, 4 bat wing, 3 wasp wing: 16-slot pack, better charms | 2,000, 3 lamp glass, 4 frog skin: 20-slot pack, phoenix feather |
-| Herbatorium | 800, 4 spore cap, 8 glowcap: draughts heal 22, strong tonics | 2,000, 3 lamp glass, 4 wasp wing: draughts heal 32, hero's tonic |
+| Blacksmith | 1,800, 4 beetle shell, 6 crystal shard: fire-steel weapons | 6,000, 4 golem brick, 4 fire scale: citrine weapons |
+| Armourer | 1,800, 4 spider silk, 4 beetle shell: fire-steel armour | 6,000, 4 golem brick, 4 crab claw: citrine armour |
+| Trader | 1,600, 4 bat wing, 3 wasp wing: 16-slot pack, better charms | 5,000, 3 lamp glass, 4 frog skin: 20-slot pack, phoenix feather |
+| Herbatorium | 1,600, 4 spore cap, 8 glowcap: draughts heal 22, strong tonics | 5,000, 3 lamp glass, 4 wasp wing: draughts heal 32, hero's tonic |
 
 Five things to wear are only given for quests: the beekeeper's hat, wayfarer's boots, patchwork cloak, little brass bell, and ring of the seven hills.
 
@@ -225,7 +225,7 @@ Ten people have three quests each, given in order. Four can be under way at once
 | Orla, Brother Moss, Nan Pike, Ivo | the old orchard, the hidden shrine, Nan's cove, the stone circle | 1 to 11 |
 | Celeste, Captain Rusk | the Painted Hills | 6 to 11 |
 
-The other hidden places are the quiet meadow, the glass lake and the painters' garden. Each place pays 40 to 300 gold, most with gems or finds, the first time it is explored.
+The other hidden places are the quiet meadow, the glass lake and the painters' garden. Each place pays 10 to 50 gold, most with gems or finds, the first time it is explored.
 
 ## Town score, and who it draws
 

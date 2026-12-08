@@ -28,20 +28,20 @@ export const SHOPS = {
 // entry is the second level. A shop's level is kept in "built": true or 1 is a plain one, 2 and 3 the better ones.
 export const UPGRADES = {
   smith: [
-    { name: 'Bigger forge', cost: 900, needs: { 'beetle shell': 4, 'crystal shard': 6 }, gives: 'sells fire-steel weapons' },
-    { name: 'Great forge', cost: 2400, needs: { 'golem brick': 4, 'fire scale': 4 }, gives: 'sells citrine weapons' },
+    { name: 'Bigger forge', cost: 1800, needs: { 'beetle shell': 4, 'crystal shard': 6 }, gives: 'sells fire-steel weapons' },
+    { name: 'Great forge', cost: 6000, needs: { 'golem brick': 4, 'fire scale': 4 }, gives: 'sells citrine weapons' },
   ],
   armourer: [
-    { name: 'Fitting room', cost: 900, needs: { 'spider silk': 4, 'beetle shell': 4 }, gives: 'sells fire-steel armour' },
-    { name: 'Armour hall', cost: 2400, needs: { 'golem brick': 4, 'crab claw': 4 }, gives: 'sells citrine armour' },
+    { name: 'Fitting room', cost: 1800, needs: { 'spider silk': 4, 'beetle shell': 4 }, gives: 'sells fire-steel armour' },
+    { name: 'Armour hall', cost: 6000, needs: { 'golem brick': 4, 'crab claw': 4 }, gives: 'sells citrine armour' },
   ],
   trader: [
-    { name: 'Back room', cost: 800, needs: { 'bat wing': 4, 'wasp wing': 3 }, gives: 'sells a 16-slot pack, better charms' },
-    { name: 'Warehouse', cost: 2000, needs: { 'lamp glass': 3, 'frog skin': 4 }, gives: 'sells a 20-slot pack, best charm' },
+    { name: 'Back room', cost: 1600, needs: { 'bat wing': 4, 'wasp wing': 3 }, gives: 'sells a 16-slot pack, better charms' },
+    { name: 'Warehouse', cost: 5000, needs: { 'lamp glass': 3, 'frog skin': 4 }, gives: 'sells a 20-slot pack, best charm' },
   ],
   herbs: [
-    { name: 'Copper still', cost: 800, needs: { 'spore cap': 4, glowcap: 8 }, gives: 'draughts heal 22, strong tonics' },
-    { name: 'Distillery', cost: 2000, needs: { 'lamp glass': 3, 'wasp wing': 4 }, gives: "draughts heal 32, hero's tonic" },
+    { name: 'Copper still', cost: 1600, needs: { 'spore cap': 4, glowcap: 8 }, gives: 'draughts heal 22, strong tonics' },
+    { name: 'Distillery', cost: 5000, needs: { 'lamp glass': 3, 'wasp wing': 4 }, gives: "draughts heal 32, hero's tonic" },
   ],
 };
 export const levelOf = (built, id) => Number((built || {})[id]) || 0;
