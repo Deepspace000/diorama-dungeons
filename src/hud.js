@@ -126,7 +126,9 @@ export class Hud {
   // notes: extra lines under the loot, each { text, color }
   showReport(result, buttons, notes = []) { this.report = { result, buttons, age: 0, shown: 0, notes: notes.flatMap((n) => wrapText(n.text, 222).map((text) => ({ text, color: n.color }))) }; }
   askName(suggestion) { this.naming = { text: suggestion || '', age: 0 }; }
-  startRun() { if (this.shrink) { this.shrink = 0; this.resize(...this.css); } this.report = null; this.naming = null; this.titleT = 0; this.floats = []; this.bubble = null; this.warnT = 0; }
+  // A box of advice that waits for any key. It carries a button to turn such hints off for good.
+  showHint(text, prompt = 'Press any key to start') { this.hint = { text, prompt, age: 0 }; }
+  startRun() { this.hint = null; if (this.shrink) { this.shrink = 0; this.resize(...this.css); } this.report = null; this.naming = null; this.titleT = 0; this.floats = []; this.bubble = null; this.warnT = 0; }
   warn() { this.warnT = 6; }
   banner(text) { this.bannerText = text; this.bannerT = 3.2; }
 
@@ -267,6 +269,7 @@ export class Hud {
     }
     if (view.veil > 0) { c.fillStyle = `rgba(4,2,10,${Math.min(1, view.veil)})`; c.fillRect(0, 0, W, H); if (view.floors > 1 && view.veil > 0.25) { const text = `Floor ${view.floor}`; drawText(c, text, Math.round((W - textWidth(text, 2)) / 2), Math.round(H / 2) - 8, '#cfc8e8', 2); } }
     if (this.naming) this.drawNaming(dt, W, H);
+    if (this.hint) this.drawHint(dt, W, H);
     if (this.report) this.drawReport(dt, W, H);
   }
 
@@ -322,6 +325,15 @@ export class Hud {
     c.fillStyle = '#eadfc4'; c.fillRect(x, y, w, h);
     c.fillStyle = '#d6c8a6'; c.fillRect(x, y + h - 3, w, 3); c.fillRect(x + w - 2, y, 2, h);
     c.fillStyle = '#b9a67e'; c.fillRect(x + 4, y + 4, w - 8, 1); c.fillRect(x + 4, y + h - 6, w - 8, 1);
+  }
+  drawHint(dt, W, H) {
+    const c = this.ctx, n = this.hint; n.age += dt;
+    const w = Math.min(262, W - 12), lines = wrapText(n.text, w - 28), h = 24 + lines.length * 11 + 42, x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2) - 6);
+    this.panel(x, y, w, h);
+    lines.forEach((l, i) => drawText(c, l, x + 14, y + 14 + i * 11, '#3d2c22', 1, false));
+    if (n.age < 0.6 || Math.floor(n.age * 2) % 2 === 0) drawText(c, n.prompt, x + Math.round((w - textWidth(n.prompt)) / 2), y + h - 37, '#7a5a3a', 1, false);
+    const off = 'Turn hints off';
+    this.button('hintsoff', off, x + Math.round((w - textWidth(off) - 8) / 2), y + h - 20, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
   }
   drawNaming(dt, W, H) {
     const c = this.ctx, n = this.naming; n.age += dt;

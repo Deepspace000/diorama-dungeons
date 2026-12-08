@@ -18,7 +18,8 @@ export function webDesk() {
   const game = new Game(saved, Date.now()), listeners = [];
   const missed = game.advance(Date.now());
   if (missed.length) game.away = [...game.away, ...summarise(missed)];
-  const save = () => localStorage.setItem(KEY, JSON.stringify(game));
+  let wiped = false;                       // set when the game is thrown away, so that nothing saves it back
+  const save = () => { if (!wiped) localStorage.setItem(KEY, JSON.stringify(game)); };
   const copy = (v) => JSON.parse(JSON.stringify(v));
   const snapshot = () => copy({
     now: Date.now(), gold: game.gold, gems: game.gems, fame: game.fame, materials: game.materials, heroes: game.heroes, runs: game.runs,
@@ -59,6 +60,9 @@ export function webDesk() {
     setting: async (key, value) => { game.settings[key] = value; changed(); return true; },
     awaySeen: async () => { game.away = []; changed(); return true; },
     town: async () => { go('town.html'); return true; },
+    title: async () => { go('title.html'); return true; },
+    newGame: async () => { wiped = true; localStorage.removeItem(KEY); go('dungeon.html?intro=1'); return true; },
+    quit: async () => false,            // a browser tab has no desktop to go back to
     music: async () => [],
     onChange: (fn) => listeners.push(fn),
     reset: () => { localStorage.removeItem(KEY); },

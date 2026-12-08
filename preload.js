@@ -16,6 +16,9 @@ contextBridge.exposeInMainWorld('desk', {
   setting: ask('game:setting'),        // (key, value)
   awaySeen: ask('game:awaySeen'),
   town: ask('game:town'),              // open the town window; pass true to close this one
+  title: ask('game:title'),            // back to the title page, closing this window
+  newGame: ask('game:new'),            // throw the game away and begin again
+  quit: ask('app:quit'),               // save and leave
   music: ask('music:list'),
   onChange: (fn) => ipcRenderer.on('game:changed', (event, state) => fn(state)),
 });

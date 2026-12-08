@@ -239,7 +239,8 @@ class TownHud extends Hud {
       const bw = this.button('notify:yes', 'Yes, notify me', x + 8, yy + 23, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
       this.button('notify:no', 'No', x + 14 + bw, yy + 23, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
     }
-    this.button('mute', view.muted ? '♪ off' : '♪ on', W - 6 - textWidth(view.muted ? '♪ off' : '♪ on') - 8, 5);
+    const mw = this.button('mute', view.muted ? '♪ off' : '♪ on', W - 6 - textWidth(view.muted ? '♪ off' : '♪ on') - 8, 5);
+    if (desk.title) this.button('menu', 'Menu', W - 6 - mw - 3 - textWidth('Menu') - 8, 5);
     if (place === 'inside') this.button('outside', 'Step outside', Math.round((W - textWidth('Step outside') - 8) / 2), 5);
     if (fade > 0) { c.fillStyle = `rgba(4,2,10,${Math.min(1, fade)})`; c.fillRect(0, 0, W, H); }
   }
@@ -475,6 +476,7 @@ window.addEventListener('pointerdown', async (e) => {
   else if (what === 'notify') desk.setting('notify', a === 'yes');
   else if (what === 'mute') { setMuted(!isMuted()); desk.setting('muted', isMuted()); }
   else if (what === 'outside') go('outside');
+  else if (what === 'menu') desk.title();
 });
 window.addEventListener('pointerup', (e) => {
   if (drag && !drag.moved) {

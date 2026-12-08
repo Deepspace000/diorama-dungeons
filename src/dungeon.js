@@ -217,6 +217,21 @@ function placeCamera(t, dt) {
 }
 const project = (x, y, z = 0) => { v3.set(x, y, z).project(camera); return [(v3.x * 0.5 + 0.5) * window.innerWidth, (-v3.y * 0.5 + 0.5) * window.innerHeight]; };
 
+// ── the very first thing a new player is told ──
+const FIRST_HINT = 'This is an idle game. Your adventurer will explore dungeons for you, and you can choose to help, or let them do it by themselves. You can even log off, and your adventurer will continue without you. This first dungeon is very short, so stick around for now...';
+const hintsOn = () => (desk ? game.settings.hints !== false : save.hints !== false) && !params.has('nohints');
+let firstName = '';
+// The name is given: say what kind of game this is (unless hints are off), then set off.
+function named(name) {
+  firstName = name;
+  if (hintsOn()) { mode = 'hint'; hud.showHint(FIRST_HINT); } else setOff();
+}
+async function setOff() {
+  mode = 'idle'; hud.hint = null;
+  if (desk) attach((await desk.begin(firstName)).rec); else { save.name = firstName; storeSave(); startSolo(); }
+}
+function hintsOff() { if (desk) desk.setting('hints', false); else { save.hints = false; storeSave(); } }
+
 // ── the player's hands ──
 // The cracked wall can be clicked to send the adventurer to look at it.
 function overSecretWall(cx, cy) {
@@ -235,6 +250,7 @@ window.addEventListener('pointermove', (e) => {
 window.addEventListener('pointerdown', (e) => {
   const hit = hud.click(e.clientX, e.clientY);
   if (hit) sfx('click');
+  if (mode === 'hint') { if (hit === 'hintsoff') hintsOff(); if (hud.hint.age > 0.3) setOff(); return; }       // any click starts; the button also silences hints for good
   if (hit === 'again') again();
   else if (hit === 'town') { if (framed) window.parent.__closeFrame(window.frameElement); else desk.town(params.has('intro')); }
   else if (hit === 'close') { if (framed) window.parent.__closeFrame(window.frameElement); else if (window.desk) window.close(); else desk.town(); }
@@ -249,10 +265,10 @@ window.addEventListener('keydown', async (e) => {
   if (mode === 'naming') {
     const name = hud.key(e); e.preventDefault();
     if (!name) return;
-    sfx('click'); mode = 'idle';
-    if (desk) attach((await desk.begin(name)).rec); else { save.name = name; storeSave(); startSolo(); }
+    sfx('click'); named(name);
     return;
   }
+  if (mode === 'hint') { e.preventDefault(); if (!e.repeat && hud.hint.age > 0.3) { sfx('click'); setOff(); } return; }       // any key
   if (e.key === 'm' || e.key === 'M') setMuted(!isMuted());
   if (!desk) { if (e.key === '1') speed = 1; if (e.key === '2') speed = 2; if (e.key === '3') speed = 4; }
 });
