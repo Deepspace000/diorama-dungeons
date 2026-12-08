@@ -1,7 +1,7 @@
 {
   "name": "diorama-dungeons",
   "productName": "Diorama Dungeons: Pocket Quests",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "shell": 1,
   "description": "An idle game of pocket-sized dungeon runs.",
   "main": "boot.js",
@@ -11,7 +11,7 @@
     "art": "node tools/make-art.js",
     "serve": "node tools/serve.js",
     "test": "node tools/sim-test.mjs && node tools/game-test.mjs",
-    "site": "node tools/make-site.js",
+    "site": "node tools/make-editor.mjs && node tools/make-site.js",
     "itch": "node tools/make-itch.js"
   },
   "dependencies": {

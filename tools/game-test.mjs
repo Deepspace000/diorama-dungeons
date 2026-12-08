@@ -311,6 +311,25 @@ check('charms do what they say', moraleChange({ voice: 'quiet', worn: { charm: '
   check('what the shops sell helps them through', withIt > without, `${without}/40 without, ${withIt}/40 with`); }
 { const g4 = new Game(null, T0), a4 = g4.addHero('Ash'), b4 = g4.addHero('Pim'), r1 = g4.send(a4.id, 2, T0), r2 = g4.send(b4.id, 2, T0 + 1); check('two can be down the same dungeon, each on their own run', r1 && r2 && r1.id !== r2.id && g4.runs.length === 2 && r1.levelId === r2.levelId); }
 
+// ── changes to the dialogue ──
+{
+  const { useScript, readScript, BOOKS } = await import('../src/game/script.js'), before = JSON.stringify(BOOKS), idle = BOOKS.voice.chatty.idle, was = idle[0], gone = idle[1];
+  const file = '<html><script type="application/json" id="mine">' + JSON.stringify({
+    edits: [{ at: 'voice/chatty/idle', was, now: 'Changed.' }, { at: 'voice/chatty/idle', was: gone, now: null }, { at: 'quest/letters/ask', was: BOOKS.quest.letters.ask, now: 'Find my letters.' }, { at: 'quest/letters/title', was: BOOKS.quest.letters.title, now: 'x' }],
+    adds: [{ at: 'voice/chatty/idle', text: 'Brand new.' }, { at: 'voice/quiet/trapSee/rock', text: 'Rock.' }, { at: 'kin/orc/idle', text: '{me} bored.' }, { at: 'voice/__proto__/idle', text: 'No.' }, { at: 'voice/chatty/idle', text: 'caf\u00e9' }],
+  }) + '</' + 'script></html>';
+  const got = readScript(file, (ch) => /[ -~]/.test(ch) && !'{}'.includes(ch)); useScript(got.script);
+  check('a script changes, takes out and adds lines', idle[0] === 'Changed.' && !idle.includes(gone) && idle.includes('Brand new.') && BOOKS.quest.letters.ask === 'Find my letters.' && BOOKS.kin.orc.idle.includes('{me} bored.') && BOOKS.voice.quiet.trapSee.rock.includes('Rock.'));
+  check('what a script may not touch is left alone', got.skipped === 1 && BOOKS.quest.letters.title === 'The lost letters' && ({}).idle === undefined, `${got.skipped} left out`);
+  const heard = new Set(); for (let s = 1; s < 40; s++) for (const e of play(getLevel(1), { ...kitted, kin: null, name: 'Wren', voice: 'chatty' }, s).seen) if (e.type === 'say') heard.add(e.text);
+  check('the new lines are heard in a dungeon', heard.has('Brand new.') || heard.has('Changed.'));
+  useScript(null); check('taking a script out puts every line back', JSON.stringify(BOOKS) === before);
+  check('a file that is not a script is refused', readScript('<html>hello</html>', () => true) === null && readScript('{"a":1}', () => true) === null);
+}
+
+{ const { NEWS } = await import('../src/news.js'), fs = await import('node:fs'), now = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  check("what's new starts with this version", NEWS[0].version === now, `${NEWS[0].version}, and the game is ${now}`); }
+
 // ── other tongues ──
 const said = (kin, name) => play(getLevel(1), { ...kitted, kin, name }, 9).seen.filter((e) => e.type === 'say').map((e) => e.text);
 const orcTalk = said('orc', 'Morg'), gobTalk = said('goblin', 'Snik'), boneTalk = said('skeleton', 'Clatter'), plainTalk = said(null, 'Wren');
@@ -346,7 +365,9 @@ check('the restless dead are terribly well spoken', deadTalk.length > 5 && deadT
   const before = q.gold; check('handing it in pays, and they ask for the next thing', q.act('quest', ['handin', 'letters', h.id], sec(700)) && q.gold === before + QUESTS.letters.gold && q.quests.done.letters === 1 && askOf('jory', q.quests, q.found, sec(700)).quest.id === 'parcel');
   check('something to wear goes to whoever you choose', (() => { q.quests.active.push({ id: 'mailbag', got: 1, at: T0 }); return q.act('quest', ['handin', 'mailbag', h.id], sec(700)) && h.worn.feet === 'pathBoots'; })());
   check('done a second time it pays half, and gives nothing to wear', payOf(QUESTS.mailbag, true).gold === QUESTS.mailbag.gold / 2 && payOf(QUESTS.mailbag, true).gift === null);
-  for (const id of ['dill', 'hettie', 'agnes', 'orla', 'celeste', 'rusk']) q.act('quest', ['accept', id], sec(700)); check('only so many at once', q.quests.active.length === QUESTS_AT_ONCE && q.act('quest', ['drop', q.quests.active[0].id], sec(700)) && q.quests.active.length === QUESTS_AT_ONCE - 1);
+  { const weak = new Game(null, T0), w = weak.addHero('Pip'); check('a quest too hard for everybody cannot be accepted yet', !weak.act('quest', ['accept', 'celeste'], T0) && weak.quests.active.length === 0);
+    w.level = 9; check('and can be once somebody is strong enough', weak.act('quest', ['accept', 'celeste'], T0) && weak.quests.active.length === 1); }
+  h.level = 12; for (const id of ['dill', 'hettie', 'agnes', 'orla', 'celeste', 'rusk']) q.act('quest', ['accept', id], sec(700)); check('only so many at once', q.quests.active.length === QUESTS_AT_ONCE && q.act('quest', ['drop', q.quests.active[0].id], sec(700)) && q.quests.active.length === QUESTS_AT_ONCE - 1);
 
   { let r, seed = 1; do { r = new DungeonRun(getLevel(2), { name: 'A', level: 5, kit: { atk: 4, hp: 4, def: 4 }, weapons: ['sword', 'club', 'spear'], potions: 0, slots: 3, traits: [], knows: {} }, seed); let n = 0; while (!r.finished && n++ < 60000) { r.tick(); r.drain(); } } while (r.result.kind !== 'won' && seed++ < 40);
   check('finds from the treasure come home even with a full pack', r.result.kind === 'won' && r.result.loot.materials['beetle shell'] === 2, JSON.stringify(r.result.loot)); }
@@ -356,7 +377,7 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   q.advance(sec(5400)); check('beating it opens the next', q.act('hard', [1, 2], sec(5400)), JSON.stringify(q.clears[1]));
   const goldOn = (hard) => { const run = new DungeonRun(getLevel(1), { ...h, weapons: ['steelSword'] }, 77, { hard }); while (!run.finished) { run.tick(); run.drain(); } return run.result.loot.gold; }; check('harder pays more', goldOn(2) > goldOn(1) && goldOn(1) > goldOn(0), [0, 1, 2].map(goldOn).join(', '));
   check('and is rated higher', HARD.every((k, n) => !n || ratedOf(DUNGEONS[1], n)[0] > ratedOf(DUNGEONS[1], n - 1)[0]));
-  const old = JSON.parse(JSON.stringify(new Game(null, T0))); delete old.quests; delete old.found; delete old.hard; const up = new Game(old, T0); check('a save from before quests still loads', up.quests.active.length === 0 && up.found.length === 0 && up.act('quest', ['accept', 'jory'], T0));
+  const old = JSON.parse(JSON.stringify(new Game(null, T0))); delete old.quests; delete old.found; delete old.hard; const up = new Game(old, T0); up.addHero('Pip'); check('a save from before quests still loads', up.quests.active.length === 0 && up.found.length === 0 && up.act('quest', ['accept', 'jory'], T0));
 }
 
 // ── bosses: never a sure thing, and armour softens their blows without stopping them ──

@@ -73,6 +73,10 @@ The Windows version updates itself from the public play copy: every time it star
 
 Windows may warn players the first time they start the download, before any of the game can run. What to do is in `tools/windows-warning.txt`, which `npm run itch` puts beside the .exe; the same words belong in the itch.io page's install instructions.
 
+`dialogue-editor.html` holds every line in the game, to change, take out or add to. **Save file** makes a copy with the changes inside, which the game loads on the title page under Settings. To give a saved copy to everybody: `node tools/use-script.mjs "My dialogue.html"`. After changing any dialogue in the code, run `node tools/make-editor.mjs` to bring the editor up to date.
+
+Every release needs an entry at the top of `src/news.js`: it is what players see under "What's new".
+
 `NEXT.md` says where the work stands and what is still to be checked.
 
 Progress is saved in `.diorama-dungeons/save.json` in your home folder. Delete that file to start over.

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Diorama Dungeons: dialogue editor</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root { color-scheme: dark; --bg: #14102a; --deep: #0d0a1e; --ink: #efe9ff; --soft: #b9b0d8; --line: #3a3160; --paper: #eadfc4; --edge: #c9ba94; --brown: #33241b; --mid: #6b4d30; --hot: #ffab45; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 Verdana, "Segoe UI", sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--hot); outline-offset: 1px; }
+header { position: sticky; top: 0; z-index: 3; background: var(--deep); border-bottom: 2px solid var(--line); padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+h1 { font: 700 20px/1.2 "Courier New", monospace; color: #ffcb52; margin: 0; }
+#say { color: var(--soft); font-size: 14px; flex: 1 1 200px; }
+header button, header input { min-height: 40px; padding: 6px 14px; background: #221b42; border: 2px solid var(--line); border-radius: 3px; }
+#find { flex: 1 1 180px; max-width: 300px; }
+#save { background: var(--hot); border-color: var(--hot); color: #231405; font-weight: 700; }
+#save:disabled { opacity: 0.45; cursor: default; }
+details { flex-basis: 100%; color: var(--soft); font-size: 14px; }
+summary { cursor: pointer; }
+details ol { margin: 6px 0; padding-left: 22px; max-width: 80ch; }
+main { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; padding: 16px 18px 80px; max-width: 1240px; margin: auto; }
+nav { position: sticky; top: 100px; align-self: start; max-height: calc(100vh - 116px); overflow: auto; }
+nav b { display: block; margin: 12px 0 4px; font-size: 13px; font-weight: 400; color: var(--soft); }
+nav b:first-child { margin-top: 0; }
+nav button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 8px; margin: 0 0 3px; background: none; border: 2px solid transparent; border-radius: 3px; text-align: left; }
+nav button:hover { border-color: var(--line); }
+nav button[aria-pressed=true] { background: #2c2353; border-color: var(--hot); }
+nav i { flex: none; width: 16px; height: 20px; border: 2px solid #0006; }
+nav span { flex: 1; }
+nav small { color: var(--hot); }
+#sheet { background: var(--paper); color: var(--brown); color-scheme: light; padding: 20px 24px 30px; border-radius: 3px; }
+h2 { margin: 0; font-size: 24px; }
+.note { margin: 4px 0 12px; color: var(--mid); max-width: 70ch; }
+#more { min-height: 40px; padding: 6px 12px; background: #fff8e6; border: 2px solid var(--edge); border-radius: 3px; max-width: 100%; }
+section { border-top: 2px solid var(--edge); margin-top: 16px; padding-top: 10px; scroll-margin-top: 110px; }
+h3 { margin: 0 0 6px; font-size: 16px; }
+h3 em { font-weight: 400; font-style: normal; color: var(--mid); }
+.ln { display: flex; gap: 6px; align-items: flex-start; margin: 3px 0; }
+.ln textarea { flex: 1; resize: none; field-sizing: content; min-height: 34px; padding: 5px 9px; background: #f5edd8; border: 1px solid transparent; border-radius: 3px; line-height: 1.4; }
+.ln textarea:hover { border-color: var(--edge); }
+.ln textarea:focus { background: #fff; }
+.ln button { flex: none; min-width: 84px; height: 34px; background: none; border: 1px solid var(--edge); border-radius: 3px; font-size: 13px; color: var(--mid); }
+.ln button:hover { background: #fff8e6; }
+.changed textarea { background: #fdeebb; border-color: #d89a2a; }
+.new textarea { background: #dff0cf; border-color: #7aa85a; }
+.gone textarea { text-decoration: line-through; opacity: 0.55; }
+.bad textarea { background: #fbd9d2; border-color: #c0392b; }
+.why { font-size: 13px; color: #a02a1c; margin: 0 0 4px 10px; }
+.add textarea { background: #fffaf0; border: 1px dashed var(--mid); }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; padding: 10px; } nav { position: static; max-height: 210px; border: 2px solid var(--line); padding: 8px; } header { position: static; } #sheet { padding: 14px; } }
+</style></head><body>
+<header>
+  <h1>Dialogue editor</h1>
+  <input id="find" type="search" placeholder="Search everybody" aria-label="Search everybody's lines">
+  <span id="say" role="status"></span>
+  <button id="bring">Open a saved copy</button>
+  <button id="save">Save file</button>
+  <details><summary>How to get your lines into the game</summary><ol>
+    <li>Change any line by typing in it. Add lines in the dashed boxes.</li>
+    <li>Press <b>Save file</b>. You get a new copy of this page with your changes inside it.</li>
+    <li>In the game: title page, <b>Settings</b>, <b>Your own dialogue</b>, <b>Load file</b>, and pick that file.</li>
+    <li>To carry on later, open the saved copy. Load the newest file each time: it replaces the one before.</li>
+  </ol></details>
+  <input id="file" type="file" accept=".html,.htm" hidden>
+</header>
+<main><nav id="who" aria-label="Who is speaking"></nav><div id="sheet"></div></main>
+<script type="application/json" id="game">"GAME"</script>
+<script type="application/json" id="mine">"MINE"</script>
+<script>
+const clean = document.documentElement.cloneNode(true);      // the page as it came, to save copies from
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const G = JSON.parse($('game').textContent), letters = new Set(G.letters), parts = new Map(), key = (at, was) => at + '\n' + was;
+for (const p of G.people) for (const q of p.parts) { q.p = p; parts.set(q.at, q); }
+let edits, adds, who = 0, dirty = false;
+const opened = new Set();
+function take(m) { edits = new Map(m.edits.map((e) => [key(e.at, e.was), e])); adds = m.adds.map((a) => ({ ...a })); }
+take(JSON.parse($('mine').textContent));
+
+// curly quotes, long dashes and accents brought in from other programs, put into letters the game has
+const tidy = (t) => t.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...').replace(/\s*[–—]\s*/g, ' - ').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+function wrong(q, t) {
+  if (t.length > q.max) return `Too long by ${t.length - q.max}. The most is ${q.max} letters and spaces.`;
+  const bad = [...new Set([...(q.at.startsWith('kin/') ? t.replaceAll('{me}', '') : t)].filter((c) => !letters.has(c)))];
+  return bad.length ? `The game has no letter for: ${bad.join(' ')}` : '';
+}
+const problems = () => [...[...edits.values()].filter((e) => e.now).map((e) => [e.at, e.now]), ...adds.map((a) => [a.at, a.text])].filter(([at, t]) => parts.has(at) && wrong(parts.get(at), t)).length;
+function status(text) {
+  const n = problems();
+  $('say').textContent = text || `${adds.length} new, ${edits.size} changed or taken out` + (n ? `, ${n} in red that the game will leave out` : '') + (dirty ? '. Not saved yet.' : '.');
+  $('save').disabled = !dirty;
+}
+function counts() { G.people.forEach((p, i) => { const n = [...adds, ...edits.values()].filter((x) => parts.has(x.at) && parts.get(x.at).p === p).length; $('w' + i).textContent = n || ''; }); }
+function touched() { dirty = true; status(); counts(); }
+
+function menu() {
+  const nav = $('who'); let group = '';
+  G.people.forEach((p, i) => {
+    if (p.group !== group) nav.append(el('b', '', group = p.group));
+    const b = el('button'), chip = el('i'), n = el('small');
+    chip.style.background = p.color; n.id = 'w' + i; n.title = 'Your changes'; b.setAttribute('aria-pressed', i === who);
+    b.append(chip, el('span', '', p.who), n);
+    b.onclick = () => { who = i; $('find').value = ''; nav.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); draw(); scrollTo(0, 0); };
+    nav.append(b);
+  });
+  counts();
+}
+// One line. was: the game's own words, or null for a line of yours (then a is its record).
+function row(q, was, a) {
+  const box = el('div'), r = el('div', 'ln'), t = el('textarea'), b = el('button'), why = el('p', 'why'), k = key(q.at, was);
+  t.rows = q.max > 150 ? 3 : 1; t.setAttribute('aria-label', `${q.when} ${q.about}`);
+  const now = () => (a ? a.text : edits.has(k) ? edits.get(k).now : was);
+  const show = () => {
+    const n = now(), e = !a && edits.has(k), w = n ? wrong(q, n) : '';
+    if (document.activeElement !== t) t.value = n === null ? was : n;
+    t.readOnly = n === null; r.className = 'ln' + (w ? ' bad' : n === null ? ' gone' : a ? ' new' : e ? ' changed' : '');
+    why.textContent = w; why.hidden = !w; b.textContent = e ? 'Put back' : 'Take out'; b.hidden = !!q.one && !e;
+  };
+  const put = (v) => { if (a) a.text = v; else if (v === was) edits.delete(k); else edits.set(k, { at: q.at, was, now: v }); touched(); show(); };
+  t.oninput = () => { const v = tidy(t.value); if (v) put(v); };
+  t.onblur = show;
+  t.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); t.blur(); } };
+  b.onclick = () => {
+    if (!a && edits.has(k)) { put(was); return; }
+    const left = q.lines.filter((l) => !edits.has(key(q.at, l)) || edits.get(key(q.at, l)).now !== null).length + adds.filter((x) => x.at === q.at).length;
+    if (left < 2 && q.lines.length) { status('One line has to stay here. Change it, or add another first.'); return; }
+    if (a) { adds.splice(adds.indexOf(a), 1); touched(); box.remove(); } else put(null);
+  };
+  r.append(t, b); box.append(r, why); show();
+  return box;
+}
+const aboutOf = (q) => (q.about ? (q.about === 'any' ? ' (any kind)' : ` (${q.about})`) : '');
+// hit: when searching, which lines to show
+function section(q, hit) {
+  const s = el('section'), h = el('h3', '', hit ? `${q.p.who}: ${q.when}` : q.when), news = el('div');
+  s.id = 's-' + q.at; h.append(el('em', '', aboutOf(q))); s.append(h);
+  for (const l of q.lines) if (!hit || hit(q, l)) s.append(row(q, l));
+  s.append(news);
+  for (const a of adds) if (a.at === q.at && (!hit || hit(q, a.text))) news.append(row(q, null, a));
+  if (q.one || hit) return s;
+  const r = el('div', 'ln add'), t = el('textarea'), b = el('button', '', 'Add');
+  t.rows = 1; t.placeholder = 'Add a line, or paste several, one to a row'; t.setAttribute('aria-label', `Add a line: ${q.when} ${q.about}`);
+  b.onclick = () => {
+    let n = 0;
+    for (const raw of t.value.split('\n')) {
+      const v = tidy(raw); if (!v || q.lines.includes(v) || adds.some((x) => x.at === q.at && x.text === v)) continue;
+      const a = { at: q.at, text: v }; adds.push(a); news.append(row(q, null, a)); n++;
+    }
+    if (n) touched(); else if (t.value.trim()) status('That line is already there.');
+    t.value = ''; t.focus();
+  };
+  t.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); b.click(); } };
+  r.append(t, b); s.append(r);
+  return s;
+}
+function draw() {
+  const out = $('sheet'), words = $('find').value.trim(), find = words.toLowerCase();
+  out.textContent = '';
+  if (find) {
+    const hit = (q, l) => { const e = edits.get(key(q.at, l)); return l.toLowerCase().includes(find) || !!(e && e.now && e.now.toLowerCase().includes(find)); };
+    let n = 0; out.append(el('h2', '', `Lines with "${words}"`));
+    for (const q of parts.values()) {
+      const c = [...q.lines, ...adds.filter((a) => a.at === q.at).map((a) => a.text)].filter((l) => hit(q, l)).length; if (!c) continue;
+      if (n > 250) { out.append(el('p', 'note', 'There are more. Search for something longer to see them.')); break; }
+      n += c; out.append(section(q, hit));
+    }
+    if (!n) out.append(el('p', 'note', 'Nobody says that.'));
+    return;
+  }
+  const p = G.people[who], has = (q) => q.lines.length || opened.has(q.at) || adds.some((a) => a.at === q.at);
+  out.append(el('h2', '', p.who)); if (p.note) out.append(el('p', 'note', p.note));
+  if (p.parts.length > 8) {
+    const s = el('select'); s.id = 'more'; s.setAttribute('aria-label', 'Go to a moment'); s.append(new Option('Go to a moment...', ''));
+    for (const q of p.parts) s.append(new Option(q.when + aboutOf(q) + (has(q) ? '' : ': none yet'), q.at));
+    s.onchange = () => { const at = s.value; if (!at) return; if (!$('s-' + at)) { opened.add(at); draw(); } const x = $('s-' + at), box = x.querySelector('.add textarea'); x.scrollIntoView(); if (box) box.focus({ preventScroll: true }); $('more').value = ''; };
+    out.append(s);
+  }
+  for (const q of p.parts) if (has(q)) out.append(section(q));
+}
+
+let wait; $('find').oninput = () => { clearTimeout(wait); wait = setTimeout(draw, 200); };
+function saved(where) { dirty = false; status(`Saved${where}. Now load that file in the game, under Settings.`); }
+function wholePage() { clean.querySelector('#mine').textContent = JSON.stringify({ edits: [...edits.values()], adds }).replaceAll('<', '\\u003c'); return '<!doctype html>\n' + clean.outerHTML; }
+$('save').onclick = async () => {
+  const text = wholePage(), name = 'My dialogue.html';
+  if (window.showSaveFilePicker) {
+    try { const f = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'Dialogue file', accept: { 'text/html': ['.html'] } }] }), w = await f.createWritable(); await w.write(text); await w.close(); saved(''); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/html' })); a.download = name; a.click(); saved(' to your downloads');
+};
+$('bring').onclick = () => { if (!dirty || confirm('The changes you have not saved will be lost. Open another copy?')) $('file').click(); };
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  try { take(JSON.parse(new DOMParser().parseFromString(await f.text(), 'text/html').querySelector('#mine').textContent)); dirty = false; counts(); draw(); status(); } catch { status('That is not a saved copy of this page.'); }
+};
+addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+menu(); draw(); status();
+</script></body></html>

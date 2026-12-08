@@ -174,6 +174,16 @@ On the play copy. Not yet uploaded to itch.io.
 - "Rest" is now "Rest: to bed!".
 - The loading bar no longer keeps a slow computer waiting.
 
+## Version 0.0.10: the dialogue editor, and what's new
+
+On the play copy. Not yet uploaded to itch.io.
+
+- `dialogue-editor.html` (built by `tools/make-editor.mjs`) and **Your own dialogue** in Settings. How it works is at the top of `src/game/script.js`. The changes are kept with the game's settings, on that computer or browser only.
+- **What's new** on the title page, from `src/news.js`. The Windows version opens it by itself after an update.
+- A quest can only be accepted once somebody has the least power its dungeon is rated for (`questNeeds` in `src/game/state.js`). Ones already accepted stay.
+- The editor is also on the web: <https://deepspace000.github.io/diorama-dungeons-play/dialogue-editor.html>. `npm run site` puts it there.
+- "Too dear" on the hiring posters is now "too expensive".
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.
