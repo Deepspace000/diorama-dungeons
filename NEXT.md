@@ -93,7 +93,7 @@ Layouts and runs in the first five dungeons are exactly as they were.
 
 ## Not released yet: tiers of gear, quests, a bigger town
 
-Built on the night of 8 December 2026. In the repository only: itch.io and the play copy are still 0.0.5.
+Built on the night of 8 December 2026. Released as version 0.0.6.
 
 | New | How it works |
 |---|---|
