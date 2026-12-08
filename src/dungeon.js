@@ -124,6 +124,7 @@ function begin(theRun) {
 // In the game: follow the run the desktop app holds, catching up on whatever has already happened.
 function attach(rec) {
   record = rec;
+  firstRun = rec.levelId === 1 && !rec.repeat && game.heroes.length <= 1 && !game.settings.toldFirst;       // the first adventurer's first time down
   if (framed) window.parent.__frameRun(window.frameElement, rec);
   begin(new DungeonRun(getLevel(rec.levelId), rec.hero, rec.seed, { nudges, repeat: rec.repeat }));
   run.drain();
@@ -143,6 +144,7 @@ function keepPace(catchingUp) {
 }
 // On its own: a local run, with a few testing aids in the address.
 function startSolo() {
+  firstRun = levelId === 1 && save.runs === 0;
   const seed = Number(params.get('seed') || 0) || (save.runs * 7919 + Math.floor(Math.random() * 100000) + 1);
   // testing aids for the adventurer: kit=2,1,0 (attack, health, defence steps)  weapons=sword,club  potions=1  slots=5  knows=all  style=fussy  byhand
   const list = (k) => (params.get(k) || '').split(',').filter(Boolean), kit = list('kit').map(Number);
@@ -219,6 +221,9 @@ const project = (x, y, z = 0) => { v3.set(x, y, z).project(camera); return [(v3.
 
 // ── the very first thing a new player is told ──
 const FIRST_HINT = 'This is an idle game. Your adventurer will explore dungeons for you, and you can choose to help, or let them do it by themselves. You can even log off, and your adventurer will continue without you. This first dungeon is very short, so stick around for now...';
+// ...and a remark about them a little way into their very first run, while it carries on underneath.
+const SECOND_HINT = "This is your first adventurer. He's rubbish, clearly. But you can train him by running him through dungeons. Look at the poor soul. Actually... he's managing ok for now. Don't tell him that the next dungeon is much harder.";
+let firstRun = false, remarked = false;
 const hintsOn = () => (desk ? game.settings.hints !== false : save.hints !== false) && !params.has('nohints');
 let firstName = '';
 // The name is given: say what kind of game this is (unless hints are off), then set off.
@@ -251,6 +256,8 @@ window.addEventListener('pointerdown', (e) => {
   const hit = hud.click(e.clientX, e.clientY);
   if (hit) sfx('click');
   if (mode === 'hint') { if (hit === 'hintsoff') hintsOff(); if (hud.hint.age > 0.3) setOff(); return; }       // any click starts; the button also silences hints for good
+  if (hit === 'hintsoff') { hintsOff(); hud.hint = null; return; }
+  if (hit === 'hintbox') { hud.hint = null; return; }
   if (hit === 'again') again();
   else if (hit === 'town') { if (framed) window.parent.__closeFrame(window.frameElement); else desk.town(params.has('intro')); }
   else if (hit === 'close') { if (framed) window.parent.__closeFrame(window.frameElement); else if (window.desk) window.close(); else desk.town(); }
@@ -306,6 +313,10 @@ function frame(now) {
       alpha = clamp(acc / TICK, 0, 1);
     }
   }
+  if (mode === 'run' && run && firstRun && !remarked && run.t > 9 && !run.ending) {       // a word about the newcomer, once
+    remarked = true;
+    if (run.t < 45 && hintsOn()) { hud.showHint(SECOND_HINT, 'Click here to close', true); if (desk) desk.setting('toldFirst', true); }
+  }
   if (run) view.frame(run, mode === 'run' ? alpha : 1, dt, t);
   // a glint on the cracked wall now and then, so a watchful player may think to click it
   if (mode === 'run' && nudges && run.secret.state === 'hidden' && Math.random() < dt * 1.4) {
@@ -320,6 +331,7 @@ function frame(now) {
   veil = Math.max(0, veil - dt * 2.2);
   hud.draw(dt, { project, running: !!run && mode !== 'naming', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
     floor: run ? run.floorIndex + 1 : 1, floors: level.floors.length, veil, minimap: run && mode !== 'naming' ? { floors: maps, hero: run.hero, mobs: run.mobs, total: level.floors.length } : null });
+  if (hud.hint && hud.hint.floating && hud.hint.typed > (hud.hint.ticked || 0) + 2) { hud.hint.ticked = hud.hint.typed; sfx('talk'); }
   if (hud.bubble && hud.bubble.typed > talked + 2) { talked = hud.bubble.typed; sfx('talk'); } else if (!hud.bubble || hud.bubble.typed < talked) talked = 0;
   if (hud.reportSound) { sfx(hud.reportSound); hud.reportSound = null; }
   window.__frames = (window.__frames || 0) + 1;
