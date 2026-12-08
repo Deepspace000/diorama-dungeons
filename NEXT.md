@@ -12,7 +12,7 @@ Everything below is in this repository. It is also on the public play copy (<htt
 | Carrying it to the pot | After every run, won or lost, each adventurer walks the trail back and tips what they carry into the gold pot. Only then does it count. Until then they cannot be sent out or given time off. A coin jingle plays when it goes in. |
 | Town score | One point per building, the tavern included. Each new building clears the notice board and puts up three newcomers: a little higher in level, and one with a skill nobody had before. |
 | Skills | Seven new ones beside the first four. The table is in `docs/progression.md`. |
-| Going down together | **Send**, then pick who goes along. The one you sent leads: they set the pace and the run ends if they fall. Companions follow, fight, share the blows, and drop out at no health. Experience and gold are shared. |
+| Going down together | **Send**, then pick who goes along, or pick several on a cave's card. The rating goes up by as many times as there are adventurers, with three to six times the creatures. Everyone fights for themselves; a fallen leader is helped up while anyone is fit to do it. Gold is shared. |
 | Five dungeon screens | Docked runs shrink to fit down the right-hand side, two abreast on a short window. |
 | Dialogue | About 1,800 lines (was about 670). An adventurer remembers which lines they have used and works through all of them before any comes round again. About a tenth less talk. |
 | Silent tests | Test launches never make a sound. |
@@ -131,6 +131,18 @@ After that there is nothing left to spend gold on, and it piles up.
 | Four quests at once; people ask again after 20 minutes for half the gold | `src/game/quests.js` |
 | Walking times | `walk` in `src/levels.js` |
 
+
+## After 0.0.6: parties as a brawl, no minimap
+
+In the repository, not released yet.
+
+- The minimap in the dungeons is gone: it covered the adventurer.
+- A dungeon answers a party: rating times the number going, packs of creatures, bosses that call for help three times (`CROWD` in `src/sim/run.js`; the table is in `docs/progression.md`).
+- Companions leave the leader's line to fight, blows sweep through, creatures pick different people, and a count of creatures beaten in a row shows at the top right.
+- Fixed: opening a run already on a later floor could fail if that floor had more hidden rooms than the first.
+
+**Checked:** `npm test`; 110 runs alone are identical to 0.0.6; 480 party runs in the Painted Hills all came to an end; the cards and fights looked at in the real window; no slower with five than with one on this PC. **Not checked:** a real iPad. A party run under way when the game updates will end differently.
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.
@@ -158,7 +170,6 @@ After that there is nothing left to spend gold on, and it piles up.
    ```
 3. **Decide these**, all of which were my guesses:
    - *Parties are strong.* Three newcomers get through every dungeon of the first area. The power number says so honestly (three newcomers rate about 14), but it makes the area easy. Either leave it, or make creatures hardier for each extra member.
-   - *If the leader falls, everyone comes home,* even with companions still standing. The other way would be for the next one to take over.
    - *Three beds, then the loft for five.* Or five from the start?
    - *Which skills come at which score, and how fast newcomers' levels rise.* See the tables in `docs/progression.md`.
    - *Standing orders ("Repeat") and "try again" plans only work for someone going alone.*

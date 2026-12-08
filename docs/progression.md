@@ -247,15 +247,25 @@ A newcomer costs 60 gold, plus 15 for each of the better skills, plus 70 for eac
 
 ## Going down together
 
-Whoever is sent leads; others at a loose end can go along. Companions walk in the leader's steps, strike at whatever the leader is fighting, and each blow from a creature lands on one of the party by chance. A companion at no health drops out and waits at the mouth. If the leader falls, the run is over for everyone.
+Whoever is sent leads; others at a loose end can go along. Companions walk in the leader's steps until there is a fight. Then each picks a creature of their own and goes for it, and a blow carries on through up to two more behind it. Creatures spread out over the party. A companion at no health drops out. A leader at no health is helped up by the fittest companion, who gives half of the health they have left; the run is lost when nobody is fit to do that.
+
+| Going in | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| The dungeon's rating | x1 | x2 | x3 | x4 | x5 |
+| Creatures | x1 | x3 | x4 | x5 | x6 |
+| Each one's health and attack | 100% | 90% | 90% | 90% | 85% |
+| The boss's health | x1 | x1.8 | x2.6 | x3.4 | x4.2 |
 
 | | |
 |---|---|
-| Party power | Their health and attack added up, the defence of an average member, on the same scale as the ratings. Two newcomers of power 5 rate 9; three rate about 14 |
-| Experience | Each gets a share of every kill: 70% with two, 60% with three, 55% with four, 52% with five |
+| Party power | Everyone's power added up, against the rating for that many |
+| The boss | Calls for help three times, as many each time as there are adventurers |
+| Experience | Each earns about a tenth more than going alone |
+| Gold, gems, finds | As many shares as there are adventurers. Gold is split for the walk to the pot; gems and finds go with the leader |
 | Pack | The leader carries for everyone: their own slots plus each companion's free ones |
-| Gold | Shared out evenly for the walk to the pot; gems and finds go with the leader |
-| Measured | Pairs of newcomers: 100% in Glowcap Hollow and Mossback Burrow, 95% in Dusk Depths and Spinner's Deep, 30% in Sporefall. Threes: 100% everywhere |
+| Measured | `node tools/party.mjs`: at the same power each, parties win about as often as one alone, or somewhat more, and take about as long |
+
+The numbers are `CROWD` in `src/sim/run.js`. A run alone is not touched by any of it.
 
 ## The walk to the pot
 

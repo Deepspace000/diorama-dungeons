@@ -19,7 +19,7 @@ import { sfx, setMuted, isMuted } from './audio.js';
 import { touch, onPinch } from './touch.js';
 import { Game, moodOf, moodWord, shelfOf, shopsOpen, giveTo, plansFor, planIndex, slotsOf, MORALE, LOOKS, HEALTH, isDrunk, REWARD, rewardWait, hardestOpen } from './game/state.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, MATERIAL_PRICE, describe, UPGRADES, FOUND_AT, levelOf, upgradeOf, lacking, some, needsList } from './game/buildings.js';
-import { heroStats, heroPower, partyPower, MOBS, HARD, ratedOf } from './sim/run.js';
+import { heroStats, heroPower, partyPower, MOBS, HARD, CROWD, ratedOf } from './sim/run.js';
 import { GIVERS, QUESTS, PLACES_HIDDEN, QUESTS_AT_ONCE, askOf, payOf, taskOf } from './game/quests.js';
 import { WEAPONS, PACKS, KNOW_AT, CREATURE, STYLES, KIN, SKILLS, WORN, PLACES, TONICS, KIT, TIERS, HARM_NAMES, kitOf, roman } from './sim/gear.js';
 
@@ -73,7 +73,8 @@ const folk = Object.entries(GIVERS).map(([id, G]) => ({ id: 'folk:' + id, giver:
 const foundIt = (id) => (state.found || []).includes(id), here = (s) => !s.giver || !GIVERS[s.giver].place || foundIt(GIVERS[s.giver].place);
 const sitesNow = () => (place === 'inside' ? inside.sites : [...folk.filter(here), ...town.sites]);
 const nameOf = (s) => (s.secret ? (foundIt(s.secret) ? PLACES_HIDDEN[s.secret].name : 'Something behind the trees') : s.name);
-const hardOf = (L) => (state.hard && state.hard[L]) || 0, ratingOf = (d) => ratedOf(d, hardOf(d.id));        // how hard a dungeon is set, and what that makes it
+const hardOf = (L) => (state.hard && state.hard[L]) || 0, ratingOf = (d, many = 1) => ratedOf(d, hardOf(d.id), many);        // how hard a dungeon is set, and what that makes it for so many going together
+const TIMES = ['', '', 'twice', 'three times', 'four times', 'five times', 'six times'];
 const wantedAt = (L) => state.quests.active.filter((e) => QUESTS[e.id] && QUESTS[e.id].level === L && e.got < QUESTS[e.id].n);
 // The town and the Painted Hills are one picture: going from one to the other slides the view along the road.
 let area = 1, glide = null;
@@ -480,13 +481,13 @@ class TownHud extends Hud {
     if (hurt) { c.fillStyle = '#eadfc4'; c.fillRect(x, y - 15, w, 13); c.fillStyle = '#3d2c22'; c.fillRect(x - 2, y - 17, w + 4, 2); c.fillRect(x - 2, y - 17, 2, 15); c.fillRect(x + w, y - 17, 2, 15); drawText(c, hurt, x + 10, y - 11, '#a8322a', 1, false); }
     { let bx = x + 10; for (const [n, name] of Object.entries(AREAS)) bx += this.button(`page:${n}`, name, bx, y + 21 + row, Number(n) === page ? { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' } : { fill: '#cbbd98', edge: '#8a744e', color: '#3d2c22', flat: true }) + 4; }       // one page for each area
     list.forEach((d, i) => {
-      const yy = y + 40 + row + i * 24, cl = s.clears[d.id], p = ratingOf(d), tag = `${hardOf(d.id) ? HARD[hardOf(d.id)].name + '  ' : ''}Power ${p[0]}-${p[1]}`, asks = wantedAt(d.id).length;
+      const yy = y + 40 + row + i * 24, cl = s.clears[d.id], p = ratingOf(d, crew.length), tag = `${hardOf(d.id) ? HARD[hardOf(d.id)].name + '  ' : ''}Power ${p[0]}-${p[1]}`, asks = wantedAt(d.id).length;
       drawText(c, d.name, x + 10, yy, '#3d2c22', 1, false); if (asks) drawText(c, asks > 1 ? `★ ${asks} quests` : '★ quest', x + 16 + textWidth(d.name), yy, '#a8641a', 1, false);
       drawText(c, tag, x + w - 48 - textWidth(tag), yy, mine < p[0] ? '#a8322a' : mine < p[1] ? '#b8741a' : '#3d7a3a', 1, false);
       drawText(c, cl ? `took ${clock(cl.lastTime)}, best grade ${cl.best ? cl.best.letter : '-'}` : sizeFeel(d.par), x + 10, yy + 10, '#8a744e', 1, false);
       this.button(`send:${hero.id}:${d.id}`, 'Send', x + w - 40, yy + 2, dark);
     });
-    drawText(c, crew.length > 1 ? (w > 290 ? `${hero.name} leads. If the leader falls, all come home.` : 'If the leader falls, all come home.') : w > 290 ? 'Red: too much for them. Amber: a gamble. Green: fine.' : 'Red: too much. Amber: a gamble.', x + 10, y + h - 17, '#8a744e', 1, false);
+    drawText(c, crew.length > 1 ? `${crew.length} together: ${TIMES[crew.length]} the rating, ${TIMES[CROWD.count[crew.length - 1]]} the monsters.` : w > 290 ? 'Red: too much for them. Amber: a gamble. Green: fine.' : 'Red: too much. Amber: a gamble.', x + 10, y + h - 17, '#8a744e', 1, false);
     this.buttons.push({ id: 'nothing', x, y, w, h });
   }
   // Everything about one adventurer: how they are, what they carry, what can be bought for them,
@@ -821,7 +822,7 @@ class TownHud extends Hud {
       else if (ready.length === 1) buttons.push([`send:${ready[0].id}:${site.dungeon}`, `Send ${ready[0].name} (${powerOf(ready[0])})`]);
       else {
         who = ready;
-        if (crew.length > 1) { const p = partyPower(crew.map((q) => ({ ...q, mood: moodOf(q) }))); after = [[`Together: power ${p}. ${crew[0].name} leads.`, p < P[0] ? '#a8322a' : p < P[1] ? '#b8741a' : '#3d7a3a'], ['Each alone: a run of their own for everyone.', '#7a5a3a']]; buttons.push([`crew:${site.dungeon}:together`, 'Send together'], [`crew:${site.dungeon}:alone`, 'Send each alone']); }
+        if (crew.length > 1) { const p = partyPower(crew.map((q) => ({ ...q, mood: moodOf(q) }))); const T = ratingOf(L, crew.length); after = [[`Together: power ${p}, rated ${T[0]} to ${T[1]} for ${crew.length}.`, p < T[0] ? '#a8322a' : p < T[1] ? '#b8741a' : '#3d7a3a'], [`${TIMES[CROWD.count[crew.length - 1]].replace(/^./, (a) => a.toUpperCase())} the monsters. ${crew[0].name} leads.`, '#7a5a3a'], ['Each alone: a run of their own for everyone.', '#7a5a3a']]; buttons.push([`crew:${site.dungeon}:together`, 'Send together'], [`crew:${site.dungeon}:alone`, 'Send each alone']); }
         else if (crew.length) { const p = powerOf(crew[0]); after = [[`${crew[0].name} alone: power ${p}.`, p < P[0] ? '#a8322a' : p < P[1] ? '#b8741a' : '#3d7a3a']]; buttons.push([`send:${crew[0].id}:${site.dungeon}`, `Send ${crew[0].name}`]); }
         else after = [['Pick one or more of them.', '#7a5a3a']];
       }

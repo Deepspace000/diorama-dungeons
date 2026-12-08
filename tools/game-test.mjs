@@ -218,7 +218,7 @@ check('five adventurers, and no more', !g.canHire().ok && g.beds() === 5);
 
 // ── going down together ──
 g = new Game(null, T0); const lead = g.addHero('Bram'), pal = g.addHero('Hester'), third2 = g.addHero('Rook');
-check('two newcomers together are worth about one of power nine', partyPower([lead, pal]) === 9 && partyPower([lead]) === heroPower(lead), `party ${partyPower([lead, pal])}`);
+check('a party has the power of everyone in it, and a dungeon is rated that many times higher for it', partyPower([lead, pal]) === 2 * heroPower(lead) && ratedOf(DUNGEONS[3], 0, 2).join() === DUNGEONS[3].power.map((p) => p * 2).join() && ratedOf(DUNGEONS[3], 1, 5)[0] === 5 * ratedOf(DUNGEONS[3], 1)[0] && partyPower([lead]) === heroPower(lead), `party ${partyPower([lead, pal])}`);
 const duo = g.send(lead.id, 3, T0, false, [pal.id]);
 check('a party shares one run', duo && duo.party.join() === String(pal.id) && lead.runId === duo.id && pal.runId === duo.id && g.runs.length === 1 && !g.canSend(pal, 1, T0).ok && g.send(third2.id, 1, T0, false, [pal.id]) === null);
 const d1 = Game.play(duo, 3600).run, d2 = Game.play(duo, 3600).run;
@@ -229,13 +229,21 @@ const res = d1.result, shareOf = (who) => (who.haul ? who.haul.gold : 0);
 check('both come out of it with experience, and both carry a share to the pot', partyDone && lead.xp > 0 && pal.xp > 0 && shareOf(lead) + shareOf(pal) === res.loot.gold && lead.runId === null && pal.runId === null && partyDone.d.heroName === 'Bram and Hester', `${res.kind}, ${shareOf(lead)} + ${shareOf(pal)} gold, xp ${Math.round(lead.xp)} and ${Math.round(pal.xp)}`);
 g.advance(partyDone.at + 60000);
 check('and the pot has it all once both are back', g.gold === res.loot.gold && !lead.haul && !pal.haul);
-let soloWins = 0, duoWins = 0, dropped = null;
+let dropped = null;
 for (let s = 1; s <= 12; s++) {
-  if (play(getLevel(3), { name: 'A', level: 1 }, s * 17).r.kind === 'won') soloWins++;
   const run = new DungeonRun(getLevel(3), { name: 'A', level: 1 }, s * 17, { mates: [{ name: 'B', level: 1, health: s % 2 ? 1 : 0.15 }] }); let n = 0; while (!run.finished && n++ < 30 * 1800) { run.tick(); run.drain(); }
-  if (run.result.kind === 'won') duoWins++; if (run.result.mates[0].out) dropped = run.result;
+  if (run.result.mates[0].out) dropped = run.result;
 }
-check('two get through where one cannot', duoWins > soloWins + 3, `alone ${soloWins}/12, together ${duoWins}/12`);
+{ const go = (id, save, many, s) => { const run = new DungeonRun(getLevel(id), save, s, { mates: Array.from({ length: many - 1 }, () => save) }), seen = []; let n = 0, most = 0, stray = 0; while (!run.finished && n++ < 30 * 3600) { run.tick(); for (const e of run.drain()) if (e.type === 'helpUp' || e.type === 'mateSwing') seen.push(e.type); most = Math.max(most, run.mobs.filter((m) => m.awake).length); stray += run.mates.filter((c) => !(c.x > -1 && c.x < run.grid.w + 1 && c.y > -1)).length; } return { run, seen, most, stray }; };
+  const fit = { name: 'A', level: 2, xp: 0, traits: [], slots: 8, kit: { atk: 2, hp: 2, def: 2 }, weapons: ['sword', 'club', 'spear'], knows: {} }, raw = { name: 'A', level: 1, xp: 0, traits: [], slots: 4, weapons: ['sword'], knows: {} };
+  const first = [1, 3, 5].map((m) => new DungeonRun(getLevel(6), fit, 1, { mates: Array.from({ length: m - 1 }, () => fit) }).mobs.length);
+  check('more adventurers, many more creatures', first[1] >= 3.5 * first[0] && first[2] >= 5 * first[0], first.join(', ') + ' on the first floor for one, three, five');
+  const trio = [1, 2, 3, 4, 5, 6].map((s) => go(6, fit, 3, s * 31)), one = [1, 2, 3, 4, 5, 6].map((s) => go(6, fit, 1, s * 31)), won = (l) => l.filter((r) => r.run.result && r.run.result.kind === 'won').length;
+  check('a party gets to the end of a dungeon, with everyone fighting and nobody lost in the walls', trio.every((r) => r.run.finished && r.stray === 0 && r.seen.includes('mateSwing')) && Math.max(...trio.map((r) => r.most)) >= 6, `won ${won(trio)}/6, alone ${won(one)}/6, up to ${Math.max(...trio.map((r) => r.most))} creatures at once`);
+  const per = (l, f) => { const w = l.filter((r) => r.run.result.kind === 'won'); return w.reduce((a, r) => a + f(r.run), 0) / Math.max(1, w.length); }, g1 = per(one, (r) => r.result.loot.gold), g3 = per(trio, (r) => r.result.loot.gold / 3), x1 = per(one, (r) => r.stats.xp), x3 = per(trio, (r) => r.stats.xp);
+  check('each of them earns about what one alone would', Math.abs(g3 / g1 - 1) < 0.2 && x3 / x1 > 0.95 && x3 / x1 < 1.3, `gold ${Math.round(g1)} and ${Math.round(g3)}, experience ${Math.round(x1)} and ${Math.round(x3)}`);
+  check('five newcomers no longer walk through the hardest dungeon', [1, 2, 3, 4, 5, 6].every((s) => go(11, raw, 5, s * 7).run.result.kind === 'failed'));
+  check('a fallen leader is helped up by a companion', [1, 2, 3, 4, 5, 6, 7, 8].some((s) => go(3, raw, 3, s * 13).seen.includes('helpUp'))); }
 check('a companion who is hurt too badly drops out, and the rest go on', dropped && dropped.mates[0].hp === 0, dropped ? `run ${dropped.kind}` : 'nobody dropped out');
 { const g3 = new Game(null, T0), l3 = g3.addHero('Ansel'), m3 = g3.addHero('Pim'); m3.health = 0.05; l3.kit = { ...STRONG }; l3.repeat = 1;
   const rec3 = g3.send(l3.id, 1, T0, false, [m3.id]); const out3 = Game.play(rec3, 3600).run.result; g3.advance(T0 + 3600000);

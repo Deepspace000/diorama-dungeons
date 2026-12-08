@@ -33,7 +33,7 @@ To play it in a browser instead, run `npm run serve` and open <http://localhost:
 | **Style** | Brisk, plodding, fussy, overthinker, reckless, dreamy or steady. It changes how fast they get through a dungeon and what it costs them. |
 | **Kind** | Most are human; there are also an orc, a goblin, a skeleton and one of the restless dead, each with a small quirk. |
 | **Skills** | Each adventurer has two, from a list that grows with the town. |
-| **Together** | Up to five adventurers. Several can be sent into one dungeon: the first leads, the rest follow and fight. |
+| **Together** | Up to five adventurers. Several can be sent into one dungeon: the first leads, the rest fight alongside, and there are three to six times the creatures. |
 | **The pot** | After a run each one walks back and tips what they carry into the gold pot. Only then can it be spent. |
 | **Town score** | A point for every building. Each new one brings better newcomers to the notice board. |
 
@@ -101,7 +101,7 @@ A run is never played by the window that shows it. It is fully decided by its le
 | `src/masonry.js`, `src/hillprops.js`, `src/trapview.js` | The Painted Hills' six ways of laying bricks; their pillars, lamps, banners and platforms; their moving traps. |
 | `src/country.js` | Fields, cottages, windmill, barn and the hidden places. |
 | `src/hills.js` | The bridge and the second island. |
-| `src/hud.js` | Pixel font, stat block, pack bar, minimap, speech bubbles, report card. |
+| `src/hud.js` | Pixel font, stat block, pack bar, speech bubbles, report card. |
 | `src/atlas.html` | A reference page: every floor of every dungeon drawn as a map, and every creature. |
 | `tools/make-art.js` | Draws every texture and sprite in code and writes the PNG files in `assets/`. |
 | `docs/progression.md` | How long levels and areas take, and how power and ratings are set. |
