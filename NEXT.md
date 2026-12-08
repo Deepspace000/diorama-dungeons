@@ -193,6 +193,10 @@ On the play copy. Not yet uploaded to itch.io.
 - The right mouse button turns the town (`turnTo` in `src/townwin.js`). There is no way to do it by touch yet.
 - The dialogue from "My dialogue.html" is built in (`src/game/ownscript.js`).
 
+## Version 0.0.12: how much they talk
+
+A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_SAY` in `src/sim/barks.js`). At 0 nobody speaks, in the dungeons or in town.
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.

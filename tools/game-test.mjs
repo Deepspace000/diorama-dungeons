@@ -321,7 +321,7 @@ check('charms do what they say', moraleChange({ voice: 'quiet', worn: { charm: '
   const got = readScript(file, (ch) => /[ -~]/.test(ch) && !'{}'.includes(ch)); useScript(got.script);
   check('a script changes, takes out and adds lines', idle[0] === 'Changed.' && !idle.includes(gone) && idle.includes('Brand new.') && BOOKS.quest.letters.ask === 'Find my letters.' && BOOKS.kin.orc.idle.includes('{me} bored.') && BOOKS.voice.quiet.trapSee.rock.includes('Rock.'));
   check('what a script may not touch is left alone', got.skipped === 1 && BOOKS.quest.letters.title === 'The lost letters' && ({}).idle === undefined, `${got.skipped} left out`);
-  const heard = new Set(); for (let s = 1; s < 40; s++) for (const e of play(getLevel(1), { ...kitted, kin: null, name: 'Wren', voice: 'chatty' }, s).seen) if (e.type === 'say') heard.add(e.text);
+  (await import('../src/sim/barks.js')).setTalk(10); const heard = new Set(); for (let s = 1; s < 40; s++) for (const e of play(getLevel(1), { ...kitted, kin: null, name: 'Wren', voice: 'chatty' }, s).seen) if (e.type === 'say') heard.add(e.text);
   check('the new lines are heard in a dungeon', heard.has('Brand new.') || heard.has('Changed.'));
   useScript(null); check('taking a script out puts every line back', JSON.stringify(BOOKS) === before);
   check('a file that is not a script is refused', readScript('<html>hello</html>', () => true) === null && readScript('{"a":1}', () => true) === null);
@@ -329,6 +329,14 @@ check('charms do what they say', moraleChange({ voice: 'quiet', worn: { charm: '
 
 { const { NEWS } = await import('../src/news.js'), fs = await import('node:fs'), now = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
   check("what's new starts with this version", NEWS[0].version === now, `${NEWS[0].version}, and the game is ${now}`); }
+
+// ── how much they talk ──
+{
+  const { setTalk, TALK } = await import('../src/sim/barks.js'), rate = (level) => { setTalk(level); let lines = 0, time = 0; for (const voice of ['chatty', 'quiet', 'funny', 'rigid']) for (let s = 1; s <= 3; s++) { const p = play(getLevel(3), { ...kitted, kin: null, name: 'Wren', voice }, s * 7); lines += p.seen.filter((e) => e.type === 'say').length; time += p.r.time; } return lines / time * 60; };
+  const rates = [0, 1, TALK, 6, 10].map(rate); setTalk(TALK); const low = play(getLevel(3), kitted, 5).r; setTalk(10); const high = play(getLevel(3), kitted, 5).r;
+  check('the slider goes from silence to a lot of talk', rates[0] === 0 && rates.every((r, i) => !i || r > rates[i - 1]) && rates[2] < rates[4] * 0.45, rates.map((r) => r.toFixed(1)).join(', ') + ' lines a minute');
+  check('how much they talk changes nothing else about a run', low.time === high.time && low.total === high.total && low.loot.gold === high.loot.gold);
+}
 
 // ── goats ──
 {
@@ -347,6 +355,7 @@ check('charms do what they say', moraleChange({ voice: 'quiet', worn: { charm: '
 }
 
 // ── other tongues ──
+(await import('../src/sim/barks.js')).setTalk(10);
 const said = (kin, name) => play(getLevel(1), { ...kitted, kin, name }, 9).seen.filter((e) => e.type === 'say').map((e) => e.text);
 const orcTalk = said('orc', 'Morg'), gobTalk = said('goblin', 'Snik'), boneTalk = said('skeleton', 'Clatter'), plainTalk = said(null, 'Wren');
 const smallWords = (lines) => lines.filter((l) => /(^|[^A-Za-z])(the|a|an|is|are|I|my)([^A-Za-z]|$)/.test(l)).length;
