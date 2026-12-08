@@ -1,10 +1,10 @@
 // Checks the game outside a run, with no windows: hiring, sending, nudges, runs finishing while
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
-import { Game, AWAY_CAP, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, moodOf, plansFor, slotsOf } from '../src/game/state.js';
-import { BUILDINGS, ACTIVITIES } from '../src/game/buildings.js';
+import { Game, AWAY_CAP, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
+import { BUILDINGS, ACTIVITIES, SHOPS } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
-import { SKILLS } from '../src/sim/gear.js';
+import { SKILLS, gearOf } from '../src/sim/gear.js';
 import { DUNGEONS, getLevel } from '../src/levels.js';
 import { makeFloor } from '../src/sim/gen.js';
 import { tongue } from '../src/sim/barks.js';
@@ -250,6 +250,32 @@ g = new Game(null, T0); h = g.addHero('Tansy'); h.morale = 40; h.shaken = true; 
 check('a reward costs gold and lifts their spirits at once', g.act('reward', [h.id], T0) && g.gold === 35 && Math.round(h.morale) === 55);
 check('not twice in ten minutes', !g.act('reward', [h.id], sec(300)) && g.gold === 35 && g.act('reward', [h.id], sec(601)) && g.gold === 10);
 check('no reward without the gold, or while they are down a dungeon', !g.act('reward', [h.id], sec(1300)) && (g.gold = 100, g.send(h.id, 1, sec(1300)), !g.act('reward', [h.id], sec(1301))) && g.gold === 100);
+
+// ── the shops and what they sell ──
+g = new Game(null, T0); h = g.addHero('Osric'); g.gold = 5000; const second3 = g.addHero('Tobin');
+const shelf = (id, who = h) => shelfOf(id, who, g.gold, g.built), ware = (shop, id) => shelf(shop).find((i) => i.id === id), buy = (id, at = T0) => g.act('buy', [h.id, id], at);
+check('every shop has goods on its shelves, every one with a price, a picture and a use', Object.keys(SHOPS).every((id) => shelf(id).length >= 5 && shelf(id).every((i) => i.name && i.gives && i.icon && i.cost > 0)), Object.keys(SHOPS).map((id) => `${id} ${shelf(id).length}`).join(', '));
+check('you can look before it is built, but not buy', shelf('smith').every((i) => !i.ok) && !buy('weapon:mace') && !buy('worn:cap') && !buy('tonic:fire') && g.gold === 5000);
+check('the loft is cheaper than it was', BUILDINGS.loft.cost === 750);
+for (const id of ['smith', 'armourer', 'trader', 'herbs']) g.built[id] = true;
+const plain = g.power(h), hpWas = g.stats(h).hpMax;
+check('a cap is worn, and adds health', buy('worn:cap') && h.worn.head === 'cap' && g.stats(h).hpMax === hpWas + 3 && ware('armourer', 'worn:cap').have && !buy('worn:cap'));
+{ const was = g.gold; check('another for the same place trades the old one in at half price', ware('armourer', 'worn:mask').cost === 90 - 22 && buy('worn:mask') && g.gold === was - 68 && h.worn.head === 'mask' && g.stats(h).hpMax === hpWas); }
+check('the best things need a higher level', /level 2/.test(ware('armourer', 'worn:helm').why) && /level 3/.test(ware('smith', 'weapon:hammer').why) && !buy('worn:helm') && (h.level = 3, buy('worn:helm')) && (h.level = 1, true));
+check('a better sword takes the place of the old one in the pack', buy('weapon:ironSword') && h.weapons.join() === 'ironSword' && h.owned.join() === 'sword,ironSword' && g.power(h) > plain, `power ${plain} to ${g.power(h)}`);
+check('two swords are not worth more than one', heroPower({ level: 1, weapons: ['sword', 'ironSword'] }) === heroPower({ level: 1, weapons: ['ironSword'] }));
+check('one tonic at a time', buy('tonic:stone') && h.tonic === 'stone' && !buy('tonic:fire'));
+{ const def = g.stats(h).def, rec = g.send(h.id, 1, T0), run = new DungeonRun(getLevel(1), rec.hero, rec.seed); check('a tonic is drunk on the way in, and is gone after', rec.hero.tonic === 'stone' && h.tonic === null && run.hero.def === def && g.stats(h).def === def - 1 && run.might(run.hero) === run.hero.atk + 1);
+  const a = Game.play(rec, 3600).run.result, b = Game.play(JSON.parse(JSON.stringify(rec)), 3600).run.result; check('a run with bought gear replays identically', JSON.stringify(a) === JSON.stringify(b)); }
+h = second3; h.morale = 30; h.shaken = true; h.drunkUntil = T0 + 200000;
+check('teas sober them up and calm them down, once', buy('tea:clear', T0) && h.drunkUntil === 0 && !buy('tea:clear', T0) && buy('tea:calm', T0) && h.morale === MORALE.steady && !h.shaken && !buy('tea:calm', T0));
+{ g.materials = { glowcap: 2, 'bat wing': 3 }; const was = g.gold; check('finds can be sold one kind at a time', g.act('sellfinds', ['bat wing'], T0) === 30 && g.gold === was + 30 && g.materials.glowcap === 2 && !g.materials['bat wing']); }
+check('charms do what they say', moraleChange({ voice: 'quiet', worn: { charm: 'scarf' } }, { kind: 'failed' }) > moraleChange({ voice: 'quiet' }, { kind: 'failed' }) && gearOf({ worn: { charm: 'purse' } }).keep === 0.75 && gearOf({}).keep === 0.5);
+{ let beaten = null, same = null; for (let s = 1; s < 40 && !beaten; s++) { const r = play(getLevel(1), { ...bare, worn: { charm: 'purse' } }, s * 17).r; if (r.kind === 'failed' && r.found.gold > 8) { beaten = r; same = play(getLevel(1), bare, s * 17).r; } }
+  check('a hidden purse keeps more gold when they are beaten', beaten && same.kind === 'failed' && beaten.loot.gold > same.loot.gold, beaten && `${beaten.loot.gold} against ${same.loot.gold}`); }
+{ const wins = (extra) => { let n = 0; for (let s = 1; s <= 40; s++) if (play(getLevel(2), { ...bare, kit: { atk: 1, hp: 1, def: 1 }, ...extra }, s * 23).r.kind === 'won') n++; return n; }, without = wins({}), withIt = wins({ weapons: ['ironSword'], worn: { head: 'cap', hands: 'gloves' }, tonic: 'stone' });
+  check('what the shops sell helps them through', withIt > without, `${without}/40 without, ${withIt}/40 with`); }
+{ const g4 = new Game(null, T0), a4 = g4.addHero('Ash'), b4 = g4.addHero('Pim'), r1 = g4.send(a4.id, 2, T0), r2 = g4.send(b4.id, 2, T0 + 1); check('two can be down the same dungeon, each on their own run', r1 && r2 && r1.id !== r2.id && g4.runs.length === 2 && r1.levelId === r2.levelId); }
 
 // ── other tongues ──
 const said = (kin, name) => play(getLevel(1), { ...kitted, kin, name }, 9).seen.filter((e) => e.type === 'say').map((e) => e.text);

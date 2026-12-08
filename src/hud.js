@@ -1,4 +1,4 @@
-import { WEAPONS, STACK } from './sim/gear.js';
+import { WEAPONS, STACK, plainOf } from './sim/gear.js';
 
 // Everything drawn over the scene, in a hand-made pixel font on a small canvas that is scaled up
 // crisply: the stat block, speech bubbles, damage numbers, health bars, buttons, the name prompt
@@ -61,6 +61,7 @@ const ICON_ART = {
   sword:  '.......##/......###/.....###./....###../#..###.../.####..../..##...../.#.##..../#...#....',
   club:   '.....###./....#####/....#####/...#####./..####.../..###..../.##....../##......./#........',
   spear:  '......###/......###/.....####/....#..../...#...../..#....../.#......./#......../.........',
+  dagger: '........./......##./.....###./....###../.#.###.../..###..../..###..../.##.#..../.#......./',
   potion: '...###.../...#.#.../...#.#.../..#...#../.#.....#./.#######./.#######./.#######./..#####..',
   coin:   '...###.../.#######./.##...##./###.#.###/###.#.###/###.#.###/.##...##./.#######./...###...',
   gem:    '........./..#####../.#######./#########/.#######./..#####../...###.../....#..../.........',
@@ -69,8 +70,8 @@ const ICON_ART = {
 const ICONS = Object.fromEntries(Object.entries(ICON_ART).map(([k, v]) => [k, v.split('/')]));
 export const ICON_COLOR = { sword: '#c9d4e8', club: '#c99a5e', spear: '#e2dfc6', potion: '#ff6e8a', coin: '#ffcb52', gem: '#62d8ff', sack: '#9fe8d8' };
 export function drawIcon(ctx, name, x, y, color) {
-  const g = ICONS[name]; if (!g) return;
-  ctx.fillStyle = color || ICON_COLOR[name];
+  const g = ICONS[name] || ICONS[plainOf(name)]; if (!g) return;
+  ctx.fillStyle = color || ICON_COLOR[name] || ['', '#e4e8f8', '#8fd0ff'][(WEAPONS[name] || {}).atk || 1];      // iron shines, steel is blue
   for (let r = 0; r < g.length; r++) for (let c = 0; c < g[r].length; c++) if (g[r][c] === '#') ctx.fillRect(x + c, y + r, 1, 1);
 }
 // One slot of a pack: a small box, with a picture if something is in it.
@@ -169,7 +170,7 @@ export class Hud {
     const c = this.ctx, w = textWidth(label) + 8, h = 13, hot = this.mouse.x >= x && this.mouse.x < x + w && this.mouse.y >= y && this.mouse.y < y + h;
     c.fillStyle = opts.fill || (hot ? 'rgba(70,56,110,0.92)' : 'rgba(18,12,32,0.78)'); c.fillRect(x, y, w, h);
     c.fillStyle = opts.edge || (hot ? '#c9b8ff' : '#5a4c86'); c.fillRect(x, y, w, 1); c.fillRect(x, y + h - 1, w, 1); c.fillRect(x, y, 1, h); c.fillRect(x + w - 1, y, 1, h);
-    drawText(c, label, x + 4, y + 3, opts.color || (hot ? '#ffffff' : '#d6ccf2'));
+    drawText(c, label, x + 4, y + 3, opts.color || (hot ? '#ffffff' : '#d6ccf2'), 1, !opts.flat);      // flat: dark letters on a pale button want no shadow
     this.buttons.push({ id, x, y, w, h });
     return w;
   }
@@ -229,7 +230,7 @@ export class Hud {
         [h.name, '#ffffff'],
         ['gauge', ''],
         ['health', ''],
-        [`† ${h.atk}  ${WEAPONS[h.wield] ? WEAPONS[h.wield].short.toLowerCase() : h.weapon}`, '#62b0ff'],
+        [`† ${Math.round((h.atk + ((WEAPONS[h.wield] || {}).atk || 0)) * 10) / 10}  ${WEAPONS[h.wield] ? WEAPONS[h.wield].short.toLowerCase() : h.weapon}`, '#62b0ff'],
         [`◊ ${h.def}   Power ${h.power}` + (view.power && view.power !== h.power ? `  party ${view.power}` : ''), '#c98bff'],
         [`● ${h.gold}` + (h.gems ? `  ◆ ${h.gems}` : ''), '#ffcb52'],
       ];

@@ -8,7 +8,7 @@
 import { Nav } from './grid.js';
 import { rng } from './rng.js';
 import { Narrator } from './barks.js';
-import { WEAPONS, PACKS, STACK, POTION, KNOW_AT, STYLES, KIN, DRUNK, slotsUsed } from './gear.js';
+import { WEAPONS, PACKS, STACK, POTION, KNOW_AT, STYLES, KIN, DRUNK, slotsUsed, gearOf, kitOf, plainOf } from './gear.js';
 import { slur } from './barks.js';
 
 export const TICK = 1 / 30;
@@ -21,26 +21,28 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // 30% longer than the last up to level 8, then a steady amount. (docs/progression.md has the table.)
 export function xpToNext(level) { return Math.round(500 * Math.pow(1.6, Math.min(level, 8) - 1) / 10) * 10; }
 export function xpForLevel(level) { let total = 0; for (let l = 1; l < level; l++) total += xpToNext(l); return total; }   // total needed to reach a level
-// kit: what has been bought for them ({ atk, hp, def } in steps). mood: what their morale does to them,
+// kit: what has been bought for them ({ atk, hp, def } in steps, and more: what their worn things add; see kitOf). mood: what their morale does to them,
 // from -0.25 (miserable) to +0.05 (in high spirits), as a share of health and attack.
 export function heroStats(level, traits = [], kit = {}, mood = 0) {
-  const L = Math.max(1, level), grow = Math.pow(1.2, L - 1);
-  const hpMax = Math.round((30 * grow + (traits.includes('Sturdy') ? 4 : 0) + 6 * (kit.hp || 0)) * (1 + Math.min(0, mood)));
-  const atk = Math.round((4 * grow + (kit.atk || 0) + (traits.includes('Strong') ? 1 : 0)) * (1 + mood) * 10) / 10, def = 1 + Math.floor((L - 1) / 2) + (kit.def || 0) + (traits.includes('Veteran') ? 1 : 0);
+  const L = Math.max(1, level), grow = Math.pow(1.2, L - 1), more = kit.more || {};
+  const hpMax = Math.round((30 * grow + (traits.includes('Sturdy') ? 4 : 0) + 6 * (kit.hp || 0) + (more.hp || 0)) * (1 + Math.min(0, mood)));
+  const atk = Math.round((4 * grow + (kit.atk || 0) + (more.atk || 0) + (traits.includes('Strong') ? 1 : 0)) * (1 + mood) * 10) / 10, def = 1 + Math.floor((L - 1) / 2) + (kit.def || 0) + (more.def || 0) + (traits.includes('Veteran') ? 1 : 0);
   return { hpMax, atk, def, xpNext: xpForLevel(L + 1), xpFrom: xpForLevel(L) };
 }
 // One number for how much dungeon an adventurer can take: their health, attack and defence, a
-// little for each spare weapon and each healing draught. Dungeons are rated on the same scale.
-export function powerOf(stats, weapons = 1, potions = 0) { return Math.round((stats.hpMax / 10 + stats.atk + stats.def) * 0.62 + 0.8 * Math.max(0, weapons - 1) + 0.6 * potions); }
-// The same for a saved adventurer: { level, traits, kit, mood, weapons, potions }
-export function heroPower(hero) { return powerOf(heroStats(hero.level || 1, hero.traits, hero.kit, hero.mood), (hero.weapons || ['sword']).length, hero.potions || 0); }
+// little for each further kind of blow they can deal and each healing draught. Dungeons are rated on the same scale.
+const edgeOf = (weapons) => Math.max(0, ...weapons.map((w) => (WEAPONS[w] ? (WEAPONS[w].atk || 0) + (WEAPONS[w].swing ? 0.8 : 0) : 0)));      // what the best weapon carried is worth
+const spareOf = (weapons) => Math.max(0, new Set(weapons.filter((w) => WEAPONS[w]).map((w) => WEAPONS[w].blow)).size - 1);
+export function powerOf(stats, weapons = ['sword'], potions = 0) { return Math.round((stats.hpMax / 10 + stats.atk + edgeOf(weapons) + stats.def) * 0.62 + 0.8 * spareOf(weapons) + 0.6 * potions); }
+// The same for a saved adventurer: { level, traits, kit, worn, tonic, mood, weapons, potions }
+export function heroPower(hero) { return powerOf(heroStats(hero.level || 1, hero.traits, kitOf(hero), hero.mood), hero.weapons || ['sword'], hero.potions || 0); }
 // And for several going down together: their health and attack added up, the defence of an average one.
 // (Measured with tools/calibrate.mjs mates=1: two newcomers of power 5 do about as well as one adventurer of power 9.)
 export const PARTY = 1;
 export function partyPower(heroes) {
   if (heroes.length < 2) return heroes.length ? heroPower(heroes[0]) : 0;
   let hp = 0, atk = 0, def = 0, extra = 0;
-  for (const h of heroes) { const s = heroStats(h.level || 1, h.traits, h.kit, h.mood); hp += s.hpMax; atk += s.atk; def += s.def; extra += 0.8 * Math.max(0, (h.weapons || ['sword']).length - 1) + 0.6 * (h.potions || 0); }
+  for (const h of heroes) { const s = heroStats(h.level || 1, h.traits, kitOf(h), h.mood), arms = h.weapons || ['sword']; hp += s.hpMax; atk += s.atk + edgeOf(arms); def += s.def; extra += 0.8 * spareOf(arms) + 0.6 * (h.potions || 0); }
   return Math.round(((hp / 10 + atk) * PARTY + def / heroes.length) * 0.62 + extra / heroes.length);
 }
 
@@ -68,7 +70,7 @@ export class DungeonRun {
     this.allowNudges = opts.nudges !== false; this.nudgesUsed = 0; this.repeat = !!opts.repeat;
     this.timers = []; this.nextId = 1; this.clouds = [];
 
-    const traits = heroSave.traits || ['Kind', 'Curious'], kit = heroSave.kit || {}, mood = heroSave.mood || 0, s = heroStats(heroSave.level || 1, traits, kit, mood);
+    const traits = heroSave.traits || ['Kind', 'Curious'], kit = kitOf(heroSave), gear = gearOf(heroSave), mood = heroSave.mood || 0, s = heroStats(heroSave.level || 1, traits, kit, mood);
     const weapons = (heroSave.weapons || []).filter((w) => WEAPONS[w]); if (!weapons.length) weapons.push('sword');
     this.tough = level.tough || 1;          // how much hardier this dungeon's creatures are than the plain kind
     this.style = STYLES[heroSave.style] || STYLES.steady;
@@ -77,8 +79,8 @@ export class DungeonRun {
     this.hero = {
       name: heroSave.name || 'Adventurer', x: 0, y: 0, px: 0, py: 0, face: 1,
       hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, level: heroSave.level || 1, xp: Math.max(heroSave.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
-      gold: 0, gems: 0, materials: {}, weapons, wield: weapons[0], weapon: WEAPONS[weapons[0]].blow, traits, kit, mood, power: powerOf(s, weapons.length, heroSave.potions || 0), potions: heroSave.potions || 0,
-      slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', kin: heroSave.kin || null, speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1),
+      gold: 0, gems: 0, materials: {}, weapons, wield: weapons[0], weapon: WEAPONS[weapons[0]].blow, traits, kit, gear, mood, power: powerOf(s, weapons, heroSave.potions || 0), potions: heroSave.potions || 0,
+      slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', kin: heroSave.kin || null, speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1) * gear.walk,
       state: 'climb', node: null, vy: 0, falling: false, cd: 0.4, hurt: 0, web: 0, act: null, attack: null, dodge: null, guard: 0, stepT: 0,
     };
     if (heroSave.health !== undefined && heroSave.health < 1) this.hero.hp = Math.max(1, Math.round(s.hpMax * heroSave.health));      // they set out as hurt as they were
@@ -120,20 +122,23 @@ export class DungeonRun {
   // Does the adventurer know what hurts this kind of creature?
   knowsOf(kind, who = this.hero) { const d = MOBS[kind]; return (who.knows[d.like || kind] || 0) >= KNOW_AT[d.rank === 'boss' ? 'boss' : 'normal']; }
   learn(kind, n = 1) {
-    const d = MOBS[kind], k = d.like || kind, h = this.hero, before = this.knowsOf(kind), got = n * (h.traits.includes('Curious') ? 2 : 1) * (this.style.learn || 1);
+    const d = MOBS[kind], k = d.like || kind, h = this.hero, before = this.knowsOf(kind), got = n * (h.traits.includes('Curious') ? 2 : 1) * (this.style.learn || 1) * h.gear.learn;
     h.knows[k] = (h.knows[k] || 0) + got; this.learned[k] = (this.learned[k] || 0) + got;
     if (!before && this.knowsOf(kind)) { this.armedFor = null; this.emit('learned', { kind: k, x: h.x, y: h.y }); this.say('learned', k); }
-    for (const c of this.mates) if (!c.out) { const more = n * (c.traits.includes('Curious') ? 2 : 1); c.knows[k] = (c.knows[k] || 0) + more; c.learned[k] = (c.learned[k] || 0) + more; }      // those alongside saw it too
+    for (const c of this.mates) if (!c.out) { const more = n * (c.traits.includes('Curious') ? 2 : 1) * c.gear.learn; c.knows[k] = (c.knows[k] || 0) + more; c.learned[k] = (c.learned[k] || 0) + more; }      // those alongside saw it too
   }
   equip(w, why) {
     const h = this.hero; if (w === h.wield || !h.weapons.includes(w)) return;
     h.wield = w; h.weapon = WEAPONS[w].blow; h.cd = Math.max(h.cd, 0.5); this.stats.swaps++;
-    this.emit('equip', { weapon: w, why, x: h.x, y: h.y }); this.say(why === 'try' ? 'tryOther' : 'equip', w);
+    this.emit('equip', { weapon: w, why, x: h.x, y: h.y }); this.say(why === 'try' ? 'tryOther' : 'equip', plainOf(w));
   }
+  // How much harm a weapon would do a creature in someone's hands, and the attack they have with what they hold.
+  worth(who, w, d) { const W = WEAPONS[w], b = W.blow; return (who.atk + (W.atk || 0)) * (b === d.weak ? 1.5 : b === d.resist ? 0.5 : 1) / (W.swing || 1); }
+  might(who) { return who.atk + (WEAPONS[who.wield].atk || 0); }
   // Take up the best weapon carried for a creature, going by what the adventurer knows of it.
   arm(m) {
     const h = this.hero, d = MOBS[m.kind]; if (!h.auto || h.weapons.length < 2 || !this.knowsOf(m.kind)) return;
-    const worth = (w) => { const b = WEAPONS[w].blow; return b === d.weak ? 2 : b === d.resist ? 0 : 1; };
+    const worth = (w) => this.worth(h, w, d);
     let best = h.wield; for (const w of h.weapons) if (worth(w) > worth(best)) best = w;
     this.equip(best, 'known');
   }
@@ -282,7 +287,7 @@ export class DungeonRun {
         if (this.style.think && !foe.thought) { foe.thought = true; h.cd = Math.max(h.cd, this.style.think); this.say('think'); }      // an overthinker weighs it up first
       }
       if (h.cd <= 0 && h.hurt <= 0 && this.inReach(foe, 1)) {
-        h.attack = { t: 0, target: foe, hit: false }; h.cd = ATTACK_CD * (this.style.swing || 1) * (h.web > 0 ? 1.7 : 1); h.guard = 0; h.state = 'attack';
+        h.attack = { t: 0, target: foe, hit: false }; h.cd = ATTACK_CD * (this.style.swing || 1) * h.gear.swing * (WEAPONS[h.wield].swing || 1) * (h.web > 0 ? 1.7 : 1); h.guard = 0; h.state = 'attack';
         this.emit('swing', { x: h.x, y: h.y, face: h.face });
       } else {
         h.state = 'guard'; h.guard += dt;
@@ -334,8 +339,8 @@ export class DungeonRun {
     const h = this.hero;
     if (m.dead || m.safe > 0 || !this.inReach(m, 1.3)) { this.emit('miss', { x: h.x + h.face * 0.9, y: h.y + 0.9 }); return; }
     if (this.drunk() && this.rand() < DRUNK.miss) { this.emit('miss', { x: h.x + h.face * 0.9, y: h.y + 0.9, drunk: true }); this.say('drunkMiss'); return; }      // the drink swings wide
-    const d = MOBS[m.kind], weak = d.weak === h.weapon, resist = d.resist === h.weapon, crit = this.rand() < (h.traits.includes('Lucky') ? 0.2 : 0.1);
-    const raw = h.atk * this.form * (weak ? 1.5 : resist ? 0.5 : 1) * (0.8 + this.rand() * 0.4) * (crit ? 1.5 : 1);
+    const d = MOBS[m.kind], weak = d.weak === h.weapon, resist = d.resist === h.weapon, crit = this.rand() < (h.traits.includes('Lucky') ? 0.2 : 0.1) + h.gear.luck;
+    const raw = this.might(h) * this.form * (weak ? 1.5 : resist ? 0.5 : 1) * (0.8 + this.rand() * 0.4) * (crit ? 1.5 : 1);
     const dmg = Math.max(1, Math.round(raw));
     m.hp -= dmg; m.flash = 0.12; m.vx = (Math.sign(m.x - h.x) || h.face) * (m.rank === 'boss' ? 0.5 : m.span ? 3.0 : 1.2);
     const kin = d.like || m.kind;
@@ -346,7 +351,7 @@ export class DungeonRun {
     // that glanced off, and they do not know why: try whatever else is in the pack
     if (resist && h.auto && !this.knowsOf(m.kind) && h.weapons.length > 1) {
       (m.tried ||= []).push(h.wield);
-      const other = h.weapons.find((w) => !m.tried.includes(w)); if (other) this.equip(other, 'try');
+      const other = h.weapons.find((w) => !m.tried.some((q) => WEAPONS[q].blow === WEAPONS[w].blow)); if (other) this.equip(other, 'try');
     }
     if (crit) { this.stats.crits++; this.say('crit'); }
     this.emit('hit', { id: m.id, kind: m.kind, x: m.x, y: m.span ? m.y + m.r : m.y, dmg, weak, resist, crit });
@@ -372,7 +377,7 @@ export class DungeonRun {
     while (h.xp >= h.xpNext) {
       h.level++; this.stats.levels++;
       const s = heroStats(h.level, h.traits, h.kit, h.mood);
-      h.hpMax = s.hpMax; h.hp = s.hpMax; h.atk = s.atk; h.def = s.def; h.power = powerOf(s, h.weapons.length, h.potions); h.xpNext = s.xpNext; h.xpFrom = s.xpFrom;      // a new level also restores health
+      h.hpMax = s.hpMax; h.hp = s.hpMax; h.atk = s.atk; h.def = s.def; h.power = powerOf(s, h.weapons, h.potions); h.xpNext = s.xpNext; h.xpFrom = s.xpFrom;      // a new level also restores health
       this.emit('levelUp', { level: h.level, x: h.x, y: h.y }); this.say('levelUp');
     }
     for (const c of this.mates) {
@@ -405,10 +410,10 @@ export class DungeonRun {
   // ── companions ──
   party() { return [this.hero, ...this.mates.filter((c) => !c.out)]; }
   makeMate(save, i) {
-    const traits = save.traits || [], kit = save.kit || {}, mood = save.mood || 0, s = heroStats(save.level || 1, traits, kit, mood);
+    const traits = save.traits || [], kit = kitOf(save), gear = gearOf(save), mood = save.mood || 0, s = heroStats(save.level || 1, traits, kit, mood);
     const weapons = (save.weapons || []).filter((w) => WEAPONS[w]); if (!weapons.length) weapons.push('sword');
     const c = {
-      mate: i + 1, name: save.name || 'Companion', look: save.look || 1, kin: save.kin || null, traits, kit, mood, level: save.level || 1, xp: Math.max(save.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
+      mate: i + 1, name: save.name || 'Companion', look: save.look || 1, kin: save.kin || null, traits, kit, gear, mood, level: save.level || 1, xp: Math.max(save.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
       hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, weapons, wield: weapons[0], weapon: WEAPONS[weapons[0]].blow, potions: save.potions || 0, potionsUsed: 0, slots: save.slots || PACKS[0].slots,
       knows: { ...(save.knows || {}) }, learned: {}, x: 0, y: 0, px: 0, py: 0, i: 0, face: 1, state: 'climb', still: false, cd: 0.5 + 0.25 * i, hurt: 0, out: false, levels: 0, gained: 0,
     };
@@ -436,24 +441,24 @@ export class DungeonRun {
       else if (moved) { c.state = p.state === 'climb' || p.state === 'fall' ? p.state : 'walk'; c.face = p.face; }
       else c.state = p.state === 'climb' ? 'climb' : foe ? 'guard' : 'idle';
       if (foe && !this.ending && c.cd <= 0 && c.hurt <= 0 && c.state !== 'climb' && c.state !== 'fall' && (this.inReach(foe, 1.3) || (Math.abs(foe.x - c.x) - foe.r < 1.2 && Math.abs(foe.y - c.y) < 2.4))) {
-        c.face = Math.sign(foe.x - c.x) || c.face; c.cd = ATTACK_CD; c.state = 'attack';
+        c.face = Math.sign(foe.x - c.x) || c.face; c.cd = ATTACK_CD * c.gear.swing * (WEAPONS[c.wield].swing || 1); c.state = 'attack';
         this.emit('mateSwing', { who: c.mate }); this.strikeBy(c, foe);
       }
     }
   }
   // A companion takes up the best weapon they carry for a creature they know.
   armMates(m) {
-    const d = MOBS[m.kind], worth = (w) => { const b = WEAPONS[w].blow; return b === d.weak ? 2 : b === d.resist ? 0 : 1; };
+    const d = MOBS[m.kind];
     for (const c of this.mates) {
       if (c.out || c.weapons.length < 2 || !this.knowsOf(m.kind, c)) continue;
-      let best = c.wield; for (const w of c.weapons) if (worth(w) > worth(best)) best = w;
+      let best = c.wield; for (const w of c.weapons) if (this.worth(c, w, d) > this.worth(c, best, d)) best = w;
       c.wield = best; c.weapon = WEAPONS[best].blow;
     }
   }
   strikeBy(c, m) {
     if (m.dead || m.safe > 0) return;
-    const d = MOBS[m.kind], weak = d.weak === c.weapon, resist = d.resist === c.weapon, crit = this.rand() < (c.traits.includes('Lucky') ? 0.2 : 0.1);
-    const dmg = Math.max(1, Math.round(c.atk * this.form * (weak ? 1.5 : resist ? 0.5 : 1) * (0.8 + this.rand() * 0.4) * (crit ? 1.5 : 1)));
+    const d = MOBS[m.kind], weak = d.weak === c.weapon, resist = d.resist === c.weapon, crit = this.rand() < (c.traits.includes('Lucky') ? 0.2 : 0.1) + c.gear.luck;
+    const dmg = Math.max(1, Math.round(this.might(c) * this.form * (weak ? 1.5 : resist ? 0.5 : 1) * (0.8 + this.rand() * 0.4) * (crit ? 1.5 : 1)));
     m.hp -= dmg; m.flash = 0.12;
     if (weak) this.stats.weakHits++;
     if (crit) this.stats.crits++;
@@ -464,7 +469,7 @@ export class DungeonRun {
   }
   // A blow lands on a companion. At no health left they are out of it: back up to the mouth to wait.
   hurtMate(c, atk, from, how, raw) {
-    if (how === 'spores' && (KIN[c.kin] || {}).sporeProof) return false;
+    if (how === 'spores' && ((KIN[c.kin] || {}).sporeProof || c.gear.sporeProof)) return false;
     if (!raw && c.traits.includes('Nimble') && this.rand() < 1 / 6) { this.emit('slip', { x: c.x, y: c.y + 1.2 }); return true; }
     const dmg = raw ? atk : Math.max(1, Math.round(atk * (2 - this.form) * (0.75 + this.rand() * 0.5) - c.def));
     c.hp -= dmg; c.hurt = 0.24; this.stats.taken += dmg; if (this.fight) this.fight.taken += dmg; else this.fight = { taken: dmg, kills: 0 };
@@ -500,7 +505,7 @@ export class DungeonRun {
     if (s.state !== 'hidden' || !h.node || s.rolled) return;
     if (h.node.x === S.noticeAt[0] && h.node.y === S.noticeAt[1]) {
       s.rolled = true;
-      if (h.traits.includes('Curious') && this.rand() < 0.5) { s.state = 'wanted'; this.replan = true; this.say('secretNotice'); }
+      if ((h.traits.includes('Curious') || h.gear.spots) && this.rand() < 0.5) { s.state = 'wanted'; this.replan = true; this.say('secretNotice'); }
     }
   }
   openSecret() {
@@ -615,7 +620,7 @@ export class DungeonRun {
     if (text) this.emit('say', { text: this.drunk() ? slur(text) : text, kind: 'see' });
     if (m.rank === 'boss') this.fought[m.kind] = true;
     // is this more than the adventurer can handle?
-    const crew = this.party(), perHit = Math.max(1, Math.round(crew.reduce((a, p) => a + p.atk, 0) * (d.weak === h.weapon ? 1.5 : d.resist === h.weapon ? 0.5 : 1)));
+    const crew = this.party(), perHit = Math.max(1, Math.round(crew.reduce((a, p) => a + this.might(p), 0) * (d.weak === h.weapon ? 1.5 : d.resist === h.weapon ? 0.5 : 1)));
     const seconds = Math.ceil(m.hp / perHit) * ATTACK_CD + 1.5;
     const expected = seconds / d.atkCd * Math.max(1, m.atk - h.def);
     if (expected >= crew.reduce((a, p) => a + p.hp, 0) * 0.85) this.after(2.0, () => { if (!this.ending && this.say('tooHard')) this.emit('warn', { id: m.id }); });
@@ -680,10 +685,10 @@ export class DungeonRun {
       if (m.y <= m.dropTo) { m.state = 'web'; m.timer = 0.3; }
     } else if (m.state === 'web') {
       m.timer -= dt;
-      if (m.timer <= 0) { h.web = Math.max(h.web, 2.6); m.state = 'hang'; m.cd = 0.9; this.emit('web', { x: h.x, y: h.y + 1 }); this.say('web'); }
+      if (m.timer <= 0) { h.web = Math.max(h.web, 2.6 * h.gear.web); m.state = 'hang'; m.cd = 0.9; this.emit('web', { x: h.x, y: h.y + 1 }); this.say('web'); }
     } else {
       m.y = m.dropTo + Math.sin(m.t * 3) * 0.06;
-      if (m.rank === 'boss' && m.cd2 <= 0) { m.cd2 = 9; h.web = Math.max(h.web, 2.0); this.emit('web', { x: h.x, y: h.y + 1 }); }      // the big one keeps spinning
+      if (m.rank === 'boss' && m.cd2 <= 0) { m.cd2 = 9; h.web = Math.max(h.web, 2.0 * h.gear.web); this.emit('web', { x: h.x, y: h.y + 1 }); }      // the big one keeps spinning
       if (Math.abs(h.x - m.x) < 1.25 + m.r * 0.5 && m.cd <= 0) { m.cd = d.atkCd; this.emit('lunge', { id: m.id }); this.hurtHero(m.atk, m, 'bite'); }
     }
   }
@@ -719,7 +724,7 @@ export class DungeonRun {
     const h = this.hero;
     for (const c of this.clouds) {
       c.left -= dt; c.beat -= dt;
-      if (c.beat <= 0) { c.beat = 0.9; if (Math.abs(h.x - c.x) < c.r && Math.abs(h.y + 0.8 - c.y) < 1.6 && !this.ending && !(KIN[h.kin] || {}).sporeProof) this.hurtHero(1, null, 'spores', true); }      // no lungs, no harm
+      if (c.beat <= 0) { c.beat = 0.9; if (Math.abs(h.x - c.x) < c.r && Math.abs(h.y + 0.8 - c.y) < 1.6 && !this.ending && !(KIN[h.kin] || {}).sporeProof && !h.gear.sporeProof) this.hurtHero(1, null, 'spores', true); }      // no lungs, no harm
     }
     this.clouds = this.clouds.filter((c) => c.left > 0);
   }
@@ -786,7 +791,7 @@ export class DungeonRun {
     const graded = rows.filter((r) => r.score !== null);
     const handsOff = this.nudgesUsed === 0 ? 4 : 0;
     const total = score(graded.reduce((a, r) => a + r.score * r.weight, 0) / graded.reduce((a, r) => a + r.weight, 0) + handsOff);
-    const keep = kind === 'failed' ? 0.5 : 1;                        // limping home costs half the gold
+    const keep = kind === 'failed' ? h.gear.keep : 1;                // limping home costs half the gold, or less with a hidden purse
     for (const k of Object.keys(this.fought)) if (!this.knowsOf(k)) { h.knows[k] = (h.knows[k] || 0) + 1; this.learned[k] = (this.learned[k] || 0) + 1; }      // having faced a boss, they know it next time
     for (const k of Object.keys(this.fought)) for (const c of this.mates) if (!c.out && !this.knowsOf(k, c)) { c.knows[k] = (c.knows[k] || 0) + 1; c.learned[k] = (c.learned[k] || 0) + 1; }
     const nowKnown = Object.keys(this.learned).filter((k) => this.knowsOf(k) && (h.knows[k] - this.learned[k]) < KNOW_AT[MOBS[k].rank === 'boss' ? 'boss' : 'normal']);

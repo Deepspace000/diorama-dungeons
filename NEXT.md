@@ -8,7 +8,7 @@ Everything below is in this repository. **None of it is on the public play copy 
 
 | New | How it works |
 |---|---|
-| Five adventurers at most | The tavern sleeps three; the loft (1,000 gold) takes it to five. The Kit sheet has **Let go...** to free a bed for someone better. |
+| Five adventurers at most | The tavern sleeps three; the loft (750 gold) takes it to five. The Kit sheet has **Let go...** to free a bed for someone better. |
 | Carrying it to the pot | After every run, won or lost, each adventurer walks the trail back and tips what they carry into the gold pot. Only then does it count. Until then they cannot be sent out or given time off. A coin jingle plays when it goes in. |
 | Town score | One point per building, the tavern included. Each new building clears the notice board and puts up three newcomers: a little higher in level, and one with a skill nobody had before. |
 | Skills | Seven new ones beside the first four. The table is in `docs/progression.md`. |
@@ -30,6 +30,19 @@ Version 0.0.2, on itch.io as a browser game and a Windows download (<https://bic
 | `npm run itch` | Builds both itch versions into `_itch/`. The butler commands are in the README. |
 
 **Not seen on screen yet:** the card opening at the top of the window, which it should do when it would cover the person clicked.
+
+## Version 0.0.3: the shops, and sending several
+
+On itch.io, browser and Windows. Not on the GitHub play copy yet.
+
+| New | How it works |
+|---|---|
+| Shops | Click the blacksmith, armourer, trader, herbatorium or innkeeper: a shopkeeper, shelves of goods with pictures, and who you are buying for. That adventurer walks over to the shop. Goods and prices are in `docs/progression.md`. |
+| Worn gear, charms, tonics, better weapons | All of it counts in power and in the runs. The Kit sheet lists it and no longer sells anything itself. |
+| Several to one dungeon | A cave's card lets you pick any number, then **Send together** or **Send each alone**. |
+| Cheaper loft | 750 gold, was 1,000. |
+
+All prices and effects are first guesses. The sprite in a dungeon still shows the same sword whatever is carried.
 
 ## What was checked, and what was not
 

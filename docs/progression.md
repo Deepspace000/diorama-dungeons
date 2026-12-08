@@ -130,17 +130,32 @@ Buildings are dear on purpose: each is several good runs' worth of gold. A run o
 |---|---|---|
 | Outdoor area | 300 | Sketching: a restful skill that improves with practice and leaves them calmer for good |
 | Park | 400 | A walk (morale, a little health), exercise (limber for 20 minutes), the park cat (morale) |
-| Trader | 500 | Buys finds; sells the backpack and explorer's pack; retail therapy |
-| Blacksmith | 650 | Sharpening past the first step; weapons bought, and bought back at half price |
-| Armourer | 650 | Padded jerkin and buckler past the first step |
-| Herbatorium | 800 | Draughts for 12 gold instead of 18; brews one from 3 glowcaps |
+| Trader | 500 | Buys finds; sells the backpack, explorer's pack and charms; retail therapy |
+| Blacksmith | 650 | Sharpening past the first step; nine weapons, bought back at half price |
+| Armourer | 650 | Padded jerkin and buckler past the first step; helmets, gloves and boots |
+| Herbatorium | 800 | Draughts for 12 gold instead of 18; brews one from 3 glowcaps; tonics and teas |
 | Library | 900 | Reading: knowledge of a creature without fighting it |
-| Tavern loft | 1,000 | Two more beds, so two more adventurers |
-| **Everything** | **5,200** | |
+| Tavern loft | 750 | Two more beds, so two more adventurers |
+| **Everything** | **4,950** | |
 
 The tavern itself is there from the start: bed (free), a hot meal (8 gold), a drink (6), an evening of talk (free). The innkeeper sells the first step of each kind of kit, the satchel and draughts.
 
 What the trader pays for finds: glowcap 4, crystal shard 8, beetle shell 10, bat wing 10, spider silk 12, spore cap 12.
+
+## What the shops sell
+
+The lists are in `src/sim/gear.js` (`WEAPONS`, `WORN`, `TONICS`) and `src/game/buildings.js` (`TEAS`, `SHOPS`).
+
+| Shop | Goods |
+|---|---|
+| Blacksmith | Oak club, short spear 55. Iron sword 120, iron mace and boar spear 150 (+1 attack). Quick dagger 200 (swings 19% faster, level 2). Steel sword 340, war hammer and long pike 380 (+2 attack, level 3) |
+| Armourer | Leather cap 45 (+3 health), spore mask 90 (spores do no harm), iron helm 160 (+8 health, level 2). Grip gloves 80 (swings 6% faster), iron gauntlets 170 (+1 defence, level 2). Walking boots 60 (8% faster), studded boots 75 (webs hold half as long) |
+| Trader | One charm each: lucky coin 110, spyglass 90, warm scarf 70, field guide 100, hidden purse 85 |
+| Herbatorium | Tonics for one run: stone, fire, bear 25, swift 15. Clear-head tea 5 (sobers), calming tea 18 (low mood up to 60) |
+
+Worn things go on head, hands, feet, or as the one charm, and take no pack slots. A new one for the same place trades the old one in at half its price. A weapon's attack counts only while it is in hand; a better one takes the pack place of a lesser one that deals the same blow.
+
+Measured at level 1 with all the kit that level allows, knowing the creatures, 20 runs each: changing the three plain weapons for iron ones takes Sporefall from 65% to 95% and Spinner's Deep from 80% to 85%. Adding cap, gloves, boots and coin takes Spinner's Deep to 100%.
 
 ## Town score, and who it draws
 

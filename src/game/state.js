@@ -9,9 +9,9 @@
 import { DungeonRun, TICK, heroStats, heroPower, xpForLevel } from '../sim/run.js';
 import { DUNGEONS, getLevel } from '../levels.js';
 import { VOICES } from '../sim/barks.js';
-import { WEAPONS, PACKS, KIT, POTION, STYLES, CAST, NAMES, KIN, DRUNK, KNOW_AT, SKILLS, kitCap } from '../sim/gear.js';
+import { WEAPONS, PACKS, KIT, POTION, STYLES, CAST, NAMES, KIN, DRUNK, KNOW_AT, SKILLS, WORN, TONICS, kitCap, kitOf, gearOf } from '../sim/gear.js';
 import { MOBS } from '../sim/run.js';
-import { BUILDINGS, ACTIVITIES, BREW, findsWorth, describe } from './buildings.js';
+import { BUILDINGS, ACTIVITIES, BREW, SHOPS, TEAS, findsWorth, describe } from './buildings.js';
 
 export const HIRE_COST = 80;               // a typical price; each poster names its own
 export const LOOKS = CAST.length - 1;      // how many different-looking adventurers there are sprites for
@@ -53,7 +53,7 @@ export function moodOf(hero) { const m = hero.morale ?? MORALE.start; return m <
 export function moodWord(hero) { const m = hero.morale ?? MORALE.start; return m < MORALE.spent ? 'Worn out' : hero.shaken ? 'Shaken' : m >= MORALE.well ? 'High spirits' : m >= MORALE.steady ? 'Steady' : 'Uneasy'; }
 // How a run's ending moves morale.
 export function moraleChange(hero, result, firstClear) {
-  if (result.kind === 'failed') return Math.round(MORALE.fall * (FALL_FEEL[hero.voice] ?? 1) * ((STYLES[hero.style] || {}).fallFeel ?? 1) * ((KIN[hero.kin] || {}).fallFeel ?? 1));
+  if (result.kind === 'failed') return Math.round(MORALE.fall * (FALL_FEEL[hero.voice] ?? 1) * ((STYLES[hero.style] || {}).fallFeel ?? 1) * ((KIN[hero.kin] || {}).fallFeel ?? 1) * gearOf(hero).fallFeel);
   if (result.kind === 'retreat') return MORALE.calledBack;
   return (firstClear ? MORALE.firstClear : MORALE.win) + (result.hero.levelsGained > 0 ? MORALE.levelUp : 0);
 }
@@ -69,24 +69,57 @@ export function plansFor(built = { tavern: true }) {
 export const PLANS = plansFor();
 export const planIndex = (hero, built) => { const p = hero.plan || {}; return Math.max(0, plansFor(built).findIndex((q) => q.fall === p.fall && (q.minutes || 0) === (p.minutes || 0) && (q.activity || '') === (p.activity || ''))); };
 
-// ── the shop (the innkeeper's back shelf, until there is a smith) ──
-// Everything an adventurer could be bought right now, with its price and whether it can be had.
+// ── the shops ──
+// Everything there is to buy for an adventurer, with its price and whether it can be had right now.
 // The innkeeper sells the first step of each kind of kit, a satchel and draughts. Anything better
 // needs the building that makes it.
+//   at: the shops that stock it   icon: its picture   have: they already have it   old: what is traded in for it
 export function shopList(hero, gold, built = { tavern: true }) {
   const out = [], kit = hero.kit || {}, cap = kitCap(hero.level), pack = { ...PACKS[hero.pack || 0], slots: slotsOf(hero) }, carried = hero.weapons.length + (hero.potions || 0);
-  const add = (id, name, gives, cost, why) => out.push({ id, name, gives, cost, ok: !why && gold >= cost, why: why || (gold < cost ? `Needs ${cost} gold` : '') });
+  const add = (id, name, gives, cost, why, more) => out.push({ id, name, gives, cost, ok: !why && gold >= cost, why: why || (gold < cost ? `Needs ${cost} gold` : ''), ...more });
+  const grown = (it) => (it.need && hero.level < it.need ? `Needs level ${it.need}` : ''), away = !!hero.runId || !!hero.haul;
   const wants = (id) => (built[id] ? '' : `Needs ${/^[aeiou]/i.test(BUILDINGS[id].name) ? 'an' : 'a'} ${BUILDINGS[id].name.toLowerCase()}`);
   for (const k of ['atk', 'hp', 'def']) {
-    const step = kit[k] || 0;
-    add('kit:' + k, `${KIT[k].name} ${'I'.repeat(step + 1)}`, KIT[k].gives, KIT[k].costs[Math.min(step, KIT[k].costs.length - 1)], step >= cap ? `Needs level ${hero.level + 1}` : step >= 1 ? wants(k === 'atk' ? 'smith' : 'armourer') : '');
+    const step = kit[k] || 0, maker = k === 'atk' ? 'smith' : 'armourer';
+    add('kit:' + k, `${KIT[k].name} ${'I'.repeat(step + 1)}`, KIT[k].gives, KIT[k].costs[Math.min(step, KIT[k].costs.length - 1)], step >= cap ? `Needs level ${hero.level + 1}` : step >= 1 ? wants(maker) : '', { at: step >= 1 && built[maker] ? [maker] : ['tavern', maker], icon: k });
   }
-  for (const [id, w] of Object.entries(WEAPONS)) if (!hero.owned.includes(id)) add('weapon:' + id, w.name, `deals ${w.blow} blows`, w.cost, wants('smith'));
-  add('potion', POTION.name, `heals ${POTION.heals}, takes a slot`, built.herbs ? 12 : POTION.cost, carried >= pack.slots ? 'Pack is full' : '');
+  for (const [id, w] of Object.entries(WEAPONS)) if (w.cost) {
+    const have = hero.owned.includes(id), gives = `${w.blow}` + (w.atk ? `, +${w.atk} attack` : w.swing ? ', swings 19% faster' : '');
+    add('weapon:' + id, w.name, gives, w.cost, have ? 'Has one' : wants('smith') || grown(w), { at: ['smith'], icon: id, have });
+  }
+  for (const [id, it] of Object.entries(WORN)) {
+    const now = (hero.worn || {})[it.place], have = now === id, old = !have && WORN[now] ? { name: WORN[now].name, worth: Math.floor(WORN[now].cost / 2) } : null;
+    add('worn:' + id, it.name, it.does, Math.max(0, it.cost - (old ? old.worth : 0)), have ? 'Wearing it' : wants(it.at) || grown(it), { at: [it.at], icon: id, have, old, place: it.place });
+  }
+  add('potion', POTION.name, `heals ${POTION.heals}, takes a slot`, built.herbs ? 12 : POTION.cost, carried >= pack.slots ? 'Pack is full' : '', { at: built.herbs ? ['herbs'] : ['tavern', 'herbs'], icon: 'potion' });
+  for (const [id, t] of Object.entries(TONICS)) add('tonic:' + id, t.name, t.does, t.cost, wants('herbs') || (hero.tonic === id ? 'Has this one' : hero.tonic ? 'One at a time' : ''), { at: ['herbs'], icon: id, have: hero.tonic === id });
+  add('tea:clear', TEAS.clear.name, TEAS.clear.does, TEAS.clear.cost, wants('herbs') || (away ? 'Not in town' : !hero.drunkUntil || hero.drunkUntil <= (hero.moraleAt || 0) ? 'Not drunk' : ''), { at: ['herbs'], icon: 'clear' });
+  add('tea:calm', TEAS.calm.name, TEAS.calm.does, TEAS.calm.cost, wants('herbs') || (away ? 'Not in town' : hero.morale >= MORALE.steady ? 'Mood is fine' : ''), { at: ['herbs'], icon: 'calm' });
   const next = PACKS[(hero.pack || 0) + 1];
-  if (next) add('pack', next.name, `${next.slots + pack.slots - PACKS[hero.pack || 0].slots} slots (now ${pack.slots})`, next.cost, (hero.pack || 0) >= 1 ? wants('trader') : '');
+  if (next) add('pack', next.name, `${next.slots + pack.slots - PACKS[hero.pack || 0].slots} slots (now ${pack.slots})`, next.cost, (hero.pack || 0) >= 1 ? wants('trader') : '', { at: (hero.pack || 0) >= 1 && built.trader ? ['trader'] : ['tavern', 'trader'], icon: 'pack' });
   return out;
 }
+// Hand something bought to an adventurer: it goes in the pack, on their head, or down their throat.
+export function giveTo(hero, id) {
+  const [kind, name] = id.split(':');
+  if (kind === 'kit') hero.kit[name] = (hero.kit[name] || 0) + 1;
+  else if (kind === 'weapon') {                         // a better one takes the place in the pack of a lesser one that deals the same blow
+    const W = WEAPONS[name], lesser = W.atk ? hero.weapons.findIndex((w) => WEAPONS[w].blow === W.blow && (WEAPONS[w].atk || 0) < W.atk && !WEAPONS[w].swing) : -1;
+    hero.owned.push(name);
+    if (lesser >= 0) hero.weapons[lesser] = name; else if (hero.weapons.length + hero.potions < slotsOf(hero)) hero.weapons.push(name);
+  }
+  else if (kind === 'worn') hero.worn[WORN[name].place] = name;      // whatever was worn there has been traded in
+  else if (kind === 'tonic') hero.tonic = name;
+  else if (kind === 'tea') { if (name === 'clear') hero.drunkUntil = 0; else hero.morale = Math.max(hero.morale, MORALE.steady); }
+  else if (kind === 'potion') hero.potions++;
+  else if (kind === 'pack') hero.pack++;
+}
+// What stands on the shelves of one shop. Before it is built you can still see what it would sell, at its prices.
+export function shelfOf(shop, hero, gold, built = { tavern: true }) {
+  const open = !!built[shop], list = shopList(hero, gold, open ? built : { ...built, [shop]: true }).filter((i) => i.at.includes(shop));
+  return open ? list : list.map((i) => ({ ...i, ok: false, why: i.why.startsWith('Needs level') ? i.why : '' }));
+}
+export const shopsOpen = (built) => Object.keys(SHOPS).filter((id) => built[id]);
 
 export function levelName(id) { return DUNGEONS[id] ? DUNGEONS[id].name : 'somewhere'; }
 // Several returns boiled down to one line per adventurer, for the "while you were away" notice.
@@ -125,6 +158,7 @@ export class Game {
     h.kin ??= (CAST[h.look] || {}).kin || null;
     if (!STYLES[h.style]) h.style = STYLE_NAMES[nameNumber(h.name + ' at work') % STYLE_NAMES.length];
     h.kit ||= {}; h.owned ||= ['sword']; h.weapons ||= ['sword']; h.potions ||= 0; h.pack ||= 0; h.knows ||= {};
+    h.worn ||= {}; h.tonic ??= null;
     h.health ??= 1; h.drunkUntil ??= 0; h.heard ??= false; h.craft ??= 0; h.limberUntil ??= 0; h.haul ??= null; h.traits ||= ['Kind', 'Curious']; h.said ??= null;
     if (h.plan && h.plan.fall === 'drink') h.plan = { fall: 'do', activity: 'drink' };
     h.morale ??= MORALE.start; h.moraleAt ??= now; h.shaken ??= false; h.plan ||= { fall: 'rest' }; h.auto ??= true;
@@ -195,10 +229,10 @@ export class Game {
   }
   beds() { return Math.min(MAX_HEROES, BEDS + (this.built.loft ? 2 : 0)); }
   power(hero) { return heroPower({ ...hero, mood: moodOf(hero) }); }
-  stats(hero) { return heroStats(hero.level, hero.traits, hero.kit, moodOf(hero)); }
+  stats(hero) { return heroStats(hero.level, hero.traits, kitOf(hero), moodOf(hero)); }
 
   // ── things the player does for an adventurer at the tavern ──
-  // build: (building id)   sellfinds: () everything gathered goes to the trader
+  // build: (building id)   sellfinds: (a kind, or nothing for all of them) what was gathered goes to the trader
   // buy: (heroId, item from shopList)   sell: (heroId, weapon)   brew: (heroId) a draught from glowcaps
   // carry: (heroId, weapon) takes it along or leaves it behind   favour: (heroId, weapon) the one in hand
   // plan: (heroId, index into plansFor)   auto: (heroId) whether they manage their own pack
@@ -211,7 +245,7 @@ export class Game {
       return true;
     }
     if (what === 'seenboard') { if (!this.newFaces) return false; this.newFaces = 0; return true; }
-    if (what === 'sellfinds') { const sum = findsWorth(this.materials); if (!this.built.trader || !sum) return false; this.gold += sum; this.materials = {}; return sum; }
+    if (what === 'sellfinds') { const one = args[0], lot = one ? { [one]: this.materials[one] || 0 } : this.materials, sum = findsWorth(lot); if (!this.built.trader || !sum) return false; this.gold += sum; if (one) delete this.materials[one]; else this.materials = {}; return sum; }
     const hero = this.hero(args[0]); if (!hero) return false;
     this.settle(hero, now);
     if (what === 'plan') { const p = plansFor(this.built)[args[1]]; if (!p) return false; hero.plan = { fall: p.fall, ...(p.minutes ? { minutes: p.minutes } : {}), ...(p.activity ? { activity: p.activity } : {}) }; return true; }
@@ -221,11 +255,7 @@ export class Game {
     if (what === 'buy') {
       const item = shopList(hero, this.gold, this.built).find((i) => i.id === args[1]); if (!item || !item.ok) return false;
       this.gold -= item.cost;
-      const [kind, name] = item.id.split(':');
-      if (kind === 'kit') hero.kit[name] = (hero.kit[name] || 0) + 1;
-      else if (kind === 'weapon') { hero.owned.push(name); if (hero.weapons.length + hero.potions < slots) hero.weapons.push(name); }
-      else if (kind === 'potion') hero.potions++;
-      else if (kind === 'pack') hero.pack++;
+      giveTo(hero, item.id); this.mark(hero);
       return true;
     }
     if (what === 'sell') {                              // the blacksmith gives half of what a weapon cost
@@ -307,14 +337,14 @@ export class Game {
     const snap = (h) => ({
       name: h.name, level: h.level, xp: h.xp, traits: h.traits, look: h.look, voice: h.voice, style: h.style, kin: h.kin, voiceKnown: !!h.last || h.heard || h.id === this.heroes[0].id,
       health: h.health, drunk: Math.max(0, (h.drunkUntil - now) / 1000), limber: h.limberUntil > now,
-      kit: { ...h.kit }, mood: moodOf(h), weapons: [...h.weapons], potions: h.potions, slots: slotsOf(h), knows: { ...h.knows }, auto: h.auto, said: h.said || null,
+      kit: { ...h.kit }, worn: { ...h.worn }, tonic: h.tonic || null, mood: moodOf(h), weapons: [...h.weapons], potions: h.potions, slots: slotsOf(h), knows: { ...h.knows }, auto: h.auto, said: h.said || null,
     });
     for (const h of crew) { h.doing = null; if (!own) h.tryingSince = now; if (mates.length) h.repeat = null; }      // a standing order is for someone going alone
     const rec = {
       id: this.nextId++, heroId, party: mates.map((m) => m.id), levelId, seed: (Math.floor(now) % 1000003) + heroId * 7919, startedAt: now, nudges: [],
       repeat: !!this.clears[levelId], hero: snap(hero), mates: mates.map(snap),
     };
-    this.runs.push(rec); for (const h of crew) h.runId = rec.id;
+    this.runs.push(rec); for (const h of crew) { h.runId = rec.id; h.tonic = null; }      // any tonic is drunk on the way in
     return rec;
   }
   // A nudge the player gave, noted by the step of the run it landed on, so it replays exactly.

@@ -41,8 +41,10 @@ To play it in a browser instead, run `npm run serve` and open <http://localhost:
 | Mouse wheel, drag | Zoom and slide the view |
 | Click an adventurer | Their card: what they are doing, mood, health and last run. Open their Kit, **Feed** them (a meal, 8 gold), **Treat** them to time off, or **Reward** them (25 gold, mood up 15 at once, every ten minutes at most) |
 | Click the tavern | Go inside. The notice board has a poster for each adventurer looking for work |
-| Click a cave, or **Send** | Send an adventurer in. Each run opens in its own window |
-| **Kit** | The adventurer's sheet: power, morale, pack, weapons, the shop, what they know, and their plan |
+| Click a cave | Pick who goes. With two or more: **Send together** as one party, or **Send each alone** on a run of their own |
+| **Send** | Pick a dungeon for one adventurer, and anyone to send with them |
+| Click a shop, or the innkeeper | The blacksmith, armourer, trader and herbatorium each have their own goods. Pick who you are buying for. An empty plot shows what its shop would sell |
+| **Kit** | The adventurer's sheet: power, morale, pack, weapons, gear, what they know, their plan, and the way to each shop |
 | **Watch** | Reopen the window for a run in progress |
 | **Repeat** | A standing order: after a win, rest a moment and go out again |
 
