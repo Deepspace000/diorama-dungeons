@@ -228,7 +228,7 @@ export class Hud {
       const L = view.level, lines = [
         [h.name, '#ffffff'],
         ['gauge', ''],
-        [`♥ ${Math.max(0, h.hp)} (${h.hpMax})`, h.hp / h.hpMax < 0.35 && Math.floor(this.time * 4) % 2 ? '#ffffff' : '#ff5a6e'],
+        ['health', ''],
         [`† ${h.atk}  ${WEAPONS[h.wield] ? WEAPONS[h.wield].short.toLowerCase() : h.weapon}`, '#62b0ff'],
         [`◊ ${h.def}   Power ${h.power}`, '#c98bff'],
         [`● ${h.gold}` + (h.gems ? `  ◆ ${h.gems}` : ''), '#ffcb52'],
@@ -237,7 +237,14 @@ export class Hud {
       if (view.drunk) lines.push(['drunk', '#ffcb52']);
       let y = H - 8 - lines.length * 11;
       for (const [text, color] of lines) {
-        if (text === 'gauge') this.levelGauge(8, y, h, dt); else drawText(c, text, 8, y, color);
+        if (text === 'gauge') this.levelGauge(8, y, h, dt);
+        else if (text === 'health') {                          // a bar, with the numbers beside it
+          const hp = Math.max(0, h.hp), low = hp / h.hpMax < 0.35, blink = low && Math.floor(this.time * 4) % 2, bx = 8 + textWidth('Lv 1') + 5, bw = 62, fill = Math.round(bw * hp / h.hpMax);
+          drawText(c, '♥', 8, y, blink ? '#ffffff' : '#ff5a6e');
+          c.fillStyle = 'rgba(8,4,16,0.85)'; c.fillRect(bx - 1, y - 1, bw + 2, 9); c.fillStyle = '#4a2130'; c.fillRect(bx, y, bw, 7);
+          c.fillStyle = blink ? '#ffffff' : low ? '#ff8a3a' : '#ff5a6e'; c.fillRect(bx, y, fill, 7); c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(bx, y, fill, 2);
+          drawText(c, `${hp}/${h.hpMax}`, bx + bw + 5, y, blink ? '#ffffff' : '#ff9aa8');
+        } else drawText(c, text, 8, y, color);
         if (text === h.name && h.voice && h.voiceKnown) drawText(c, h.voice, 8 + textWidth(h.name) + 7, y, '#8f88aa');      // what kind of talker they are, once you have heard them out
         y += 11;
       }

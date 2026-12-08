@@ -12,8 +12,11 @@
       background: #1c1430; border: 2px solid #5a4c86; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.65); }
     .runframe .bar { flex: none; height: 24px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 9px; cursor: move; user-select: none; touch-action: none;
       color: #d6ccf2; font: 12px/1 ui-monospace, Consolas, monospace; letter-spacing: 0.04em; }
+    .runframe .bar span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .runframe .bar .tools { flex: none; display: flex; gap: 3px; margin-left: 8px; }
     .runframe .bar button { width: 20px; height: 18px; padding: 0; border: 1px solid #5a4c86; background: #2a1f48; color: #d6ccf2; font: inherit; cursor: pointer; }
-    .runframe .bar button:hover { background: #a8322a; color: #fff; }
+    .runframe .bar button:hover { background: #5a4c86; color: #fff; }
+    .runframe .bar button.shut:hover { background: #a8322a; }
     .runframe iframe { flex: 1; width: 100%; border: 0; background: #000; display: block; }
     .runframe.moving iframe { pointer-events: none; }
   </style>

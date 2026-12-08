@@ -35,8 +35,8 @@ export const MORALE = {
   calm: 70, driftPerMin: 1.5, bedPerMin: 6, drink: 15, drinkSeconds: 120, drinkCost: 6,
 };
 // Health carries over from one run to the next, as a share of full health. It comes back slowly
-// about the tavern, fast in bed, and a little with a drink. Under "least" they are too hurt to go;
-// someone on a standing order waits until they are "fit".
+// about the tavern, fast in bed, and with food or a draught. Nothing tops it up when they are
+// sent out: they go as they are, however hurt. Someone on a standing order waits until they are "fit".
 export const HEALTH = { carried: 0.08, idlePerMin: 0.2, bedPerMin: 0.55, drink: 0.15, fit: 0.9, least: 0.3 };
 export const isDrunk = (hero, now) => (hero.drunkUntil || 0) > now;
 // The kind of talker they are colours how hard a fall hits and where their spirits settle.
@@ -195,7 +195,6 @@ export class Game {
     this.settle(hero, now);
     if (what === 'plan') { const p = plansFor(this.built)[args[1]]; if (!p) return false; hero.plan = { fall: p.fall, ...(p.minutes ? { minutes: p.minutes } : {}), ...(p.activity ? { activity: p.activity } : {}) }; return true; }
     if (what === 'auto') { hero.auto = !hero.auto; return true; }
-    if (hero.runId) return false;                       // the rest needs them here in town
     const slots = PACKS[hero.pack].slots;
     if (what === 'buy') {
       const item = shopList(hero, this.gold, this.built).find((i) => i.id === args[1]); if (!item || !item.ok) return false;
@@ -212,6 +211,10 @@ export class Game {
       hero.owned = hero.owned.filter((x) => x !== w); hero.weapons = hero.weapons.filter((x) => x !== w); if (!hero.weapons.length) hero.weapons = [hero.owned[0]];
       this.gold += Math.max(5, Math.floor(WEAPONS[w].cost / 2)); return true;
     }
+    if (what === 'quaff') {                             // one of their own draughts, drunk here in town
+      if (hero.runId || !hero.potions || hero.health >= 0.995) return false;
+      hero.potions--; hero.health = Math.min(1, hero.health + POTION.heals / this.stats(hero).hpMax); return true;
+    }
     if (what === 'brew') {
       if (!this.built.herbs || (this.materials[BREW.item] || 0) < BREW.amount || hero.weapons.length + hero.potions >= slots) return false;
       this.materials[BREW.item] -= BREW.amount; if (!this.materials[BREW.item]) delete this.materials[BREW.item]; hero.potions++; return true;
@@ -224,8 +227,9 @@ export class Game {
     }
     if (what === 'favour') { const w = args[1]; if (!hero.weapons.includes(w)) return false; hero.weapons = [w, ...hero.weapons.filter((x) => x !== w)]; return true; }      // the one they start with in hand
     if (what === 'treat') {
+      if (hero.runId) return false;                     // time off needs them here in town
       const d = hero.doing && hero.doing.until > now ? hero.doing : null;
-      if (d && (d.why === 'patch' || d.what !== 'rest')) return false;           // let them finish what they are doing
+      if (d && d.what !== 'rest') return false;         // let them finish what they are doing
       if (args[1] === 'rest') { if (hero.morale >= 99 && hero.health >= 0.995) return false; this.bed(hero, now, 100, 'treat', null); return true; }
       return this.begin(hero, args[1], now, 'treat', null);
     }
@@ -263,9 +267,7 @@ export class Game {
     if (hero.runId) return { ok: false, why: `${hero.name} is already out.` };
     const d = hero.doing;
     if (d && d.until > now && d.what !== 'rest') return { ok: false, why: `${hero.name} is busy: ${ACTIVITIES[d.what].doing.toLowerCase()}.` };
-    if (d && d.until > now && d.why === 'patch') return { ok: false, why: `${hero.name} is being patched up.` };
     if (hero.morale < MORALE.spent) return { ok: false, why: `${hero.name} is worn out and needs rest.` };
-    if (hero.health < HEALTH.least) return { ok: false, why: `${hero.name} is too hurt to go yet.` };
     return { ok: true, why: '' };
   }
   // own: the adventurer went back out on their own, following their plan (the player's clock keeps running)
@@ -313,7 +315,8 @@ export class Game {
         const sim = Game.play(rec, (now - rec.startedAt) / 1000, this.sims.get(rec.id));
         this.sims.set(rec.id, sim);
         const h = sim.run.hero;
-        rec.status = { t: sim.run.t, hp: h.hp, hpMax: h.hpMax, state: h.state, floor: sim.run.floorIndex + 1, floors: sim.run.level.floors.length };
+        const floors = sim.run.level.floors.length, stops = Math.max(1, sim.run.floor.stops.length);
+        rec.status = { t: sim.run.t, hp: h.hp, hpMax: h.hpMax, state: h.state, floor: sim.run.floorIndex + 1, floors, progress: (sim.run.floorIndex + Math.min(1, sim.run.stopAt / stops)) / floors };      // progress: how far through the whole dungeon
         if (sim.run.finished) { done.push(this.finish(rec, sim.run.result, rec.startedAt + sim.run.t * 1000)); again = true; }
       }
       for (const hero of this.heroes) if (this.settle(hero, now)) again = true;
@@ -388,12 +391,12 @@ export class Game {
     let again = false, morale = 0;
     if (hero) {
       hero.level = result.hero.level; hero.xp = result.hero.xp; hero.runId = null;
-      hero.potions = result.hero.potions ?? hero.potions; if (result.hero.auto !== undefined) hero.auto = result.hero.auto;
+      hero.potions = Math.max(0, hero.potions - (result.potionsUsed || 0)); if (result.hero.auto !== undefined) hero.auto = result.hero.auto;      // any bought while they were out are waiting for them
       hero.health = result.kind === 'failed' ? HEALTH.carried : Math.max(0.05, Math.min(1, result.hero.hp / result.hero.hpMax));      // they come home as hurt as they ended
       for (const [k, v] of Object.entries(result.learned || {})) hero.knows[k] = (hero.knows[k] || 0) + v;      // what they learned about the creatures stays with them
       morale = moraleChange(hero, result, first);
       hero.morale = Math.max(0, Math.min(100, hero.morale + morale)); hero.moraleAt = at; this.mark(hero);
-      hero.last = { levelId: L, kind: result.kind, letter: result.letter, at, morale, left: result.left || null, nowKnown: result.nowKnown || [] };
+      hero.last = { runId: rec.id, levelId: L, kind: result.kind, letter: result.letter, at, morale, left: result.left || null, nowKnown: result.nowKnown || [] };
       this.runs = this.runs.filter((r) => r.id !== rec.id); this.sims.delete(rec.id);
       if (result.kind === 'failed') hero.doing = { what: 'rest', until: at + PATCH_UP * 1000, why: 'patch', retry: L };
       else if (hero.repeat && result.kind === 'won') {             // a standing order: rest until fit, then out again

@@ -270,6 +270,10 @@ export function buildTown() {
   const posts = [[hub[0] + 1.2, hub[1] - 0.9], ...Object.values(ways).flatMap((w) => [w[Math.floor(w.length * 0.36)], w[Math.floor(w.length * 0.7)]]).map(([px0, pz0]) => [px0 + 0.9, pz0 + 0.7])];      // a lamp post by the door, and two along each trail
   for (const [lx, lz] of posts) { B.add(wood2, lx, 1.2, lz, 0.14, 2.4, 0.14, o); B.add(wood2, lx + 0.25, 2.3, lz, 0.6, 0.1, 0.1, o); B.add('#ffd27a', lx + 0.5, 2.05, lz, 0.26, 0.34, 0.26, { gap: 0, bevel: 0.04 }); }
   B.add('#ffd27a', tx + 1.72, 1.72, tz + 5.62, 0.22, 0.3, 0.22, { gap: 0, bevel: 0.04 });
+  // the pot by the tavern door, where everything the adventurers bring home ends up
+  const pot = { x: tx + 0.7, z: tz + T.d + 1.4 };
+  B.add('#2c2733', pot.x, 0.42, pot.z, 0.96, 0.6, 0.96, { bevel: 0.14 }); B.add('#3a3340', pot.x, 0.76, pot.z, 1.08, 0.12, 1.08, { bevel: 0.04 });
+  for (const [dx, dz] of [[-0.3, -0.3], [0.3, -0.3], [0, 0.34]]) B.add('#2c2733', pot.x + dx, 0.07, pot.z + dz, 0.16, 0.14, 0.16, { gap: 0, bevel: 0.03 });
   // small lanterns on stones along every trail, so each one shows as a winding string of lights
   const lanterns = [];
   for (const w of Object.values(ways)) for (let i = 2; i < w.length - 1; i += 2) { const [px0, pz0] = w[i], side = i % 4 ? 0.8 : -0.8, lx = px0 + side, lz = pz0 + side * 0.6; if (pathCells.has(key(Math.floor(lx), Math.floor(lz)))) continue; B.add('rock', lx, 0.14, lz, 0.3, 0.28, 0.3, { bevel: 0.05, tint: shade(0.8) }); B.add('#ffd27a', lx, 0.37, lz, 0.16, 0.18, 0.16, { gap: 0, bevel: 0.03 }); lanterns.push([lx, lz]); }
@@ -412,6 +416,17 @@ export function buildTown() {
   const spriteLight = (x, y, z, out) => { B.lightAt(x, y, z, 0, 0, 1, out, true); const k = 0.7 / (1 + 0.3 * Math.max(out[0], out[1], out[2])); out[0] *= k; out[1] *= k; out[2] *= k; return out; };
   for (const s of fittings) s.setLight(spriteLight(s.group.position.x, s.group.position.y + 0.6, s.group.position.z, [0, 0, 0]));
 
+  // the heap of gold in the pot: it grows with what is in it
+  const heap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1, 0.76), new THREE.MeshStandardMaterial({ color: 0xffcb52, emissive: 0xffa020, emissiveIntensity: 1.1, roughness: 0.35 }));
+  heap.position.set(pot.x, 0.8, pot.z); heap.scale.y = 0.04; group.add(heap);
+  halo(0xffcb52, pot.x, 1.0, pot.z, 2.4, 0.07);
+  // walks an adventurer might take when left to themselves: each a line of points out from the clearing
+  const nearestOn = (way, x, z) => way.reduce((best, p, i) => (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(way[best][0] - x, way[best][1] - z) ? i : best), 0);
+  const strolls = { road: roadOut.slice(0, -1), mine: [hub, ...others[1].slice(0, -1)] };
+  for (const [n, w] of Object.entries(ways)) strolls['trail' + n] = w.slice(0, Math.floor(w.length * 0.68));
+  { let best = null; for (const p of ponds) for (const w of Object.values(ways)) { const i = nearestOn(w, p.x, p.z), d = Math.hypot(w[i][0] - p.x, w[i][1] - p.z); if (!best || d < best.d) best = { d, w, i, p }; }
+    if (best) { const k = (best.p.rx + 0.9) / Math.max(0.01, best.d); strolls.pond = [...best.w.slice(0, best.i + 1), [best.p.x + (best.w[best.i][0] - best.p.x) * k, best.p.z + (best.w[best.i][1] - best.p.z) * k]]; } }
+
   // fireflies
   const N = 260, pos = new Float32Array(N * 3), seed = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) { pos.set([rand() * W, 0.3 + rand() * 2.6, rand() * D], i * 3); seed.set([rand(), 0.5 + rand(), 0.07 + rand() * 0.08], i * 3); }
@@ -433,13 +448,15 @@ export function buildTown() {
       { id: 'tavern', name: 'The tavern', at: new THREE.Vector3(tx + 3, 2.2, tz + 3.2), reach: 3.4 },
       { id: 'cave', name: 'Glowcap Hollow', at: new THREE.Vector3(hx + 1.4, 1.4, hz + 0.5), reach: 2.2, level: 1, dungeon: 1 },
       { id: 'boarded', name: 'Boarded-up mine', at: new THREE.Vector3(mx + 0.5, 1.0, mz + 1.2), reach: 1.8 },
+      { id: 'pot', name: 'Gold pot', at: new THREE.Vector3(pot.x, 0.9, pot.z), reach: 0.9 },
       { id: 'road', name: 'The road out', at: new THREE.Vector3(roadOut[roadOut.length - 1][0], 0.6, D - 1.6), reach: 1.7 },
       ...field.map((f) => ({ id: 'cave' + f.dungeon, name: f.name, at: new THREE.Vector3(f.x + 0.5, 1.4, f.z + 2.2), reach: 2.0, level: 1, dungeon: f.dungeon })),
       ...plots.map((p) => ({ id: p.id, name: p.name, at: new THREE.Vector3(p.x + 1.5, 0.5, p.z + 1.5), reach: 1.9, plot: true, building: p.building })),
     ],
     // where adventurers stand about, the way to each dungeon's mouth by dungeon number, and the way in from the road
     spots: [[fire.x - 1.1, fire.z - 0.9], [fire.x + 1.2, fire.z - 1.0], [fire.x - 0.9, fire.z + 1.2], [fire.x + 1.4, fire.z + 0.8], [hub[0] + 0.3, hub[1] - 1.2]],
-    wayToCave: ways[1], ways, roadIn: roadOut.slice().reverse(), spriteLight,
+    wayToCave: ways[1], ways, roadIn: roadOut.slice().reverse(), spriteLight, strolls, hub,
+    pot: new THREE.Vector3(pot.x, 1.0, pot.z), setGold(n) { const high = 0.04 + 0.5 * Math.min(1, n / 800); heap.scale.y = high; heap.position.y = 0.8 + high / 2; },
     // where someone stands when they are at a building, and which buildings are standing
     places: Object.fromEntries(plots.map((p) => [p.building, [p.x + 1.5 + (p.building === 'park' || p.building === 'green' ? 0 : 0), p.building === 'park' || p.building === 'green' ? p.z + 1.9 : p.z + 3.5]])),
     setBuilt(built = {}) { let changed = false; for (const v of plotViews) { const up = !!built[v.building]; if (v.built.visible !== up) { v.built.visible = up; v.staked.visible = !up; changed = true; } } if (changed) sun.shadow.needsUpdate = true; },

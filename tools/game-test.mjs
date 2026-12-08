@@ -112,7 +112,7 @@ const fallNow = (game, hero, plan, at) => {                        // send them 
 };
 g = new Game(null, T0); let h = g.addHero('Odile');
 let f = fallNow(g, h, { fall: 'rest' }, T0);
-check('a fall knocks morale down and puts them to bed', f && f.d.kind === 'failed' && h.morale < MORALE.start - 10 && h.doing && h.doing.why === 'patch' && !g.canSend(h, 1, f.at).ok, `morale ${Math.round(h.morale)}`);
+check('a fall knocks morale down and puts them to bed', f && f.d.kind === 'failed' && h.morale < MORALE.start - 10 && h.doing && h.doing.why === 'patch' && h.health < 0.1, `morale ${Math.round(h.morale)}, health ${Math.round(h.health * 100)}%`);
 const after = h.morale; g.advance(f.at + 100000);
 check('plan "rest": to bed until their spirits are back', h.doing && h.doing.what === 'rest' && h.doing.why === 'plan' && h.runId === null);
 g.advance(f.at + 3600000);
@@ -131,7 +131,7 @@ g = new Game(null, T0); h = g.addHero('Sable'); h.morale = 10; g.settle(h, sec(1
 check('worn out: they will not go, and see to their own rest', !g.canSend(h, 1, sec(1)).ok && h.doing && h.doing.why === 'recover');
 g.advance(sec(3600));
 check('and they come round', h.morale >= MORALE.steady && g.canSend(h, 1, sec(3600)).ok, `morale ${Math.round(h.morale)}`);
-check('plans are listed for the player', PLANS.length >= 4 && g.act('plan', [h.id, 2], sec(3600)) && h.plan.fall === 'retry');
+check('plans are listed for the player', PLANS.length >= 4 && g.act('plan', [h.id, PLANS.findIndex((p) => p.fall === 'retry')], sec(3600)) && h.plan.fall === 'retry');
 
 // ── health that carries over, recuperating, and drink ──
 g = new Game(null, T0); h = g.addHero('Brenna'); h.kit = { ...STRONG }; g.clears[1] = { count: 1, best: null, lastTime: 60 };
@@ -139,12 +139,14 @@ g.send(h.id, 1, T0); let back = null; for (let t = T0; t < T0 + 400000 && !back;
 check('they come home as hurt as they ended', h.health > 0.05 && h.health < 1, `health ${Math.round(h.health * 100)}%`);
 const hurt = h.health; g.advance(back + 60000);
 check('health comes back at the tavern', h.health > hurt + 0.15, `${Math.round(hurt * 100)}% then ${Math.round(h.health * 100)}%`);
-h.health = 0.2; check('too hurt to be sent', !g.canSend(h, 1, back + 60000).ok);
-h.health = 0.3; g.gold = 50; const m0 = h.morale;
-check('a drink costs gold, and makes them drunk', g.act('treat', [h.id, 'drink'], back + 60000) && g.gold === 44 && h.drunkUntil > back + 60000 && h.heard === true);
-g.advance(back + 60000 + 125000);
-check('a drink lifts morale a bit and health a little', h.morale > m0 + 10 && h.health > 0.5 && h.health < 0.8 && h.drunkUntil > back + 185000, `morale ${Math.round(m0)} to ${Math.round(h.morale)}, health ${Math.round(h.health * 100)}%`);
-const tipsy = g.send(h.id, 1, back + 190000);
+h.health = 0.2; { const g2 = new Game(JSON.parse(JSON.stringify(g)), back + 60000), sent = g2.send(h.id, 1, back + 60000), sim = Game.play(sent, 1);
+  check('sent out hurt, they go in exactly as hurt: nothing tops them up', sent && Math.abs(sent.hero.health - 0.2) < 0.01 && sim.run.hero.hp <= Math.ceil(sim.run.hero.hpMax * 0.21), `${sim.run.hero.hp}/${sim.run.hero.hpMax}`); }
+h.potions = 1; check('a draught or a meal in town mends them', g.act('quaff', [h.id], back + 60000) && h.health > 0.5 && h.potions === 0 && (g.gold = 20, g.act('treat', [h.id, 'meal'], back + 60000)) && (g.advance(back + 125000), h.health > 0.9));
+g.advance(back + 200000); h.health = 0.3; g.gold = 50; const m0 = h.morale;
+check('a drink costs gold, and makes them drunk', g.act('treat', [h.id, 'drink'], back + 200000) && g.gold === 44 && h.drunkUntil > back + 200000 && h.heard === true);
+g.advance(back + 200000 + 125000);
+check('a drink lifts morale a bit and health a little', h.morale > m0 + 10 && h.health > 0.5 && h.health < 0.8 && h.drunkUntil > back + 325000, `morale ${Math.round(m0)} to ${Math.round(h.morale)}, health ${Math.round(h.health * 100)}%`);
+const tipsy = g.send(h.id, 1, back + 330000);
 check('sent out drunk and hurt, the run starts that way', tipsy && tipsy.hero.drunk > 200 && tipsy.hero.health < 0.8);
 const sober = play(getLevel(1), kitted, 21), soused = play(getLevel(1), { ...kitted, drunk: 400 }, 21);
 check('drunk swings go wide, and speech slurs', soused.seen.some((e) => e.type === 'miss' && e.drunk) && !sober.seen.some((e) => e.type === 'miss' && e.drunk) && soused.seen.some((e) => e.type === 'say' && /sh|hic/.test(e.text)));

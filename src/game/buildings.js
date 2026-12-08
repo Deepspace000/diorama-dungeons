@@ -20,6 +20,7 @@ export const PLOTS = ['park', 'trader', 'smith', 'armourer', 'green', 'library',
 export const ACTIVITIES = {
   rest:     { at: 'tavern', name: 'To bed', doing: 'In bed', yes: 'To bed' },
   drink:    { at: 'tavern', name: 'A drink at the bar', doing: 'Having a drink', yes: 'Buy the drink', cost: 6, seconds: 120, morale: 15, health: 0.15, drunk: true, heard: true },
+  meal:     { at: 'tavern', name: 'A hot meal', doing: 'Eating', yes: 'Order the meal', cost: 8, seconds: 60, morale: 4, health: 0.35 },
   chat:     { at: 'tavern', name: 'An evening of talk', doing: 'Talking by the fire', yes: 'Pull up a chair', cost: 0, seconds: 180, morale: 10, heard: true, company: true },
   walk:     { at: 'park', name: 'A walk in the park', doing: 'Walking in the park', yes: 'Go for a walk', cost: 0, seconds: 240, morale: 16, health: 0.1 },
   exercise: { at: 'park', name: 'Exercise in the park', doing: 'Exercising', yes: 'Go and exercise', cost: 0, seconds: 300, morale: 4, limber: 1200 },

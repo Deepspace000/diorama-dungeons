@@ -28,7 +28,9 @@ const params = new URLSearchParams(location.search);
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const rad = THREE.MathUtils.degToRad;
-const desk = params.has('solo') ? null : (window.desk || webDesk());        // the desktop app, or the browser's own copy of the game; null for a stand-alone test run
+// the desktop app (reached through the town window when this is a frame inside it), or the browser's own copy of the game; null for a stand-alone test run
+const parentDesk = (() => { try { return window.parent !== window ? window.parent.desk || null : null; } catch { return null; } })();
+const desk = params.has('solo') ? null : (window.desk || parentDesk || webDesk());
 const framed = (() => { try { return window.parent !== window && !!window.parent.__closeFrame; } catch { return false; } })();      // shown in a frame floating over the town page
 
 // ── the picture ──
