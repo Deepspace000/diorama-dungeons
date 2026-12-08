@@ -1,7 +1,12 @@
 // A dungeon window: one adventurer's run, shown as it happens.
 // The run itself is worked out by src/sim (no drawing); this file draws it and handles the player.
+//
+// In the game, a run belongs to the desktop app, which hands this window the run's record (level,
+// adventurer, seed, start time, nudges). The window replays it from the start up to the present
+// and then keeps pace with the clock, so it can be opened, closed and reopened at any point.
+// Opened on its own (in a browser, or with ?solo=1) it plays a self-contained run instead.
 import * as THREE from 'three';
-import { level1 } from './level1.js';
+import { LEVELS } from './levels.js';
 import { DungeonRun, TICK } from './sim/run.js';
 import { buildWorld } from './world.js';
 import { loadSprites } from './sprite.js';
@@ -18,16 +23,7 @@ const params = new URLSearchParams(location.search);
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const rad = THREE.MathUtils.degToRad;
-
-// ── saved progress: kept by the desktop app, or by the browser when opened there ──
-const blank = { name: '', level: 1, xp: 0, gold: 0, gems: 0, materials: {}, runs: 0, clears: {}, nudges: true };
-async function loadSave() {
-  try { const s = window.desk ? await window.desk.load() : JSON.parse(localStorage.getItem('diorama-save') || 'null'); return { ...blank, ...(s || {}) }; } catch { return { ...blank }; }
-}
-function storeSave() {
-  if (params.has('nosave')) return;
-  if (window.desk) window.desk.store(save); else localStorage.setItem('diorama-save', JSON.stringify(save));
-}
+const desk = window.desk && !params.has('solo') ? window.desk : null;        // null when playing on its own
 
 // ── the picture ──
 const canvas = document.getElementById('gl');
@@ -43,33 +39,65 @@ scene.background = new THREE.Color(0x020106);
 const FOV = 24, PITCH = rad(16);
 const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 3, 160);
 
-const level = level1();
-const started = performance.now();
+// which run is this window for?
+let game = desk ? await desk.state() : null;
+let record = desk && params.has('run') ? (await desk.run(Number(params.get('run'))) || {}).rec || null : null;
+const levelId = record ? record.levelId : 1;
+const level = LEVELS[levelId]();
 const world = buildWorld(level);
 scene.add(world.group);
-await loadSprites(['hero', 'slime', 'slimelet', 'bat', 'spider', 'boss', 'chest', 'cocoon', 'spring', 'slash']);
+await loadSprites(['hero', 'hero2', 'hero3', 'slime', 'slimelet', 'bat', 'spider', 'boss', 'chest', 'cocoon', 'spring', 'slash']);
 const lens = new Lens(renderer);
 const hud = new Hud(document.getElementById('hud'));
 const sparks = new Sparks(scene);
 const view = new RunView(scene, world, level, sparks, hud);
-console.log(`dungeon ready in ${Math.round(performance.now() - started)} ms`);
 
-// ── the game around the run ──
-let save = await loadSave();
+// ── saved progress when playing on its own ──
+const blank = { name: '', level: 1, xp: 0, gold: 0, gems: 0, materials: {}, runs: 0, clears: {}, nudges: true };
+let save = { ...blank };
+if (!desk) { try { save = { ...blank, ...(JSON.parse(localStorage.getItem('diorama-save') || 'null') || {}) }; } catch { /* start fresh */ } }
+const storeSave = () => { if (!desk && !params.has('nosave')) localStorage.setItem('diorama-save', JSON.stringify(save)); };
 if (params.has('name')) save.name = params.get('name');
-let run = null, mode = 'idle', acc = 0, speed = Number(params.get('speed') || 1), nudges = save.nudges !== false;
-if (params.has('mute')) setMuted(true);
+
+let run = null, mode = 'idle', acc = 0, step = 0, speed = Number(params.get('speed') || 1);
+let nudges = desk ? game.settings.nudges !== false : save.nudges !== false;
+if (params.has('mute') || (desk && game.settings.muted)) setMuted(true);
+if (desk) desk.onChange((s) => { game = s; });
 
 // camera state: mouse wheel zooms between the whole cross-section and a close view of the adventurer
 let zoom = clamp(Number(params.get('zoom') ?? 0.05), 0, 1), zoomTo = zoom;
 
-function startRun() {
-  const seed = Number(params.get('seed') || 0) || (save.runs * 7919 + Math.floor(Math.random() * 100000) + 1);
-  run = new DungeonRun(level1(), { name: save.name, level: save.level, xp: save.xp }, seed, { nudges, repeat: !!save.clears[level.id], weak: params.has('weak') });
-  acc = 0; mode = 'run';
+// ── starting a run ──
+function begin(theRun) {
+  run = theRun; acc = 0; step = 0; mode = 'run';
   view.begin(run); hud.startRun();
+  if (!params.has('zoom')) { zoom = 0.05; zoomTo = 0.72; }
+}
+// In the game: follow the run the desktop app holds, catching up on whatever has already happened.
+function attach(rec) {
+  record = rec;
+  begin(new DungeonRun(LEVELS[rec.levelId](), rec.hero, rec.seed, { nudges, repeat: rec.repeat }));
+  keepPace(true);
   for (const e of run.drain()) view.handle(e, run);
-  const skip = Number(params.get('ff') || 0);                     // testing aid: jump ahead this many seconds
+}
+function keepPace(catchingUp) {
+  const elapsed = (Date.now() - record.startedAt) / 1000;
+  let guard = 0;
+  while (!run.finished && (step + 1) * TICK <= elapsed && guard++ < 200000) {
+    for (const n of record.nudges) if (n.step === step && !n.mine) run.nudge(n.kind);
+    run.tick(); step++;
+    const quiet = catchingUp && run.t < elapsed - 1.5;
+    for (const e of run.drain()) { view.handle(e, run, quiet); if (e.type === 'done') finishRun(e.result); }
+  }
+  return clamp((elapsed - step * TICK) / TICK, 0, 1);
+}
+// On its own: a local run, with a few testing aids in the address.
+function startSolo() {
+  const seed = Number(params.get('seed') || 0) || (save.runs * 7919 + Math.floor(Math.random() * 100000) + 1);
+  const hero = { name: save.name, level: save.level, xp: params.has('xp') ? Number(params.get('xp')) : save.xp, voice: params.get('voice'), look: Number(params.get('look') || 1) };
+  begin(new DungeonRun(LEVELS[levelId](), hero, seed, { nudges, repeat: !!save.clears[levelId] || params.has('repeat'), weak: params.has('weak') }));
+  for (const e of run.drain()) view.handle(e, run);
+  const skip = Number(params.get('ff') || 0);                     // jump ahead this many seconds
   for (let i = 0; i < skip / TICK && !run.finished; i++) {
     run.tick();
     if (params.get('nudge') === 'secret' && Math.abs(run.t - 24) < TICK / 2) run.nudge('secret');
@@ -77,17 +105,34 @@ function startRun() {
     const quiet = run.t < skip - 1.5;
     for (const e of run.drain()) { view.handle(e, run, quiet); if (e.type === 'done') finishRun(e.result); }
   }
-  if (!params.has('zoom')) { zoom = 0.05; zoomTo = 0.72; }
+}
+function nudge(kind) {
+  if (!run || mode !== 'run') return false;
+  const ok = run.nudge(kind);
+  if (ok && desk) { record.nudges.push({ step, kind, mine: true }); desk.nudge(record.id, step, kind); }
+  return ok;
 }
 function finishRun(result) {
   mode = 'report';
-  save.gold += result.loot.gold; save.gems += result.loot.gems; save.level = result.hero.level; save.xp = result.hero.xp; save.runs++;
-  for (const [k, v] of Object.entries(result.loot.materials)) save.materials[k] = (save.materials[k] || 0) + v;
-  if (result.kind === 'won') { const best = save.clears[level.id]; if (!best || result.total > best.total) save.clears[level.id] = { letter: result.letter, total: result.total, time: Math.round(result.time) }; }
-  storeSave();
-  hud.showReport(result, save);
+  let buttons;
+  if (desk) {
+    const firstEver = game.heroes.length <= 1 && Object.keys(game.clears).length === 0 && params.has('intro');
+    buttons = firstEver ? [{ id: 'town', label: 'To the tavern' }] : [{ id: 'again', label: 'Send again' }, { id: 'town', label: 'Tavern' }, { id: 'close', label: 'Close' }];
+  } else {
+    save.gold += result.loot.gold; save.gems += result.loot.gems; save.level = result.hero.level; save.xp = result.hero.xp; save.runs++;
+    for (const [k, v] of Object.entries(result.loot.materials)) save.materials[k] = (save.materials[k] || 0) + v;
+    if (result.kind === 'won') { const best = save.clears[levelId]; if (!best || result.total > best.total) save.clears[levelId] = { letter: result.letter, total: result.total, time: Math.round(result.time) }; }
+    storeSave();
+    buttons = [{ id: 'again', label: result.kind === 'won' ? 'Run it again' : 'Try again' }];
+  }
+  hud.showReport(result, buttons);
   playMusic('report');
   if (result.kind === 'retreat') sfx('retreat');
+}
+async function again() {
+  if (!desk) { startSolo(); return; }
+  const out = await desk.send(record.heroId, record.levelId, 'here');
+  if (out) attach(out.rec); else hud.say('Not just now.');
 }
 
 let aside = 0;
@@ -127,17 +172,25 @@ window.addEventListener('pointermove', (e) => {
 window.addEventListener('pointerdown', (e) => {
   const hit = hud.click(e.clientX, e.clientY);
   if (hit) sfx('click');
-  if (hit === 'again') startRun();
-  else if (hit === 'retreat' && run) run.nudge('retreat');
-  else if (hit === 'nudges') { nudges = !nudges; save.nudges = nudges; storeSave(); if (run) run.allowNudges = nudges; }
+  if (hit === 'again') again();
+  else if (hit === 'town') desk.town(params.has('intro'));
+  else if (hit === 'close') window.close();
+  else if (hit === 'retreat') nudge('retreat');
+  else if (hit === 'nudges') { nudges = !nudges; if (run) run.allowNudges = nudges; if (desk) desk.setting('nudges', nudges); else { save.nudges = nudges; storeSave(); } }
   else if (hit === 'speed') speed = speed >= 4 ? 1 : speed * 2;
-  else if (hit === 'mute') setMuted(!isMuted());
-  else if (!hit && overSecretWall(e.clientX, e.clientY) && run.nudge('secret')) { sfx('click'); sparks.burst(level.secret.wall[0][0] + 0.5, level.secret.wall[0][1] + 1, 1.6, [2.2, 2.0, 1.2], { count: 12, speed: 1.6, life: 0.6 }); }
+  else if (hit === 'mute') { setMuted(!isMuted()); if (desk) desk.setting('muted', isMuted()); }
+  else if (!hit && overSecretWall(e.clientX, e.clientY) && nudge('secret')) { sfx('click'); sparks.burst(level.secret.wall[0][0] + 0.5, level.secret.wall[0][1] + 1, 1.6, [2.2, 2.0, 1.2], { count: 12, speed: 1.6, life: 0.6 }); }
 });
-window.addEventListener('keydown', (e) => {
-  if (mode === 'naming') { const name = hud.key(e); if (name) { save.name = name; storeSave(); sfx('click'); startRun(); } e.preventDefault(); return; }
+window.addEventListener('keydown', async (e) => {
+  if (mode === 'naming') {
+    const name = hud.key(e); e.preventDefault();
+    if (!name) return;
+    sfx('click'); mode = 'idle';
+    if (desk) attach((await desk.begin(name)).rec); else { save.name = name; storeSave(); startSolo(); }
+    return;
+  }
   if (e.key === 'm' || e.key === 'M') setMuted(!isMuted());
-  if (e.key === '1') speed = 1; if (e.key === '2') speed = 2; if (e.key === '3') speed = 4;
+  if (!desk) { if (e.key === '1') speed = 1; if (e.key === '2') speed = 2; if (e.key === '3') speed = 4; }
 });
 
 function resize() {
@@ -149,23 +202,31 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-if (save.name) startRun(); else { mode = 'naming'; hud.askName(''); }
+// ── which way in? ──
+if (record) attach(record);
+else if (desk && game.heroes.length && game.heroes[0].runId) attach((await desk.run(game.heroes[0].runId)).rec);
+else if (desk && !params.has('intro')) { hud.say('That adventurer is already home.'); setTimeout(() => window.close(), 2500); }
+else if (!desk && save.name) startSolo();
+else { mode = 'naming'; hud.askName(''); }
 
 // ── every frame ──
 let last = performance.now(), t = 0, talked = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  let alpha = 1;
   if (mode === 'run' && run) {
-    if (view.freeze > 0 && speed === 1) view.freeze -= dt;          // a held breath when a blow lands
+    if (view.freeze > 0 && (desk || speed === 1)) view.freeze -= dt;      // a held breath when a blow lands
+    else if (desk) alpha = keepPace(false);
     else {
       acc += dt * speed;
       while (acc >= TICK && !run.finished) {
-        run.tick(); acc -= TICK;
+        run.tick(); acc -= TICK; step++;
         for (const e of run.drain()) { view.handle(e, run); if (e.type === 'done') finishRun(e.result); }
       }
+      alpha = clamp(acc / TICK, 0, 1);
     }
   }
-  if (run) view.frame(run, mode === 'run' ? clamp(acc / TICK, 0, 1) : 1, dt, t);
+  if (run) view.frame(run, mode === 'run' ? alpha : 1, dt, t);
   // a glint on the cracked wall now and then, so a watchful player may think to click it
   if (mode === 'run' && nudges && run.secret.state === 'hidden' && Math.random() < dt * 1.4) {
     const [wx, wy] = level.secret.wall[Math.floor(Math.random() * level.secret.wall.length)];
@@ -176,7 +237,7 @@ function frame(now) {
   world.update(t, renderer.domElement.height, FOV);
   lens.render(scene, camera, focusY, lerp(0.3, 0.17, zoom));
 
-  hud.draw(dt, { project, running: !!run && mode !== 'naming', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed, nudges, muted: isMuted() });
+  hud.draw(dt, { project, running: !!run && mode !== 'naming', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted() });
   if (hud.bubble && hud.bubble.typed > talked + 2) { talked = hud.bubble.typed; sfx('talk'); } else if (!hud.bubble || hud.bubble.typed < talked) talked = 0;
   if (hud.reportSound) { sfx(hud.reportSound); hud.reportSound = null; }
   window.__frames = (window.__frames || 0) + 1;

@@ -1,9 +1,10 @@
 'use strict';
-// Diorama Dungeons: Pocket Quests — desktop shell.
-// Opens a dungeon window. Later this process will also own the game simulation,
-// so runs carry on whether or not their window is open.
+// Diorama Dungeons: Pocket Quests — the desktop shell.
+// It keeps the game (who you have hired, what you own, who is out where), saves it, and opens
+// the windows: one for the town, and one for each dungeon run you choose to watch.
+// Runs do not depend on their windows: they are worked out from the clock (src/game/state.js).
 
-const { app, BrowserWindow, protocol, net, ipcMain } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, Notification } = require('electron');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -14,66 +15,177 @@ const arg = (name) => {
   const hit = process.argv.find((s) => s.startsWith(`--${name}=`));
   return hit ? hit.slice(name.length + 3) : null;
 };
+const flag = (name) => process.argv.includes(`--${name}`);
 
-// Testing aids: --shot=<file.png> saves a picture of the window and quits,
-// --shot-delay=<ms> sets how long to wait first, --query=<a=b&c=d> is passed to the page.
-const shotPath = arg('shot');
+// ── testing aids ──
+//   --shot=<file.png> --solo [--query=a=b&c=d]   one stand-alone dungeon window, pictured, then quit
+//   --shots=<prefix> [--save=<file.json>] [--do=hire;send:1:1]   the whole game; every window pictured
+//   --shot-delay=<ms>   how long to wait before the pictures
+const shotPath = arg('shot'), shotsPrefix = arg('shots'), testing = !!(shotPath || shotsPrefix);
 const shotDelay = Number(arg('shot-delay') || 1500);
 const query = arg('query');
-if (shotPath) app.setPath('userData', path.join(app.getPath('temp'), 'diorama-dungeons-test'));
+if (testing) app.setPath('userData', path.join(app.getPath('temp'), 'diorama-dungeons-test'));
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');     // sound without a first click
+app.setAppUserModelId('com.dioramadungeons.pocketquests');                       // lets Windows show our notices
 
 // Saved progress lives in the user's home folder, well away from anything Windows may redirect.
-// Test runs (--shot) use a throwaway folder so they can never touch a real save.
-const saveDir = shotPath ? path.join(os.tmpdir(), 'diorama-dungeons-test') : path.join(os.homedir(), '.diorama-dungeons');
+// Test runs use a throwaway folder so they can never touch a real save.
+const saveDir = testing ? path.join(os.tmpdir(), 'diorama-dungeons-test') : path.join(os.homedir(), '.diorama-dungeons');
 const saveFile = path.join(saveDir, 'save.json');
-ipcMain.handle('save:load', () => { try { return JSON.parse(fs.readFileSync(saveFile, 'utf8')); } catch { return null; } });
-ipcMain.handle('music:list', () => { try { return fs.readdirSync(path.join(ROOT, 'assets', 'music')); } catch { return []; } });
-ipcMain.handle('save:store', (event, data) => {
+function readSave() {
+  try {
+    const fixture = testing && arg('save');
+    if (testing && !fixture) return null;
+    const data = JSON.parse(fs.readFileSync(fixture ? path.resolve(fixture) : saveFile, 'utf8'));
+    if (fixture) { data.lastSeen = Date.now(); for (const r of data.runs || []) r.startedAt = Date.now() - (r.age || 0) * 1000; }   // fixtures give a run's age instead of a date
+    return data;
+  } catch { return null; }
+}
+function writeSave() {
+  if (!game) return;
   fs.mkdirSync(saveDir, { recursive: true });
-  fs.writeFileSync(saveFile + '.tmp', JSON.stringify(data, null, 2));
+  fs.writeFileSync(saveFile + '.tmp', JSON.stringify(game, null, 2));
   fs.renameSync(saveFile + '.tmp', saveFile);
-  return true;
-});
+}
 
 // The game's own files are served under game://app/ so pages can load modules and images.
 protocol.registerSchemesAsPrivileged([
   { scheme: 'game', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
-function openDungeonWindow() {
+// ── windows ──
+let game = null, stateModule = null, townWin = null;
+const runWins = new Map();            // run id (or 'intro') → window
+const allWindows = () => [townWin, ...runWins.values()].filter((w) => w && !w.isDestroyed());
+
+function openWindow(page, opts) {
   const win = new BrowserWindow({
-    width: Number(arg('width') || 1280),
-    height: Number(arg('height') || 720),
-    useContentSize: true,
-    backgroundColor: '#000000',
-    title: 'Diorama Dungeons: Pocket Quests',
-    autoHideMenuBar: true,
-    show: false,
+    width: opts.width, height: opts.height, useContentSize: true, backgroundColor: '#000000',
+    title: opts.title, autoHideMenuBar: true, show: false, x: opts.x, y: opts.y,
     webPreferences: { contextIsolation: true, backgroundThrottling: false, preload: path.join(ROOT, 'preload.js') },
   });
   win.webContents.on('console-message', (m) => {
-    console.log(`[page:${m.level}] ${m.message} (${path.basename(String(m.sourceId || ''))}:${m.lineNumber})`);
+    console.log(`[${opts.tag}:${m.level}] ${m.message} (${path.basename(String(m.sourceId || ''))}:${m.lineNumber})`);
   });
-  win.once('ready-to-show', () => (shotPath ? win.showInactive() : win.show()));
-  win.loadURL('game://app/' + (arg('page') || 'src/dungeon.html') + (query ? '?' + query : ''));
-
-  if (shotPath) {
-    // wait until the page has really drawn some frames, then a little longer, then take the picture
-    win.webContents.once('did-finish-load', async () => {
-      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-      for (let i = 0; i < 120; i++) {
-        if ((await win.webContents.executeJavaScript('window.__frames || 0')) >= 5) break;
-        await sleep(250);
-      }
-      await sleep(shotDelay);
-      const image = await win.webContents.capturePage();
-      fs.mkdirSync(path.dirname(path.resolve(shotPath)), { recursive: true });
-      fs.writeFileSync(path.resolve(shotPath), image.toPNG());
-      app.quit();
-    });
-  }
+  win.once('ready-to-show', () => (testing ? win.showInactive() : win.show()));
+  win.loadURL('game://app/' + page);
   return win;
+}
+function openTown() {
+  if (townWin && !townWin.isDestroyed()) { townWin.focus(); return townWin; }
+  townWin = openWindow('src/town.html' + (query ? '?' + query : ''), { width: 1280, height: 760, title: 'Diorama Dungeons: Pocket Quests', tag: 'town' });
+  townWin.on('closed', () => { townWin = null; });
+  return townWin;
+}
+function openRun(id) {
+  const had = runWins.get(id);
+  if (had && !had.isDestroyed()) { had.focus(); return had; }
+  const n = runWins.size, rec = game && game.run(id);
+  const win = openWindow(`src/dungeon.html?${id === 'intro' ? 'intro=1' : 'run=' + id}${query ? '&' + query : ''}`, {
+    width: 1100, height: 620, x: 80 + n * 48, y: 60 + n * 44, tag: 'run' + id,
+    title: rec ? `${rec.hero.name} in ${stateModule.levelName(rec.levelId)}` : 'Diorama Dungeons: Pocket Quests',
+  });
+  runWins.set(id, win);
+  win.on('closed', () => { for (const [k, w] of runWins) if (w === win) runWins.delete(k); });
+  return win;
+}
+
+// ── the game ──
+function snapshot() {
+  return {
+    now: Date.now(), gold: game.gold, gems: game.gems, fame: game.fame, materials: game.materials, heroes: game.heroes, runs: game.runs,
+    clears: game.clears, settings: game.settings, away: game.away, hire: { cost: stateModule.HIRE_COST, beds: stateModule.BEDS, ...game.canHire() },
+    watching: [...runWins.keys()],
+  };
+}
+function changed(save = true) {
+  if (save) writeSave();
+  const s = snapshot();
+  for (const w of allWindows()) w.webContents.send('game:changed', s);
+}
+function tell(done) {
+  if (game.settings.notify !== true || !Notification.isSupported()) return;
+  for (const d of done) {
+    if (d.again && !d.levelUp) continue;                           // someone on repeat only reports the big moments
+    const what = d.kind === 'won' ? `is back from ${d.levelName} with grade ${d.letter}` : d.kind === 'failed' ? `limped home from ${d.levelName}` : `came back from ${d.levelName}`;
+    new Notification({ title: 'Diorama Dungeons', body: `${d.heroName} ${what}.` + (d.levelUp ? ` Now level ${d.level}!` : '') }).show();
+  }
+}
+
+function wire() {
+  ipcMain.handle('game:state', () => snapshot());
+  ipcMain.handle('game:run', (e, id) => { const rec = game.run(id); return rec ? { rec, now: Date.now() } : null; });
+  ipcMain.handle('game:begin', (e, name) => {                      // the very first adventurer sets off
+    const hero = game.heroes[0] || game.addHero(String(name).slice(0, 12) || 'Wren');
+    const rec = game.send(hero.id, 1, Date.now()) || game.run(hero.runId);
+    const win = runWins.get('intro'); if (win) { runWins.delete('intro'); runWins.set(rec.id, win); }
+    changed(); return { rec, now: Date.now() };
+  });
+  ipcMain.handle('game:send', (e, heroId, levelId, watch) => {
+    const rec = game.send(heroId, levelId, Date.now());
+    if (!rec) return null;
+    const from = BrowserWindow.fromWebContents(e.sender);
+    if (watch === 'here' && from !== townWin) { for (const [k, w] of runWins) if (w === from) runWins.delete(k); runWins.set(rec.id, from); }
+    else if (watch) openRun(rec.id);
+    changed(); return { rec, now: Date.now() };
+  });
+  ipcMain.handle('game:watch', (e, id) => { if (game.run(id)) { openRun(id); changed(false); } return true; });
+  ipcMain.handle('game:nudge', (e, id, step, kind) => { const ok = game.nudge(id, step, kind); if (ok) writeSave(); return ok; });
+  ipcMain.handle('game:hire', () => { const h = game.hire(Date.now()); if (h) changed(); return h; });
+  ipcMain.handle('game:repeat', (e, heroId, levelId) => { const h = game.hero(heroId); if (h) { h.repeat = levelId || null; changed(); } return true; });
+  ipcMain.handle('game:setting', (e, key, value) => { game.settings[key] = value; changed(); return true; });
+  ipcMain.handle('game:awaySeen', () => { game.away = []; changed(); return true; });
+  ipcMain.handle('game:town', (e, closeMe) => { openTown(); if (closeMe) { const w = BrowserWindow.fromWebContents(e.sender); if (w && w !== townWin) setTimeout(() => w.close(), 300); } return true; });
+  ipcMain.handle('music:list', () => { try { return fs.readdirSync(path.join(ROOT, 'assets', 'music')); } catch { return []; } });
+}
+
+async function boot() {
+  stateModule = await import(pathToFileURL(path.join(ROOT, 'src', 'game', 'state.js')).href);
+  game = new stateModule.Game(readSave(), Date.now());
+  wire();
+
+  // whatever finished while the game was closed is waiting as news
+  const missed = game.advance(Date.now());
+  if (missed.length) game.away = stateModule.summarise(missed);
+  writeSave();
+  setInterval(() => {
+    const done = game.advance(Date.now());
+    if (done.length) tell(done);
+    changed(done.length > 0);
+  }, 500);
+
+  if (shotPath && flag('solo')) runWins.set('solo', openWindow('src/dungeon.html?solo=1' + (query ? '&' + query : ''), { width: 1280, height: 720, title: 'Diorama Dungeons', tag: 'solo' }));
+  else if (!game.heroes.length) openRun('intro');
+  else openTown();
+
+  if (testing) test();
+}
+
+async function test() {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const settle = async () => {
+    for (let i = 0; i < 160; i++) {
+      const ready = await Promise.all(allWindows().map((w) => w.webContents.executeJavaScript('window.__frames || 0').catch(() => 0)));
+      if (ready.length && ready.every((n) => n >= 5)) return;
+      await sleep(250);
+    }
+  };
+  await settle();
+  for (const step of (arg('do') || '').split(';').filter(Boolean)) {
+    const [what, a, b] = step.split(':');
+    if (what === 'hire') game.hire(Date.now());
+    if (what === 'send') { const rec = game.send(Number(a), Number(b || 1), Date.now()); if (rec) openRun(rec.id); }
+    if (what === 'wait') await sleep(Number(a));
+    changed(); await sleep(400); await settle();
+  }
+  await sleep(shotDelay);
+  for (const w of allWindows()) {
+    const tag = w === townWin ? 'town' : 'run' + [...runWins].find(([, v]) => v === w)[0];
+    const file = path.resolve(shotPath || `${shotsPrefix}-${tag}.png`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, (await w.webContents.capturePage()).toPNG());
+  }
+  app.quit();
 }
 
 app.whenReady().then(() => {
@@ -83,7 +195,8 @@ app.whenReady().then(() => {
     if (!file.startsWith(ROOT + path.sep)) return new Response('Not found', { status: 404 });
     return net.fetch(pathToFileURL(file).toString());
   });
-  openDungeonWindow();
+  boot();
 });
 
+app.on('before-quit', () => { if (!testing) writeSave(); });
 app.on('window-all-closed', () => app.quit());

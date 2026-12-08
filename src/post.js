@@ -22,7 +22,7 @@ const COC_FRAG = `
     vec4 view = uProjInv * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); view /= view.w;
     float dz = (uCamWorld * view).z - uFocusZ;
     float byDepth = clamp(dz > 0.0 ? (dz - uNearFrom) * uNearK : (-dz - uFarFrom) * uFarK, 0.0, 1.0);
-    if (d >= 0.99999) byDepth = 1.0;
+    if (d >= 0.99999 && uNearK > 0.0) byDepth = 1.0;
     float byTilt = smoothstep(uBand, uBand + uFade, abs(vUv.y - uFocusY)) * uTilt;
     gl_FragColor = vec4(col, clamp(byDepth + byTilt, 0.0, 1.0));
   }`;
@@ -64,8 +64,9 @@ const GRADE = {
 };
 
 export class Lens {
-  constructor(renderer) {
-    this.renderer = renderer;
+  // flat: blur by height in the picture only, not by distance from the walking plane (for the town)
+  constructor(renderer, { flat = false } = {}) {
+    this.renderer = renderer; this.flat = flat;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const opts = { type: THREE.HalfFloatType, depthBuffer: false };
     this.scene = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y) });
@@ -86,6 +87,7 @@ export class Lens {
       vertexShader: VERT, fragmentShader: DOF_FRAG, depthTest: false, depthWrite: false,
       uniforms: { tCoc: { value: this.coc.texture }, tDepth: { value: this.scene.depthTexture }, uTexel: { value: new THREE.Vector2() }, uMaxBlur: { value: 16 } },
     });
+    if (flat) { this.cocMat.uniforms.uNearK.value = 0; this.cocMat.uniforms.uFarK.value = 0; this.cocMat.uniforms.uFade.value = 0.26; }
     this.quad = new FullScreenQuad(this.cocMat);
 
     this.composer = new EffectComposer(renderer);
@@ -104,7 +106,7 @@ export class Lens {
     const css = this.renderer.getSize(new THREE.Vector2());
     this.composer.setSize(css.x, css.y);
     this.dofMat.uniforms.uTexel.value.set(1 / size.x, 1 / size.y);
-    this.dofMat.uniforms.uMaxBlur.value = size.y * 0.024;      // strongest blur, as a share of the picture height
+    this.dofMat.uniforms.uMaxBlur.value = size.y * (this.flat ? 0.03 : 0.024);      // strongest blur, as a share of the picture height
     this.grade.uniforms.uAspect.value = size.x / size.y;
   }
   // focusY: where the sharp band sits, from 0 (bottom of the picture) to 1 (top). band: half its height.

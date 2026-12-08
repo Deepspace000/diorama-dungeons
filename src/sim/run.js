@@ -9,33 +9,38 @@ export const TICK = 1 / 30;
 const WALK = 1.9, CLIMB = 1.9, GRAVITY = 22, ATTACK_CD = 0.72;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-export function heroStats(level) {
-  const L = Math.max(1, level);
-  return { hpMax: 30 + 5 * (L - 1), atk: 4 + (L - 1), def: 1 + Math.floor((L - 1) / 2), xpNext: 20 + (L - 1) * 30 + (L - 1) * (L - 2) * 5 };
+// Levels are slow and each one matters: about a fifth more health and attack per level.
+// Experience needed: about an hour of level 1 dungeons for level 2, each level after that about
+// 30% longer than the last up to level 8, then a steady amount. (docs/progression.md has the table.)
+export function xpToNext(level) { return Math.round(500 * Math.pow(1.6, Math.min(level, 8) - 1) / 10) * 10; }
+export function xpForLevel(level) { let total = 0; for (let l = 1; l < level; l++) total += xpToNext(l); return total; }   // total needed to reach a level
+export function heroStats(level, traits = []) {
+  const L = Math.max(1, level), grow = Math.pow(1.2, L - 1);
+  return { hpMax: Math.round(30 * grow) + (traits.includes('Sturdy') ? 4 : 0), atk: Math.round(4 * grow * 10) / 10, def: 1 + Math.floor((L - 1) / 2), xpNext: xpForLevel(L + 1), xpFrom: xpForLevel(L) };
 }
 
 // Creatures of the first dungeon. weak / resist name a kind of blow: slash, bash or stab.
 export const MOBS = {
-  slime:    { hp: 8,  atk: 2, r: 0.45, xp: 3,  gold: 2,  weak: 'slash', resist: 'stab', speed: 1.3, period: 0.75, atkCd: 1.3 },
+  slime:    { hp: 8,  atk: 2, r: 0.45, xp: 1,  gold: 2,  weak: 'slash', resist: 'stab', speed: 1.3, period: 0.75, atkCd: 1.3 },
   slimelet: { hp: 3,  atk: 1, r: 0.28, xp: 1,  gold: 1,  weak: 'slash', resist: 'stab', speed: 1.8, period: 0.55, atkCd: 1.1 },
-  bat:      { hp: 5,  atk: 2, r: 0.35, xp: 3,  gold: 3,  weak: 'stab', atkCd: 1.6 },
-  spider:   { hp: 7,  atk: 3, r: 0.4,  xp: 4,  gold: 4,  weak: 'bash', atkCd: 1.5 },
-  boss:     { hp: 45, atk: 4, r: 1.1,  xp: 15, gold: 20, weak: 'slash', resist: 'bash', speed: 0.8, period: 1.0, atkCd: 2.9, rank: 'boss' },
+  bat:      { hp: 5,  atk: 2, r: 0.35, xp: 1,  gold: 3,  weak: 'stab', atkCd: 1.6 },
+  spider:   { hp: 7,  atk: 3, r: 0.4,  xp: 2,  gold: 4,  weak: 'bash', atkCd: 1.5 },
+  boss:     { hp: 45, atk: 4, r: 1.1,  xp: 6,  gold: 20, weak: 'slash', resist: 'bash', speed: 0.8, period: 1.0, atkCd: 2.9, rank: 'boss' },
 };
 
 export class DungeonRun {
   constructor(level, heroSave, seed = 1, opts = {}) {
     this.level = level; this.grid = level.grid.clone(); this.nav = new Nav(this.grid);
-    this.rand = rng(seed); this.voice = new Narrator(seed);
+    this.rand = rng(seed); this.voice = new Narrator(seed, heroSave.voice);
     this.t = 0; this.events = []; this.finished = false; this.result = null; this.ending = null;
     this.allowNudges = opts.nudges !== false; this.nudgesUsed = 0; this.repeat = !!opts.repeat;
     this.timers = []; this.nextId = 1;
 
-    const s = heroStats(heroSave.level || 1);
+    const traits = heroSave.traits || ['Kind', 'Curious'], s = heroStats(heroSave.level || 1, traits);
     this.hero = {
       name: heroSave.name || 'Adventurer', x: level.start.x + 0.5, y: this.grid.h + 2.4, px: 0, py: 0, face: 1,
-      hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, level: heroSave.level || 1, xp: heroSave.xp || 0, xpNext: s.xpNext,
-      gold: 0, gems: 0, materials: {}, weapon: 'slash', traits: heroSave.traits || ['Kind', 'Curious'],
+      hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, level: heroSave.level || 1, xp: Math.max(heroSave.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
+      gold: 0, gems: 0, materials: {}, weapon: 'slash', traits, look: heroSave.look || 1, voice: this.voice.voice, speed: traits.includes('Hasty') ? 1.08 : 1,
       state: 'climb', node: null, vy: 0, falling: false, cd: 0.4, hurt: 0, web: 0, act: null, attack: null, dodge: null, guard: 0, stepT: 0,
     };
     if (opts.weak) { this.hero.hp = this.hero.hpMax = 9; this.hero.atk = 2; }      // testing aid: an underpowered hero
@@ -170,7 +175,7 @@ export class DungeonRun {
       if (!this.route) { h.state = 'idle'; return; }
     }
     this.follow(dt);
-    if (this.t > this.nextIdle && h.state === 'walk') { this.nextIdle = this.t + 14 + this.rand() * 10; this.say('idle'); }
+    if (this.t > this.nextIdle && h.state === 'walk') { this.nextIdle = this.t + 14 + this.rand() * 10; this.say('idle'); }      // how often this really comes out depends on their voice
   }
 
   nearestThreat() {
@@ -204,7 +209,7 @@ export class DungeonRun {
     const h = this.hero, d = MOBS[m.kind];
     m.dead = true; this.stats.kills++; if (this.fight) this.fight.kills++;
     h.gold += d.gold;
-    this.emit('die', { id: m.id, kind: m.kind, x: m.x, y: m.span ? m.y + m.r * 0.6 : m.y, gold: d.gold, xp: d.xp });
+    this.emit('die', { id: m.id, kind: m.kind, x: m.x, y: m.span ? m.y + m.r * 0.6 : m.y, gold: d.gold, xp: d.xp * (this.repeat ? 0.6 : 1) });
     if (m.kind === 'slime') {
       for (const s of [-1, 1]) this.spawn('slimelet', clamp(m.x + s * 0.35, m.span[0], m.span[1]), m.ground, { awake: true, vx: s * 2.2 });
       this.say('see', 'slimelet');
@@ -212,10 +217,12 @@ export class DungeonRun {
     this.gainXp(d.xp);
   }
   gainXp(n) {
-    const h = this.hero; h.xp += n; this.stats.xp += n;
+    const h = this.hero, got = n * (this.repeat ? 0.6 : 1);        // a dungeon already beaten teaches less
+    h.xp += got; this.stats.xp += got;
     while (h.xp >= h.xpNext) {
       h.level++; this.stats.levels++;
-      const s = heroStats(h.level); h.hp = Math.min(s.hpMax, h.hp + (s.hpMax - h.hpMax)); h.hpMax = s.hpMax; h.atk = s.atk; h.def = s.def; h.xpNext = s.xpNext;
+      const s = heroStats(h.level, h.traits);
+      h.hpMax = s.hpMax; h.hp = s.hpMax; h.atk = s.atk; h.def = s.def; h.xpNext = s.xpNext; h.xpFrom = s.xpFrom;      // a new level also restores health
       this.emit('levelUp', { level: h.level, x: h.x, y: h.y }); this.say('levelUp');
     }
   }
@@ -304,7 +311,7 @@ export class DungeonRun {
       if (Math.abs(d) <= mv) { h.y = B.h; h.x = bx; this.arrive(B); } else h.y += Math.sign(d) * mv;
       return;
     }
-    const ax = A.x + 0.5, dir = Math.sign(bx - ax) || h.face, mv = WALK * slow * dt;
+    const ax = A.x + 0.5, dir = Math.sign(bx - ax) || h.face, mv = WALK * h.speed * slow * dt;
     h.face = dir;
     if (step.kind === 'drop') {
       const edge = (ax + bx) / 2;
@@ -476,8 +483,8 @@ export class DungeonRun {
     return {
       kind, time: this.t, rows, handsOff, total,
       letter: kind === 'won' ? letter(total) : kind === 'failed' ? 'D' : '-',
-      loot: { gold: Math.round(h.gold * keep), gems: kind === 'failed' ? 0 : h.gems, materials: kind === 'won' ? { ...h.materials } : {}, xp: s.xp },
-      hero: { name: h.name, level: h.level, xp: h.xp, levelsGained: s.levels, hp: h.hp, hpMax: h.hpMax },
+      loot: { gold: Math.round(h.gold * keep), gems: kind === 'failed' ? 0 : h.gems, materials: kind === 'won' ? { ...h.materials } : {}, xp: Math.round(s.xp * 10) / 10 },
+      hero: { name: h.name, level: h.level, xp: h.xp, xpFrom: h.xpFrom, xpNext: h.xpNext, levelsGained: s.levels, hp: h.hp, hpMax: h.hpMax },
       level: { id: L.id, name: L.name }, secret: this.secret.state, nudgesUsed: this.nudgesUsed,
     };
   }

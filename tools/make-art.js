@@ -232,9 +232,10 @@ const RGB = Object.fromEntries(Object.entries(PAL).map(([k, v]) => [k, hex(v)]))
 const GLOW = { y: 1, Y: 1, f: 1, K: 1, Z: 1, 4: 0.9, 5: 1, 8: 1, 9: 0.9, 0: 1, '@': 0.9 };   // letters that give off light
 
 function newFrame(w, h) { return { w, h, rgba: new Uint8Array(w * h * 4), glow: new Uint8Array(w * h * 4) }; }
+let SWAP = null;          // letter → colour, while drawing a recoloured version of a sprite
 function px(f, x, y, ch, o = {}) {
   if (ch === '.' || x < 0 || y < 0 || x >= f.w || y >= f.h) return;
-  const c = RGB[ch], k = o.dark ? 0.7 : 1, i = (y * f.w + x) * 4;
+  const c = (SWAP && SWAP[ch]) || RGB[ch], k = o.dark ? 0.7 : 1, i = (y * f.w + x) * 4;
   f.rgba[i] = c[0] * k; f.rgba[i + 1] = c[1] * k; f.rgba[i + 2] = c[2] * k; f.rgba[i + 3] = 255;
   const gl = GLOW[ch] || (o.glow ?? (o.glowAll ? 0.55 : 0));
   f.glow[i] = c[0] * gl; f.glow[i + 1] = c[1] * gl; f.glow[i + 2] = c[2] * gl; f.glow[i + 3] = 255;
@@ -330,7 +331,26 @@ function climbFrame(a) {
   outline(f);
   return f;
 }
-function makeHero() {
+// The innkeeper: the same build as an adventurer, in an apron, with empty hands.
+function makeKeeper() {
+  SWAP = Object.fromEntries(Object.entries({ j: '#4c4c58', h: '#8a8a96', H: '#b4b4c0', u: '#5a4030', t: '#7a5638', T: '#96704a', q: '#5a4030', r: '#7a5638', R: '#96704a', p: '#4a4038', P: '#665a4e' }).map(([k, v]) => [k, hex(v)]));
+  const frames = [0, 1].map((dy) => {
+    const f = newFrame(32, 32);
+    for (let y = 13; y <= 18; y++) { px(f, 16, y + dy, 'u', { dark: true }); px(f, 17, y + dy, 't', { dark: true }); }
+    px(f, 16, 19 + dy, 's', { dark: true }); px(f, 17, 19 + dy, 'd', { dark: true });
+    stamp(f, LEG, 13, 19, { dark: true }); stamp(f, LEG, 10, 19);
+    stamp(f, TORSO, 10, 12 + dy);
+    for (let y = 14; y <= 20; y++) for (let x = 11; x <= 14; x++) px(f, x, y + dy, y === 14 || x === 11 ? '6' : '7');      // apron
+    stamp(f, HEAD, 10, 4 + dy);
+    dots(f, [[13, 10, 'h'], [14, 10, 'H'], [15, 10, 'h'], [14, 11, 'h']], 0, dy);                                         // a moustache
+    stamp(f, NEAR_ARM, 12, 13 + dy);
+    outline(f); return f;
+  });
+  SWAP = null;
+  saveSheet('keeper', frames, { anchorX: 13, baseline: 30, anims: { idle: { frames: [0, 0, 1, 1], fps: 3 } } });
+}
+function makeHero(id = 'hero', colours = null) {
+  SWAP = colours && Object.fromEntries(Object.entries(colours).map(([k, v]) => [k, hex(v)]));
   const frames = [
     heroFrame({ dy: 0, scarf: 0 }), heroFrame({ dy: 0, scarf: 1 }), heroFrame({ dy: 1, scarf: 0 }), heroFrame({ dy: 1, scarf: 1 }),
     heroFrame({ dy: 0, scarf: 0, near: 'fwd', far: 'back', arm: -1 }), heroFrame({ dy: -1, scarf: 1, near: 'stand', far: 'lift' }),
@@ -340,7 +360,8 @@ function makeHero() {
     climbFrame(0), climbFrame(1),
     heroFrame({ scarf: 0, pose: 'up' }), heroFrame({ dy: -1, scarf: 1, pose: 'up', near: 'lift' }),
   ];
-  saveSheet('hero', frames, {
+  SWAP = null;
+  saveSheet(id, frames, {
     anchorX: 13, baseline: 30, light: [21, 17],
     anims: {
       idle: { frames: [0, 1, 0, 1, 2, 3, 2, 3], fps: 4 }, guard: { frames: [2, 3], fps: 5 }, walk: { frames: [4, 5, 6, 7], fps: 11 },
@@ -435,10 +456,89 @@ function makeCreatures() {
   saveSheet('slash', [slashFrame(-82, -20, 3), slashFrame(-82, 52, 5), slashFrame(-5, 58, 2.5)], { anchorX: 5, baseline: 15, anims: { sweep: { frames: [0, 1, 1, 2], fps: 22, once: true } } });
 }
 
+
+// ───────────────────────── town surfaces and fittings ─────────────────────────
+
+function saveSurface(name, col, hgt, bump = 1.4) {
+  const nrm = new Uint8Array(S * S * 4), H = (x, y) => hgt[((y + S) % S) * S + ((x + S) % S)];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    let nx = (H(x - 1, y) - H(x + 1, y)) * bump, ny = (H(x, y + 1) - H(x, y - 1)) * bump, nz = 1;
+    const l = Math.hypot(nx, ny, nz), i = (y * S + x) * 4;
+    nrm[i] = clamp8((nx / l * 0.5 + 0.5) * 255); nrm[i + 1] = clamp8((ny / l * 0.5 + 0.5) * 255); nrm[i + 2] = clamp8((nz / l * 0.5 + 0.5) * 255); nrm[i + 3] = 255;
+  }
+  savePNG(path.join(OUT, 'blocks', name + '.png'), S, S, col);
+  savePNG(path.join(OUT, 'blocks', name + '_n.png'), S, S, nrm);
+  return [col, nrm, null];
+}
+// A surface painted pixel by pixel: paint(x, y, tools) returns [colour, height].
+function paintSurface(name, seed, paint, bump) {
+  const r = rng(seed), a = fbm(seed + 3), b = fbm(seed + 31), col = new Uint8Array(S * S * 4), hgt = new Float32Array(S * S);
+  const pick = (ramp, v) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.round(v)))];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x, [c, h] = paint(x, y, { r, a: a[i], b: b[i], bay: BAYER[(y & 3) * 4 + (x & 3)], pick });
+    col[i * 4] = c[0]; col[i * 4 + 1] = c[1]; col[i * 4 + 2] = c[2]; col[i * 4 + 3] = 255; hgt[i] = h;
+  }
+  return saveSurface(name, col, hgt, bump);
+}
+function makeTown() {
+  const GRASS = ['#86d46c', '#66bb5c', '#4fa554', '#3d8c4a'].map(hex), DIRT = ['#b28458', '#996c48', '#80583c', '#6a4a34'].map(hex);
+  const PLASTER = ['#f2e6ca', '#e6d8b8', '#d6c6a4'].map(hex), LEAF = ['#7cc866', '#58a854', '#3f8a48', '#2e6c3e'].map(hex);
+  const BARK = ['#73523c', '#5e4231', '#4a3325'].map(hex), WOOD = ['#94643f', '#835638', '#6f4830'].map(hex), TILE = ['#d0693f', '#bb5335', '#a4432d'].map(hex);
+  const dark = hex('#3a281c'), deep = hex('#6b281c');
+  const made = [
+    paintSurface('grass', 601, (x, y, t) => {
+      if (t.r() < 0.007) return [[hex('#ffe36a'), hex('#f6f2ff'), hex('#ff8ac0')][Math.floor(t.r() * 3)], 1.3];        // flowers
+      if (t.r() < 0.02) return [GRASS[3], 0.8];
+      return [t.pick(GRASS, 1.5 + (t.a - 0.5) * 3.2 + (t.bay - 0.5) * 0.5), 1 - t.a * 0.3];
+    }, 0.8),
+    paintSurface('dirt', 602, (x, y, t) => (t.r() < 0.012 ? [hex('#c9b99c'), 1.3] : [t.pick(DIRT, 1.4 + (t.a - 0.5) * 3 + (t.bay - 0.5) * 0.45), 1 - t.a * 0.3]), 1.0),
+    paintSurface('plaster', 603, (x, y, t) => (t.b > 0.86 && t.r() < 0.5 ? [hex('#bfae8c'), 0.6] : [t.pick(PLASTER, 0.9 + (t.a - 0.5) * 2.4 + (t.bay - 0.5) * 0.35), 1]), 0.7),
+    paintSurface('leaves', 604, (x, y, t) => (t.r() < 0.03 ? [hex('#a8e07c'), 1.3] : [t.pick(LEAF, 1.5 + (t.a - 0.5) * 3.6 + (t.bay - 0.5) * 0.6), 1 - t.a * 0.5]), 1.6),
+    paintSurface('bark', 605, (x, y, t) => { const v = (Math.sin(x * 1.7 + Math.sin(y * 0.3) * 2) * 0.5 + 0.5) * 2 + (t.r() - 0.5) * 0.8; return [t.pick(BARK, v), 1 - v * 0.2]; }, 1.6),
+    paintSurface('planks', 606, (x, y, t) => {                       // boards 8 pixels tall with staggered ends
+      const row = y >> 3, end = (row * 23 + 11) % 32;
+      if ((y & 7) === 0 || x % 32 === end) return [dark, 0.2];
+      const v = ((row * 7) % 3) + (Math.sin(x * 0.9 + row * 5) * 0.5 + (t.r() - 0.5)) * 0.6;
+      return [t.pick(WOOD, v), (y & 7) === 1 ? 1.1 : 0.9];
+    }, 1.4),
+    paintSurface('shingles', 607, (x, y, t) => {                     // roof tiles in offset rows
+      const row = y >> 3, tx = (x + (row & 1) * 4) >> 3, ix = (x + (row & 1) * 4) & 7, iy = y & 7;
+      if (iy === 7) return [deep, 0.2];
+      if (ix === 0) return [TILE[2], 0.5];
+      const v = ((tx * 5 + row * 3) % 3) + (iy < 2 ? -0.6 : 0) + (t.r() - 0.5) * 0.5;
+      return [t.pick(TILE, v), 1 - iy * 0.08];
+    }, 1.8),
+  ];
+  const k = 3, pad = 6, W = made.length * (S * k + pad) + pad, Hh = S * k + pad * 2, sheet = new Uint8Array(W * Hh * 4);
+  for (let i = 0; i < W * Hh; i++) { sheet[i * 4] = 24; sheet[i * 4 + 1] = 20; sheet[i * 4 + 2] = 31; sheet[i * 4 + 3] = 255; }
+  made.forEach((set, c) => { const up = upscale(S, S, set[0], k, [0, 0, 0]); for (let y = 0; y < up.h; y++) sheet.set(up.rgba.subarray(y * up.w * 4, (y + 1) * up.w * 4), ((pad + y) * W + pad + c * (S * k + pad)) * 4); });
+  savePNG(path.join(PREVIEW, 'town.png'), W, Hh, sheet);
+
+  // fittings: a lit window, the door, the tavern sign, a fire
+  const WINDOW = ['bbbbbbbbbbbb', 'bYYYYbYYYYYb', 'bYYyYbYYyyYb', 'bYyyybYyyyyb', 'byyyybyyyyyb', 'bbbbbbbbbbbb', 'bYYyybYYyyyb', 'bYyyybYyyyyb', 'byyyybyyyyfb', 'byyyfbyyyffb', 'bbbbbbbbbbbb', 'nNNNNNNNNNNn'];
+  const DOOR = ['.bbbbbbbbbb.', 'bnNNnNNnNNnb', 'bnNNnNNnNNnb', 'biiiiiiiiiib', 'bnNNnNNnNNnb', 'bnNNnNNnNNnb', 'bnNNnNNnNNnb', 'bnNNnNNnNNnb', 'bnNNnNNnNgnb', 'bnNNnNNnNgnb', 'bnNNnNNnNNnb', 'bnNNnNNnNNnb', 'bnNNnNNnNNnb', 'bnNNnNNnNNnb', 'biiiiiiiiiib', 'bnNNnNNnNNnb', 'bnNNnNNnNNnb', 'bnNNnNNnNNnb', 'bbbbbbbbbbbb'];
+  const SIGN = ['.....ii.ii....', 'bbbbbbbbbbbbbb', 'bNNNNNNNNNNNNb', 'bNNWWWWWNNNNNb', 'bNNYYYYYbbNNNb', 'bNNYyyyYNbNNNb', 'bNNYyyyYNbNNNb', 'bNNYyyyYbbNNNb', 'bNNbYYYbNNNNNb', 'bNNNNNNNNNNNNb', 'bbbbbbbbbbbbbb'];
+  const FIRE = [
+    ['............', '.....f......', '....fYf.....', '....fYYf....', '...fYYYf....', '...fyYYyf...', '..fyyYYyf...', '..fyyYyyf...', '..bfyyyfb...', '.nNbbfbbNn..', 'nNNNnnnNNNn.'],
+    ['............', '......f.....', '.....fYf....', '....fYYf....', '....fYYYf...', '...fyYYYf...', '...fyyYyyf..', '..fyyYYyyf..', '..bfyyyyfb..', '.nNbbffbNn..', 'nNNNnnnNNNn.'],
+    ['.....f......', '.....ff.....', '....fYYf....', '...fYYYf....', '...fYYYYf...', '..fyYYYyf...', '..fyyYYyf...', '..fyyyYyf...', '..bfyyyfb...', '.nNbfbbbNn..', 'nNNNnnnNNNn.'],
+  ];
+  const plain = (id, grids, w, h, meta) => saveSheet(id, grids.map((g) => { const f = newFrame(w, h); stamp(f, g, 0, 0); return f; }), meta);
+  plain('window', [WINDOW], 12, 12, { anchorX: 6, baseline: 12, anims: { lit: { frames: [0], fps: 1 } } });
+  plain('door', [DOOR], 12, 19, { anchorX: 6, baseline: 19, anims: { shut: { frames: [0], fps: 1 } } });
+  plain('sign', [SIGN], 14, 11, { anchorX: 7, baseline: 0, anims: { hang: { frames: [0], fps: 1 } } });
+  gridSheet('fire', FIRE, 14, 13, 1, 1, { anchorX: 7, baseline: 12, anims: { burn: { frames: [0, 1, 2, 1], fps: 8 } } });
+}
+
 // ───────────────────────── run ─────────────────────────
 
 makeBlocks();
 makeFx();
 makeHero();
+// two more adventurers: the same figure in other colours
+makeHero('hero2', { j: '#15151f', h: '#2b2b3d', H: '#4b4b68', s: '#b9794e', S: '#d09566', d: '#8f5a38', u: '#1f6a68', t: '#2f8f8a', T: '#55c4b2', q: '#a87a18', r: '#e0b030', R: '#f7d560', p: '#5a3a44', P: '#7a5260' });
+makeHero('hero3', { j: '#a87424', h: '#d9a53a', H: '#f4d06a', u: '#583690', t: '#7a4fb0', T: '#a07adf', q: '#2a6e40', r: '#3f9a5a', R: '#6fcf7f', p: '#4a4a52', P: '#6a6a76' });
 makeCreatures();
+makeKeeper();
+makeTown();
 console.log('Art written to', OUT);

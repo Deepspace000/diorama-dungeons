@@ -78,24 +78,130 @@ const RULES = {
 };
 const PAUSE = 3.4;        // seconds of quiet after any line before an ordinary one may follow
 
+// ───────────────────────── kinds of talker ─────────────────────────
+// Every adventurer has a voice. It sets how much they say (talk: 1 is average) and gives them
+// their own lines for many moments; where a voice has no line of its own, the plain ones above
+// are used. Later this is also what party conversations will be built from.
+export const VOICES = {
+  quiet:      { talk: 0.35, label: 'quiet' },
+  chatty:     { talk: 1.8,  label: 'chatty' },
+  funny:      { talk: 1.2,  label: 'funny' },
+  dark:       { talk: 0.9,  label: 'dark' },
+  angry:      { talk: 1.1,  label: 'angry' },
+  scared:     { talk: 1.2,  label: 'scared' },
+  neurotic:   { talk: 1.3,  label: 'neurotic' },
+  optimistic: { talk: 1.2,  label: 'optimistic' },
+  rigid:      { talk: 0.9,  label: 'rigid' },
+  depressed:  { talk: 0.8,  label: 'depressed' },
+};
+export const VOICE_LINES = {
+  quiet: {
+    start: ['Hm.', 'Down.'], see: { boss: ['Big.'], any: ['...', 'There.'] }, kill: { any: ['Done.', 'Mm.'] },
+    hurt: ['Tch.'], lowHealth: ['Bad.'], drop: ['Deep.'], drink: ['Good.'], treasure: ['Gold.'], levelUp: ['Stronger.'], idle: ['...', 'Hm.'],
+    web: ['Stuck.'], dodge: ['Close.'], secretOpen: ['Ah.'], cleanFight: ['Easy.'], tooHard: ['Too much.'], retreat: ['Going.'], arrive: ['Bright.'],
+  },
+  chatty: {
+    start: ['Right, ladder, here we go, did I pack the rope?', 'Off we go! I love a good cave. Mostly.'],
+    arrive: ['Ooh, look at the colours. Look at them!'],
+    see: { slime: ['Oh, a slime! My cousin kept one. Briefly.'], bat: ['Bats! They get in your hair, you know.'], spider: ['Spider! Big one! I am fine. Totally fine.'], boss: ['Well, would you look at the size of that.'], any: ['Company! Not the friendly sort, I think.'] },
+    kill: { any: ['And that is how you do it. Did you see that?', 'Another one down. I should keep count. Five? Six?'] },
+    hurt: ['Ow! Rude. Very rude.'], lowHealth: ['I would quite like to sit down now, if that is all right.'], drop: ['That was further than it looked. They always are.'],
+    drink: ['Oh, that is lovely. Is it meant to tingle?'], treasure: ['Treasure! Real treasure! Wait till they hear about this.'], levelUp: ['Did you feel that? I felt that. I feel amazing.'],
+    idle: ['Did I leave the kettle on? No. Maybe. No.', 'Quiet, is it not? Too quiet. I will fill it.', 'This reminds me of a story. A long one.', 'I wonder what is for supper. Stew, I hope.'],
+    web: ['Urgh, it is in my hair, it is in my HAIR.'], dodge: ['Ha! Did you see me move? I did not know I could.'], secretOpen: ['A secret room! I love a secret room!'],
+    cleanFight: ['Not a scratch! Not one! Write that down.'], tooHard: ['I do not mean to fuss, but this looks too hard for me.'], retreat: ['Coming, coming! Tell them to warm the stew.'],
+  },
+  funny: {
+    start: ['After you. No? Fine. After me.', 'If I am not back by supper, eat mine.'],
+    see: { slime: ['A slime. Somebody sneezed a big one.'], bat: ['Bats. Mice with ambition.'], spider: ['A spider. I have boots older than you.'], boss: ['I have seen puddings like you. Smaller, though.'], any: ['Hello. Are you friendly? No? Shame.'] },
+    kill: { any: ['Do not get up.', 'Was it something I said?'] },
+    hurt: ['Not the face! I need that.'], lowHealth: ['I am fine. This is my blood, but not all of it.'], drop: ['Stuck the landing. Nobody saw. Typical.'],
+    drink: ['Notes of moss. A cheeky little spring.'], treasure: ['I am rich! Well. Richer. Well. Less poor.'], levelUp: ['I have grown. Inwardly.'],
+    idle: ['I spy with my little eye... rock.', 'Note to self: bring a snack. And a self.'],
+    web: ['I look like a badly wrapped present.'], dodge: ['Missed! Want another go? No? Good.'], secretOpen: ['A hidden room. I do love an old trick.'],
+    cleanFight: ['Flawless. I should charge more.'], tooHard: ['That looks too hard for me, and I am an optimist.'], retreat: ['Tactical supper break. Understood.'],
+  },
+  dark: {
+    start: ["Every cave is somebody's grave.", 'Down into the dark. It suits me.'],
+    see: { slime: ['A slime. It digests things slowly.'], bat: ['Bats. They wait for you to stop moving.'], spider: ['It was watching me the whole time.'], boss: ['It has eaten better adventurers than me.'], any: ['Something hungry is near.'] },
+    kill: { any: ['Dust, like the rest of us one day.', 'It will not be missed.'] },
+    hurt: ['Pain. An old friend.'], lowHealth: ['So this is how it ends.'], drop: ['Others fell here. I can tell.'], drink: ['Cold as a grave. Refreshing.'],
+    treasure: ['Gold outlasts its owners. Always.'], levelUp: ['Stronger. It only delays things.'], idle: ['The dark has a sound, if you listen.', 'Somebody died down here. Probably several.'],
+    web: ['Wrapped for later. How thoughtful.'], dodge: ['Not today.'], secretOpen: ['Sealed for a reason, no doubt.'], cleanFight: ['They never stood a chance.'],
+    tooHard: ['This one ends with me in the ground.'], retreat: ['The grave can wait another day.'],
+  },
+  angry: {
+    start: ['Let us get this over with.', 'Who put a cave HERE?'],
+    see: { slime: ['A slime. I HATE slimes.'], bat: ['Bats! Get out of my cave!'], spider: ['Come down here and say that!'], boss: ['Oh, you think you are big?'], any: ['You picked the wrong day.'] },
+    kill: { any: ['And STAY down!', 'Who is next? WHO?'] },
+    hurt: ['You will pay for that!'], lowHealth: ['I am not done! Not even close!'], drop: ['Stupid hole.'], drink: ['About time.'], treasure: ['Finally. Mine. All of it.'],
+    levelUp: ['Now I can hit HARDER.'], idle: ['Whoever built this place owes me boots.', 'It is damp. I hate damp.'], web: ['GET IT OFF!'], dodge: ['Too slow, you lump!'],
+    secretOpen: ['Hiding things from ME?'], cleanFight: ['That is what you get.'], tooHard: ['I hate to say it. This is too much.'], retreat: ['Fine! FINE. I am coming.'],
+  },
+  scared: {
+    start: ['It is very dark down there...', 'I can do this. I can do this.'],
+    see: { slime: ['Eek! It is moving!'], bat: ['Oh no, oh no, bats.'], spider: ['S-s-spider!'], boss: ['Oh no. Oh no no no.'], any: ['W-what was that?'] },
+    kill: { any: ['Is it dead? Is it really dead?', 'I did it? I did it!'] },
+    hurt: ['Aah! It got me!'], lowHealth: ['I want to go home.'], drop: ['I did not look. I could not look.'], drink: ['Safe. Just for a moment.'], treasure: ['I made it? I made it!'],
+    levelUp: ['Maybe I am braver than I thought.'], idle: ['Was that a noise? That was a noise.', 'Just the wind. Caves have wind. Probably.'], web: ['It has me! IT HAS ME!'], dodge: ['Eep!'],
+    secretOpen: ['W-what if something lives in there?'], cleanFight: ['It did not even touch me!'], tooHard: ['I cannot do this. It is too hard.'], retreat: ['Oh, thank goodness. Coming!'],
+  },
+  neurotic: {
+    start: ['Rope, lantern, sword. Rope, lantern, sword.', 'Left foot first. It has to be left.'],
+    see: { slime: ['Slime. Do not touch it. Do NOT touch it.'], bat: ['Bats carry things. Illnesses. Lots.'], spider: ['It touched me. Did it touch me?'], boss: ['This was not in the plan. Where is the plan?'], any: ['That is seven things wrong now.'] },
+    kill: { any: ['I will need to wash this sword. Twice.', 'One more. I am counting. I have to count.'] },
+    hurt: ['Is it bleeding? It is bleeding.'], lowHealth: ['This is bad. This is very, very bad.'], drop: ['My ankle clicked. It never clicks.'], drink: ['Is this clean? It is not clean. Too late.'],
+    treasure: ['Count it. Count it again.'], levelUp: ['Something changed. I do not like change.'], idle: ['Did I lock the door? I locked the door.', 'Sixty-one steps. No. Sixty-two.'],
+    web: ['Sticky. Sticky. Sticky. Sticky.'], dodge: ['Too close. Far too close.'], secretOpen: ['An unlisted room. That worries me.'], cleanFight: ['Clean. For once.'],
+    tooHard: ['I have thought it through. This is too hard.'], retreat: ['Yes. Good. Back the way we came. Exactly.'],
+  },
+  optimistic: {
+    start: ['What a day for it!', 'I have a good feeling about this one.'], arrive: ['Oh, it is beautiful down here!'],
+    see: { slime: ['A slime! They are sort of cute.'], bat: ['Bats! That means fresh air nearby.'], spider: ['A spider. Good luck, some say!'], boss: ['Big one! Big ones guard big treasure.'], any: ['A challenge! Lovely.'] },
+    kill: { any: ['Well fought, little one.', 'We are making great time!'] },
+    hurt: ['Only a scratch!'], lowHealth: ['Still standing! That counts.'], drop: ['Whee!'], drink: ['Good as new!'], treasure: ['I knew it would work out!'], levelUp: ['Onwards and upwards!'],
+    idle: ['Lovely echo down here.', 'I bet the next room is the good one.'], web: ['Free silk!'], dodge: ['Missed! Lucky me.'], secretOpen: ['A bonus room! Today is our day.'],
+    cleanFight: ['Perfect! As planned.'], tooHard: ['I love a challenge, but this looks too hard.'], retreat: ['Next time for sure!'],
+  },
+  rigid: {
+    start: ['Descent begun. On schedule.', 'Proceeding as instructed.'],
+    see: { slime: ['Slime, common. Engaging.'], bat: ['Bats sighted. Holding position.'], spider: ['Ambush from above. Noted.'], boss: ['Primary target located.'], any: ['Hostile. Engaging.'] },
+    kill: { any: ['Target down. Proceeding.', 'Threat removed.'] },
+    hurt: ['Hit taken. Continuing.'], lowHealth: ['Condition poor. Continuing regardless.'], drop: ['Drop completed. No injury.'], drink: ['Health restored. Resuming.'], treasure: ['Objective secured.'],
+    levelUp: ['Improvement confirmed.'], idle: ['Pace is acceptable.', 'Lantern oil: sufficient.'], web: ['Movement impaired. Adjusting.'], dodge: ['Evaded.'], secretOpen: ['Unmapped room. Recording it.'],
+    cleanFight: ['No damage taken. As required.'], tooHard: ['Assessment: this is too hard for me.'], retreat: ['Order received. Withdrawing.'],
+  },
+  depressed: {
+    start: ['Another hole in the ground.', 'Might as well.'],
+    see: { slime: ['A slime. We have a lot in common.'], bat: ['Bats. At least they have each other.'], spider: ['Of course there is a spider.'], boss: ['Sure. Why not. A big one.'], any: ['Oh good. More of this.'] },
+    kill: { any: ['That did not help.', 'It was probably happier than me.'] },
+    hurt: ['Figures.'], lowHealth: ['I suppose this is it.'], drop: ['Still falling, in a way.'], drink: ['Better. Not good. Better.'], treasure: ['Gold. It will not fix anything.'],
+    levelUp: ['Stronger. Still me, though.'], idle: ['Nobody asked how I am.', 'The mushrooms glow. I do not.'], web: ['Stuck. Story of my life.'], dodge: ['Missed. Pity.'],
+    secretOpen: ['A hidden room. Even rooms hide from me.'], cleanFight: ['Nothing touched me. As usual.'], tooHard: ['This is too hard. Most things are.'], retreat: ['Back to bed, then.'],
+  },
+};
+const ALWAYS_SAID = { tooHard: 1, retreat: 1, see: 1, treasure: 1 };      // even the quiet ones say these
+
 export class Narrator {
-  constructor(seed) { this.rand = rng(seed * 7919 + 13); this.quietUntil = 0; this.last = {}; this.used = {}; this.seen = {}; }
+  constructor(seed, voice) { this.rand = rng(seed * 7919 + 13); this.voice = VOICES[voice] ? voice : 'optimistic'; this.quietUntil = 0; this.last = {}; this.used = {}; this.seen = {}; }
   // Returns a line for this moment, or null if staying quiet is better.
   line(kind, t, about) {
-    const rule = RULES[kind] || {};
+    const rule = RULES[kind] || {}, talk = VOICES[this.voice].talk;
     if (!rule.urgent && t < this.quietUntil) return null;
-    if (t < (this.last[kind] ?? -999) + (rule.wait ?? 0)) return null;
-    if (rule.chance !== undefined && this.rand() > rule.chance) return null;
-    let pool = BARKS[kind];
-    if (pool && !Array.isArray(pool)) pool = pool[about] || pool.any;
-    if (!pool || !pool.length) return null;
+    if (t < (this.last[kind] ?? -999) + (rule.wait ?? 0) / Math.max(0.6, talk)) return null;
+    const chance = Math.min(1, (rule.chance ?? 1) * (rule.urgent && talk >= 0.5 ? 1 : talk) + (ALWAYS_SAID[kind] ? 1 : 0));
+    if (this.rand() > chance) return null;
+    const fromPool = (set) => { let p = set && set[kind]; if (p && !Array.isArray(p)) p = p[about] || p.any; return p && p.length ? p : null; };
+    const own = fromPool(VOICE_LINES[this.voice]), plain = fromPool(BARKS);
+    const pool = own && (!plain || this.rand() < 0.8) ? own : plain;          // mostly their own way of putting it
+    if (!pool) return null;
     // work through every line of a pool before any is heard twice
     const tag = kind + ':' + (about || '');
     let left = pool.filter((s) => !(this.used[tag] || []).includes(s));
     if (!left.length) { this.used[tag] = []; left = pool; }
     const text = left[Math.floor(this.rand() * left.length)];
     (this.used[tag] ||= []).push(text);
-    this.last[kind] = t; this.quietUntil = t + PAUSE + text.length * 0.03;
+    this.last[kind] = t; this.quietUntil = t + (PAUSE + text.length * 0.03) / Math.min(1.6, Math.max(0.6, talk));
     return text;
   }
   // First meeting with a kind of creature: name it, and say how its weakness sits with the weapon in hand.

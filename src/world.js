@@ -37,7 +37,7 @@ export function takesBakedLight(material, perVertex) {
 }
 
 // A box with every edge cut off at 45°, as flat-shaded triangles.
-function bevelBoxTris(w, h, d, c) {
+export function bevelBoxTris(w, h, d, c) {
   const hx = w / 2, hy = h / 2, hz = d / 2, tris = [];
   const V = (sx, sy, sz, axis) => axis === 0 ? [sx * hx, sy * (hy - c), sz * (hz - c)]
     : axis === 1 ? [sx * (hx - c), sy * hy, sz * (hz - c)] : [sx * (hx - c), sy * (hy - c), sz * hz];
@@ -62,7 +62,7 @@ function bevelBoxTris(w, h, d, c) {
   });
 }
 // A box whose faces show the texture at the same pixel size as everything else.
-function pixelBox(w, h, d, texPx, rand) {
+export function pixelBox(w, h, d, texPx, rand) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) {
     const uo = Math.floor(rand() * texPx) / texPx, vo = Math.floor(rand() * texPx) / texPx;

@@ -12,13 +12,13 @@ const SPARK = {            // spark colours; values above 1 glow
 const LAMP = 22;
 
 export class RunView {
-  constructor(scene, world, level, sparks, hud) {
+  constructor(scene, world, level, sparks, hud, heroSprite = 'hero') {
     this.scene = scene; this.world = world; this.level = level; this.sparks = sparks; this.hud = hud;
     this.root = new THREE.Group(); scene.add(this.root);
     this.mobs = new Map(); this.shake = 0; this.freeze = 0; this.tmp = [0, 0, 0]; this.lampAt = new THREE.Vector3();
     this.blobTex = softTex('fx/blob.png');
 
-    this.hero = new PixelSprite('hero', { glow: 3.2 });
+    this.heroId = heroSprite; this.hero = new PixelSprite(heroSprite, { glow: 3.2 });
     this.heroShadow = this.shadow(1.2, 0.7);
     this.slash = new PixelSprite('slash', { lit: false, glow: 1.6 }); this.slash.group.visible = false;
     this.lantern = new THREE.PointLight(0xffb46a, LAMP, 17, 1.5);
@@ -47,6 +47,8 @@ export class RunView {
   // ── a fresh run ──
   begin(run) {
     for (const v of this.mobs.values()) this.dropMob(v);
+    const look = ['hero', 'hero', 'hero2', 'hero3'][run.hero.look] || 'hero';      // each adventurer has their own colours
+    if (look !== this.heroId) { this.root.remove(this.hero.group); this.heroId = look; this.hero = new PixelSprite(look, { glow: 3.2 }); this.root.add(this.hero.group); }
     this.mobs.clear(); this.shake = 0; this.freeze = 0; this.attackT = 0; this.bashT = 0;
     this.hero.mesh.rotation.z = 0; this.hero.face(1, true); this.hero.play('climb');
     this.chest.play('shut'); this.secretChest.play('shut'); this.cocoon.play('full');
@@ -152,7 +154,7 @@ export class RunView {
         const big = e.kind === 'boss';
         sp.burst(e.x, e.y, 0.3, SPARK[e.kind], { count: big ? 70 : e.kind === 'slimelet' ? 10 : 20, speed: big ? 6 : 3.4, life: big ? 1.1 : 0.7, spread: big ? 1.6 : 0.4, size: big ? 2 : 1 });
         sp.burst(e.x, e.y, 0.3, SPARK.gold, { count: Math.min(14, e.gold * 2), speed: 3, up: 3.5, life: 2, home });
-        hud.float(`+${e.gold} ●`, e.x, e.y + 0.7, '#ffcb52');
+        hud.float(`+${e.gold} ●`, e.x, e.y + 0.7, '#ffcb52'); hud.float(`+${Math.round(e.xp * 10) / 10} xp`, e.x, e.y + 1.15, '#92e56c');
         sfx(big ? 'crumble' : e.kind === 'bat' ? 'squeak' : 'pop'); setTimeout(() => sfx('coin'), 380);
         if (big) { this.shake = 0.5; playMusic('cave'); }
         break;
@@ -168,7 +170,14 @@ export class RunView {
       case 'slam': sp.burst(e.x, e.y + 0.05, 0.4, SPARK.dust, { count: 26, speed: 4, up: 1.2, life: 0.6, spread: 1.6 }); sfx('slam'); this.shake = 0.42; break;
       case 'bossSplit': sp.burst(e.x, e.y + 0.8, 0.3, SPARK.boss, { count: 24, speed: 4 }); sfx('pop'); break;
       case 'heal': sp.burst(e.x, e.y + 0.8, 0.3, SPARK.heal, { count: 22, speed: 1.4, up: 2.2, gravity: -1, life: 1.1, spread: 0.7 }); hud.float(`+${e.amount} ♥`, e.x, e.y + 1.6, '#7dffb0'); sfx('heal'); break;
-      case 'levelUp': sp.burst(e.x, e.y + 0.9, 0.3, SPARK.gold, { count: 34, speed: 3.4, up: 2.6, gravity: 2, life: 1.0 }); hud.float('Level up!', e.x, e.y + 2.0, '#fff2a8', true); sfx('levelup'); break;
+      case 'levelUp': {                                    // rare, so make a show of it
+        sp.burst(e.x, e.y + 0.9, 0.3, SPARK.gold, { count: 40, speed: 3.4, up: 2.6, gravity: 2, life: 1.0 });
+        const shells = [[2.6, 0.5, 1.4], [0.4, 2.4, 1.9], [2.6, 1.9, 0.4], [1.3, 0.7, 2.8], [0.5, 1.5, 2.8], [2.6, 0.9, 0.5], [0.6, 2.6, 0.9]];
+        sp.onBang = () => sfx('bang');
+        shells.forEach((c, i) => setTimeout(() => { sp.firework(h.x, h.y, 0.4, c); sfx('whistle'); }, i * 330));
+        hud.banner(`LEVEL ${e.level}!`); sfx('levelup'); this.shake = 0.2;
+        break;
+      }
       case 'crumble': {
         for (const [cx, cy] of e.cells) sp.burst(cx + 0.5, cy + 0.5, 0.5, SPARK.stone, { count: 26, speed: 3.4, up: 1.4, life: 0.9, spread: 0.9, size: 2 });
         sfx('crumble'); this.shake = 0.36; break;

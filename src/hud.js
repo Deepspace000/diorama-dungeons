@@ -49,6 +49,7 @@ const GLYPHS = {
   '◆': '...#.../..###../.#####./#######/.#####./..###../...#...',
   '▸': '#..../##.../###../####./###../##.../#....',
   '♪': '..###/..#.#/..#../..#../.##../###../.#...',
+  '★': '...#.../...#.../#######/.#####./..###../.##.##./#.....#',
 };
 const FONT = Object.fromEntries(Object.entries(GLYPHS).map(([k, v]) => [k, v.split('/')]));
 const GRADE_COLOR = { S: '#f2b21e', A: '#4caf50', B: '#3f8fd8', C: '#e08a2a', D: '#c8402f', '-': '#8a8478' };
@@ -70,7 +71,7 @@ export function drawText(ctx, text, x, y, color, scale = 1, shadow = true) {
     }
   }
 }
-function wrap(text, maxPx) {
+export function wrapText(text, maxPx) {
   const lines = []; let line = '';
   for (const word of text.split(' ')) {
     const next = line ? line + ' ' + word : word;
@@ -84,19 +85,36 @@ export class Hud {
   constructor(canvas) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d');
     this.floats = []; this.bubble = null; this.buttons = []; this.mouse = { x: -1, y: -1 };
-    this.report = null; this.naming = null; this.titleT = 0; this.warnT = 0; this.time = 0;
+    this.report = null; this.naming = null; this.titleT = 0; this.warnT = 0; this.time = 0; this.bannerT = 0; this.bannerText = '';
   }
   resize(cssW, cssH) {
     this.zoom = Math.max(1, Math.min(3, Math.round(cssH / 330)));      // screen pixels per font pixel
     this.canvas.width = Math.ceil(cssW / this.zoom); this.canvas.height = Math.ceil(cssH / this.zoom);
   }
   // ── things the game tells the HUD ──
-  say(text) { this.bubble = { text, lines: wrap(text, 132), age: 0, hold: Math.max(2.4, 1.2 + text.length * 0.06) }; }
+  say(text) { this.bubble = { text, lines: wrapText(text, 132), age: 0, hold: Math.max(2.4, 1.2 + text.length * 0.06) }; }
   float(text, wx, wy, color, big = false) { this.floats.push({ text, wx: wx + (Math.random() - 0.5) * 0.3, wy, color, big, age: 0 }); }
-  showReport(result, save) { this.report = { result, save, age: 0, shown: 0 }; }
+  showReport(result, buttons) { this.report = { result, buttons, age: 0, shown: 0 }; }
   askName(suggestion) { this.naming = { text: suggestion || '', age: 0 }; }
   startRun() { this.report = null; this.naming = null; this.titleT = 0; this.floats = []; this.bubble = null; this.warnT = 0; }
   warn() { this.warnT = 6; }
+  banner(text) { this.bannerText = text; this.bannerT = 3.2; }
+
+  // Level and a bar that fills towards the next one. The newest gain glows for a moment.
+  levelGauge(x, y, h, dt, ink = null) {
+    const c = this.ctx, label = `Lv ${h.level}`, bx = x + textWidth(label) + 5, bw = 62;
+    const span = Math.max(1, h.xpNext - h.xpFrom), have = Math.max(0, h.xp - h.xpFrom), fill = Math.min(bw, Math.round(bw * have / span));
+    if (this.gaugeXp !== undefined && h.xp > this.gaugeXp + 1e-6) { this.gaugeFlash = 0.7; this.gaugeFrom = Math.min(bw, Math.round(bw * Math.max(0, this.gaugeXp - h.xpFrom) / span)); }
+    this.gaugeXp = h.xp; this.gaugeFlash = Math.max(0, (this.gaugeFlash || 0) - dt);
+    drawText(c, label, x, y, ink || '#fff2a8', 1, !ink);
+    c.fillStyle = ink ? '#3d2c22' : 'rgba(8,4,16,0.85)'; c.fillRect(bx - 1, y - 1, bw + 2, 9);
+    c.fillStyle = ink ? '#cbbd98' : '#2c3a2a'; c.fillRect(bx, y, bw, 7);
+    c.fillStyle = '#7fd857'; c.fillRect(bx, y, fill, 7);
+    c.fillStyle = '#b6f08a'; c.fillRect(bx, y, fill, 2);
+    if (this.gaugeFlash > 0 && fill > this.gaugeFrom) { c.fillStyle = `rgba(255,255,255,${Math.min(1, this.gaugeFlash * 2)})`; c.fillRect(bx + this.gaugeFrom, y, fill - this.gaugeFrom, 7); }
+    const n = `${Math.floor(have)}/${span}`;
+    drawText(c, n, bx + bw + 5, y, ink ? '#8a744e' : '#92e56c', 1, !ink);
+  }
 
   // Typing a name. Returns the finished name when Enter is pressed.
   key(e) {
@@ -176,15 +194,24 @@ export class Hud {
       // the stat block
       const L = view.level, lines = [
         [h.name, '#ffffff'],
+        ['gauge', ''],
         [`♥ ${Math.max(0, h.hp)} (${h.hpMax})`, h.hp / h.hpMax < 0.35 && Math.floor(this.time * 4) % 2 ? '#ffffff' : '#ff5a6e'],
         [`† ${h.atk}  ${h.weapon}`, '#62b0ff'],
         [`◊ ${h.def}`, '#c98bff'],
-        [`✦ ${h.xp}/${h.xpNext}  Lv ${h.level}`, '#92e56c'],
         [`● ${h.gold}` + (h.gems ? `  ◆ ${h.gems}` : ''), '#ffcb52'],
       ];
       if (h.web > 0) lines.push(['webbed', '#d9d6e6']);
       let y = H - 8 - lines.length * 11;
-      for (const [text, color] of lines) { drawText(c, text, 8, y, color); y += 11; }
+      for (const [text, color] of lines) {
+        if (text === 'gauge') this.levelGauge(8, y, h, dt); else drawText(c, text, 8, y, color);
+        if (text === h.name && h.voice) drawText(c, h.voice, 8 + textWidth(h.name) + 7, y, '#8f88aa');      // what kind of talker they are
+        y += 11;
+      }
+      if (this.bannerT > 0) {                                // a big shout across the top, e.g. on a new level
+        this.bannerT -= dt;
+        const s = 3, bob = Math.round(Math.sin(this.time * 9) * 2), flash = Math.floor(this.time * 8) % 2;
+        if (this.bannerT > 0.4 || flash) drawText(c, this.bannerText, Math.round((W - textWidth(this.bannerText, s)) / 2), Math.round(H * 0.2) + bob, flash ? '#fff2a8' : '#ffcb52', s);
+      }
       // title: large at first, then tucked into the corner with the clock
       const mm = Math.floor(view.time / 60), ss = String(Math.floor(view.time % 60)).padStart(2, '0');
       if (this.titleT < 5) {
@@ -198,7 +225,7 @@ export class Hud {
       let bx = W - 6;
       const place = (id, label, opts) => { bx -= textWidth(label) + 8; this.button(id, label, bx, 5, opts); bx -= 3; };
       place('mute', view.muted ? '♪ off' : '♪ on');
-      place('speed', `▸ ${view.speed}x`);
+      if (view.speed) place('speed', `▸ ${view.speed}x`);
       if (!this.report) place('nudges', view.nudges ? 'Nudges on' : 'Nudges off');
       if (view.nudges && !this.report) place('retreat', 'Call back', this.warnT > 0 && Math.floor(this.time * 3) % 2 ? { fill: 'rgba(150,40,50,0.95)', edge: '#ffb0a8', color: '#ffffff' } : undefined);
       // where and when, shortened if the window is too narrow to fit it beside the buttons
@@ -232,7 +259,7 @@ export class Hud {
   }
   drawReport(dt, W, H) {
     const c = this.ctx, R = this.report, r = R.result; R.age += dt;
-    const rows = r.rows, w = 250, h = 60 + rows.length * 12 + 74, x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2));
+    const rows = r.rows, w = 250, h = 60 + rows.length * 12 + 86, x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2));
     const ink = '#3d2c22', faint = '#8a744e';
     this.panel(x, y, w, h);
     const heading = r.kind === 'won' ? 'REPORT CARD' : r.kind === 'failed' ? 'LIMPED HOME' : 'CALLED BACK';
@@ -258,7 +285,8 @@ export class Hud {
       const mats = Object.entries(r.loot.materials).map(([k, v]) => `${v} ${k}`).join(', ');
       drawText(c, `● ${r.loot.gold}` + (r.loot.gems ? `   ◆ ${r.loot.gems}` : '') + `   ✦ ${r.loot.xp}`, x + 14, yy + 15, ink, 1, false);
       if (mats) drawText(c, mats, x + 14, yy + 27, faint, 1, false);
-      if (r.hero.levelsGained) drawText(c, `Reached level ${r.hero.level}!`, x + 14, yy + 39, '#3d7a3a', 1, false);
+      this.levelGauge(x + 14, yy + 40, r.hero, 0, ink);
+      if (r.hero.levelsGained) drawText(c, 'New level!', x + 14, yy + 52, '#3d7a3a', 1, false);
     }
     const tStamp = tLoot + 0.7;
     if (R.age > tStamp) {
@@ -269,8 +297,9 @@ export class Hud {
       drawText(c, r.letter, sx + Math.round((44 - textWidth(r.letter, s)) / 2), sy + Math.round((38 - 7 * s) / 2), '#fff7e0', s, false);
     }
     if (R.age > tStamp + 0.6) {
-      const label = r.kind === 'won' ? 'Run it again' : 'Try again', bw = textWidth(label) + 8;
-      this.button('again', label, x + Math.round((w - bw) / 2) - 26, y + h - 19, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
+      const total = R.buttons.reduce((a, b) => a + textWidth(b.label) + 8, 0) + (R.buttons.length - 1) * 5;
+      let bx = x + 14 + Math.max(0, Math.round((w - 90 - total) / 2));
+      for (const b of R.buttons) bx += this.button(b.id, b.label, bx, y + h - 19, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' }) + 5;
     }
     const sound = tick > R.shown ? (tick === rows.length + 2 ? 'bigstamp' : 'stamp') : null;
     R.shown = tick;

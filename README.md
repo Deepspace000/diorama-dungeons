@@ -2,7 +2,7 @@
 
 An idle game for Windows: send adventurers into pocket-sized dungeons, get their runs graded, and build a town from a tiny tavern.
 
-This build is **the first dungeon, start to finish**: name your adventurer, watch them climb down into Glowcap Hollow, fight through it, beat the boss, open the treasure and get a report card. The town comes next.
+This build has **the first dungeon and the town**. On first launch you name an adventurer and watch them through Glowcap Hollow. After the report card they arrive at the tavern, and from then on the game opens on the town.
 
 ## Run it
 
@@ -11,34 +11,47 @@ npm install
 npm start
 ```
 
+**The town window** is the hub.
+
+| Control | What it does |
+|---|---|
+| Mouse wheel, drag | Zoom and slide the view |
+| Click the tavern | Go inside: a cutaway room with the fire, the bar and whoever is at home. The notice board and the innkeeper hire a second adventurer (80 gold) |
+| Click the cave, or **Send** | Send an adventurer in. Each run opens in its own window |
+| **Watch** | Reopen the window for a run in progress |
+| **Repeat** | A standing order: rest a moment, then go out again, until switched off or beaten |
+
+**A dungeon window** shows one run. It can be closed at any time: the run carries on, and carries on while the game itself is closed (up to 8 hours).
+
 | Control | What it does |
 |---|---|
 | Mouse wheel | Zoom between the whole cross-section and a close view of the adventurer |
 | Click the cracked wall | Nudge the adventurer to look at it (there is a secret behind it) |
 | **Call back** | Cancel the run and bring the adventurer home |
 | **Nudges on/off** | Off is pure idle: no help from you, and a small bonus on the report card |
-| **1x / 2x / 4x**, or keys 1 2 3 | Speed |
 | **M** | Sound on or off |
 
 Progress is saved in `.diorama-dungeons/save.json` in your home folder. Delete that file to start over.
 
 ## How it is put together
 
-The run is worked out by a simulation that knows nothing about graphics. The window only shows what the simulation reports. That split is what will let several adventurers run in separate windows, and let runs carry on while the game is closed.
+A run is never played by the window that shows it. It is fully decided by its level, the adventurer, a seed and any nudges, so its state at any moment can be worked out from the time it started. The desktop shell keeps the game and the list of runs; windows only show them.
 
 | Path | What it is |
 |---|---|
-| `main.js`, `preload.js` | The desktop shell (Electron): opens the window, keeps the save file. |
-| `src/level1.js` | The layout of dungeon 1 and everything in it. |
+| `main.js`, `preload.js` | The desktop shell (Electron): keeps and saves the game, opens the town and run windows, sends notices. |
+| `src/game/state.js` | The game outside a run: adventurers, hiring, sending, rewards, runs finishing while away. |
+| `src/sim/run.js` | One run: the adventurer, the creatures, fights, levels, grading. |
 | `src/sim/grid.js` | The dungeon as a grid of blocks, and route-finding through it. |
-| `src/sim/run.js` | One run: the adventurer, the creatures, fights, grading. |
-| `src/sim/barks.js` | What adventurers say, and the rules that keep it from repeating. |
-| `src/world.js` | Builds the look of a dungeon from its layout, with its glow lighting worked out once up front. |
-| `src/view.js`, `src/sprite.js`, `src/fx.js` | Sprites, sparks and effects that follow the simulation. |
+| `src/sim/barks.js` | What adventurers say: lines by moment, ten kinds of talker, and the rules that keep it from repeating. |
+| `src/level1.js`, `src/levels.js` | The layout of dungeon 1, and the list of dungeons. |
+| `src/dungeon.js`, `src/view.js`, `src/world.js` | A dungeon window: the scene built from the layout, and the sprites and effects that follow the run. |
+| `src/townwin.js`, `src/town.js`, `src/tavern.js` | The town window: the island, the inside of the tavern, the roster. |
 | `src/hud.js` | Pixel font, stat block, speech bubbles, report card. |
 | `src/post.js` | The lens: tilt-shift blur, glow, colour grading. |
 | `src/audio.js` | Sound effects, made from tones and noise, and the music slots. |
 | `tools/make-art.js` | Draws every texture and sprite in code and writes the PNG files in `assets/`. |
+| `docs/progression.md` | How long levels and areas take. |
 
 ## Art and music
 
@@ -52,6 +65,6 @@ Music is not generated. Put your own tracks in `assets/music/` under the names l
 npm test
 ```
 
-plays ten runs with no graphics and prints the outcome of each. `node tools/sim-test.mjs 3 -v` prints every event of one run.
+plays ten runs with no graphics and prints the outcome of each, then checks hiring, sending, nudges, away-time and old saves. `node tools/sim-test.mjs 3 -v` prints every event of one run.
 
-`npm run serve` serves the page at <http://localhost:5179/> for viewing in a browser while developing. Adding `?ff=30` to the address jumps 30 seconds into a run.
+`npm run serve` serves the pages at <http://localhost:5179/> for viewing in a browser while developing: `/src/dungeon.html?ff=30` jumps 30 seconds into a stand-alone run, `/src/town.html` shows a sample town.

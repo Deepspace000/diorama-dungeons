@@ -31,6 +31,7 @@ export function level1() {
   return {
     id: 1,
     name: 'Glowcap Hollow',
+    blurb: 'A cave mouth that breathes cool, damp air. Pale lights drift somewhere inside.',
     par: 70,                            // seconds a tidy run takes; the speed grade is measured against it
     grid: g,
     start: { x: 6, y: 24 },

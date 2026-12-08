@@ -1,9 +1,20 @@
 'use strict';
-// The one doorway between a game window and the desktop app: saved progress, and which music files exist.
+// The one doorway between a game window and the desktop app, which keeps the game itself.
 const { contextBridge, ipcRenderer } = require('electron');
+const ask = (what) => (...args) => ipcRenderer.invoke(what, ...args);
 
 contextBridge.exposeInMainWorld('desk', {
-  load: () => ipcRenderer.invoke('save:load'),
-  store: (data) => ipcRenderer.invoke('save:store', data),
-  music: () => ipcRenderer.invoke('music:list'),
+  state: ask('game:state'),            // everything a window needs to draw the game as it stands
+  run: ask('game:run'),                // one run's record, by id
+  begin: ask('game:begin'),            // name the first adventurer and send them in
+  send: ask('game:send'),              // (heroId, levelId, watch) send someone out
+  watch: ask('game:watch'),            // open the window for a run in progress
+  nudge: ask('game:nudge'),            // (runId, step, kind) a nudge the player gave
+  hire: ask('game:hire'),
+  repeat: ask('game:repeat'),          // (heroId, levelId or null) a standing order
+  setting: ask('game:setting'),        // (key, value)
+  awaySeen: ask('game:awaySeen'),
+  town: ask('game:town'),              // open the town window; pass true to close this one
+  music: ask('music:list'),
+  onChange: (fn) => ipcRenderer.on('game:changed', (event, state) => fn(state)),
 });
