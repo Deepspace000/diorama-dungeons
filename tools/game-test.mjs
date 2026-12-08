@@ -2,7 +2,7 @@
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
 import fs from 'node:fs';
-import { Game, AWAY_CAP, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
+import { startOver, Game, AWAY_CAP, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
 import { SKILLS, gearOf } from '../src/sim/gear.js';
@@ -361,6 +361,7 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   const tank = new DungeonRun(getLevel(6), { ...strong, worn: set }, 1); tank.hero.def = 500; let most = 0; for (let i = 0; i < 60; i++) { tank.hero.hp = 9999; tank.hero.hpMax = 9999; tank.hurtHero(40, { kind: 'wasp' }, 'sting'); for (const e of tank.drain()) if (e.type === 'hurt') most = Math.max(most, e.dmg); }
   check('no amount of defence stops a blow altogether', most >= 5, `a blow of 40 still does up to ${most}`); }
 { const files = ['hud', 'dungeon', 'title'].map((f) => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')); check('hints are turned off in Settings, and nowhere else', !/Turn hints off|hintsoff/.test(files[0] + files[1]) && /'Hints', ink, \['hints'/.test(files[2])); }
+{ const was = new Game(null, T0); was.addHero('Wren'); Object.assign(was.settings, { hints: false, muted: true, toldFirst: true }); const now = startOver(was, T0); check('a new game keeps what was chosen in Settings, and nothing else', now.heroes.length === 0 && now.settings.hints === false && now.settings.muted === true && !now.settings.toldFirst); }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

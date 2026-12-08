@@ -150,7 +150,7 @@ In the repository, not released yet.
 - A dungeon's card says which armour its boss calls for and how many of the four pieces each adventurer picked has on.
 - The numbers are `BOSS` and `THROUGH` in `src/sim/run.js`, `crush` and `among` in `MOBS`, and `armour` in `src/levels.js`. `node tools/boss.mjs` shows the risk everywhere. The table is in `docs/progression.md`.
 - `node tools/playthrough.mjs 3 24`: 197 won and 144 lost (306 and 47 before), and everything beaten on Deadly after 10.8 hours (8.0 before).
-- The **Turn hints off** button is gone from the opening box. Hints are turned off in Settings, on the title page.
+- The **Turn hints off** button is gone from the opening box. Hints are turned off in Settings, on the title page. A new game now keeps what was chosen in Settings; before, it put everything back.
 - `node tools/dialogue.mjs docs/dialogue/lines.json` writes out every line and who says it; `docs/dialogue/index.html` shows them.
 
 **Checked:** `npm test`; the card, a crushing blow and the opening box in the real window. Runs under way when the game updates will end differently.
