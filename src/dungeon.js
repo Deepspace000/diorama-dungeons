@@ -8,8 +8,8 @@
 import * as THREE from 'three';
 import { getLevel } from './levels.js';
 import { webDesk } from './webdesk.js';
-import { DungeonRun, TICK, MOBS } from './sim/run.js';
-import { CREATURE, CAST } from './sim/gear.js';
+import { DungeonRun, TICK, MOBS, heroStats } from './sim/run.js';
+import { CREATURE, CAST, KNOW_AT } from './sim/gear.js';
 import { moraleChange, LOOKS } from './game/state.js';
 import { buildWorld } from './world.js';
 import { loadSprites } from './sprite.js';
@@ -184,6 +184,21 @@ function finishRun(result) {
   }
   // what else is worth knowing about how it went
   const notes = [], left = result.left || { materials: {} }, things = [left.gold ? `${left.gold} gold` : '', left.gems ? `${left.gems} gem${left.gems > 1 ? 's' : ''}` : '', ...Object.entries(left.materials).map(([k, v]) => `${v} ${k}`)].filter(Boolean);
+  // carried home, or called back: what was kept, and what was gained all the same
+  const found = result.found || { gold: 0, gems: 0, materials: {} }, plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (result.kind === 'failed') {
+    const lost = [found.gold > result.loot.gold ? `${found.gold - result.loot.gold} gold` : '', found.gems ? plural(found.gems, 'gem') : '', ...Object.entries(found.materials).map(([k, v]) => `${v} ${k}`)].filter(Boolean);
+    notes.push({ text: result.loot.gold ? `Kept: ${result.loot.gold} of the ${found.gold} gold they were carrying.` : found.gold || lost.length ? 'Kept: nothing.' : 'Kept: nothing. There was nothing to keep.', color: result.loot.gold ? '#3d2c22' : '#a8322a' });
+    if (lost.length) notes.push({ text: `Dropped on the way home: ${lost.join(', ')}.`, color: '#a8322a' });
+  }
+  if (result.kind !== 'won') notes.push({ text: result.loot.xp > 0 ? `Gained all the same: ${result.loot.xp} experience.` : 'Gained: no experience this time.', color: result.loot.xp > 0 ? '#3d7a3a' : undefined });
+  if (result.hero.levelsGained) {
+    const was = heroStats(result.hero.level - result.hero.levelsGained, result.traits, result.kit, result.mood), now = heroStats(result.hero.level, result.traits, result.kit, result.mood);
+    notes.push({ text: `Level ${result.hero.level}: health ${was.hpMax} to ${now.hpMax}, attack ${was.atk} to ${now.atk}` + (now.def > was.def ? `, defence ${was.def} to ${now.def}` : '') + '.', color: '#3d7a3a' });
+  }
+  const need = (k) => KNOW_AT[MOBS[k] && MOBS[k].rank === 'boss' ? 'boss' : 'normal'];
+  const learning = Object.keys(result.learned || {}).filter((k) => CREATURE[k] && !(result.nowKnown || []).includes(k) && (result.knows[k] || 0) < need(k)).map((k) => `${CREATURE[k]} ${result.knows[k]}/${need(k)}`);
+  if (learning.length) notes.push({ text: `Learning what hurts: ${learning.join(', ')}.`, color: '#3d7a3a' });
   if (things.length) notes.push({ text: `Left behind, no room in the pack: ${things.join(', ')}`, color: '#a8322a' });
   if (result.kind === 'failed' && level.power && result.hero.power < level.power[1]) notes.push({ text: `This place is rated power ${level.power[0]} to ${level.power[1]}; ${result.hero.name} has ${result.hero.power}.`, color: '#a8322a' });
   if (result.nowKnown && result.nowKnown.length) notes.push({ text: `Now knows what hurts ${result.nowKnown.map((k) => CREATURE[k] || k).join(', ')}.`, color: '#3d7a3a' });

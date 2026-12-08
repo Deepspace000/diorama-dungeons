@@ -24,6 +24,7 @@ const flag = (name) => process.argv.includes(`--${name}`);
 //   --shot=<file.png> --page=src/town.html [--web] [--js=a.js,b.js]   any page; --web leaves out the desktop app, as in a browser;
 //       --js runs each script file in the page in turn
 //   --title   with --shots: open on the title page, as the game itself does
+//   --fps   print how many frames a second each window manages
 //   --shot-delay=<ms>   how long to wait before the pictures
 const shotPath = arg('shot'), shotsPrefix = arg('shots'), testing = !!(shotPath || shotsPrefix);
 const shotDelay = Number(arg('shot-delay') || 1500);
@@ -218,6 +219,12 @@ async function test() {
   }
   // --js=a.js,b.js: run each file's script in the first window, waiting for the page to settle after each
   for (const f of (arg('js') || '').split(',').filter(Boolean)) { await allWindows()[0].webContents.executeJavaScript(fs.readFileSync(path.resolve(f), 'utf8')).catch((e) => console.log('js step failed:', e.message)); await sleep(2500); await settle(); }
+  // --fps: count the frames each window draws over five seconds, and say what its graphics card is
+  if (flag('fps')) for (const w of allWindows()) {
+    const before = await w.webContents.executeJavaScript('window.__frames || 0'); await sleep(5000);
+    const after = await w.webContents.executeJavaScript('window.__frames || 0'), info = await w.webContents.executeJavaScript(`(() => { const c = document.createElement('canvas').getContext('webgl2'), e = c && c.getExtension('WEBGL_debug_renderer_info'); return [e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown', devicePixelRatio, innerWidth, innerHeight].join(' | '); })()`);
+    console.log(`FPS ${((after - before) / 5).toFixed(1)}  ${w.getTitle()}  ${info}`);
+  }
   if (arg('scroll')) for (const w of allWindows()) await w.webContents.executeJavaScript(`window.scrollTo(0, ${Number(arg('scroll'))})`);
   await sleep(shotDelay);
   for (const w of allWindows()) {
