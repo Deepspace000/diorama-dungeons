@@ -130,6 +130,29 @@ g.advance(sec(3600));
 check('and they come round', h.morale >= MORALE.steady && g.canSend(h, 1, sec(3600)).ok, `morale ${Math.round(h.morale)}`);
 check('plans are listed for the player', PLANS.length >= 4 && g.act('plan', [h.id, 2], sec(3600)) && h.plan.fall === 'retry');
 
+// ── health that carries over, recuperating, and drink ──
+g = new Game(null, T0); h = g.addHero('Brenna'); h.kit = { ...STRONG }; g.clears[1] = { count: 1, best: null, lastTime: 60 };
+g.send(h.id, 1, T0); let back = null; for (let t = T0; t < T0 + 400000 && !back; t += 1000) back = g.advance(t)[0] && t;
+check('they come home as hurt as they ended', h.health > 0.05 && h.health < 1, `health ${Math.round(h.health * 100)}%`);
+const hurt = h.health; g.advance(back + 60000);
+check('health comes back at the tavern', h.health > hurt + 0.15, `${Math.round(hurt * 100)}% then ${Math.round(h.health * 100)}%`);
+h.health = 0.2; check('too hurt to be sent', !g.canSend(h, 1, back + 60000).ok);
+h.health = 0.5; g.gold = 50; const m0 = h.morale;
+check('a drink costs gold, and makes them drunk', g.act('treat', [h.id, 'drink'], back + 60000) && g.gold === 44 && h.drunkUntil > back + 60000 && h.heard === true);
+g.advance(back + 60000 + 125000);
+check('a drink lifts morale a bit and health a little', h.morale > m0 + 10 && h.health > 0.6 && h.health < 0.75 && h.drunkUntil > back + 185000, `morale ${Math.round(m0)} to ${Math.round(h.morale)}, health ${Math.round(h.health * 100)}%`);
+const tipsy = g.send(h.id, 1, back + 190000);
+check('sent out drunk and hurt, the run starts that way', tipsy && tipsy.hero.drunk > 200 && tipsy.hero.health < 0.8);
+const sober = play(getLevel(1), kitted, 21), soused = play(getLevel(1), { ...kitted, drunk: 400 }, 21);
+check('drunk swings go wide, and speech slurs', soused.seen.some((e) => e.type === 'miss' && e.drunk) && !sober.seen.some((e) => e.type === 'miss' && e.drunk) && soused.seen.some((e) => e.type === 'say' && /sh|hic/.test(e.text)));
+g = new Game(null, T0); h = g.addHero('Tansy'); h.health = 0.3; h.drunkUntil = sec(400); g.act('treat', [h.id, 'rest'], T0);
+check('bed mends fast and sleeps off the drink', h.doing && h.doing.what === 'rest' && h.drunkUntil <= h.doing.until && (g.advance(sec(100)), h.health > 0.9), `health ${Math.round(h.health * 100)}% after 100 s`);
+g = new Game(null, T0); h = g.addHero('Osric'); h.kit = { ...STRONG }; g.clears[1] = { count: 1, best: null, lastTime: 60 }; h.repeat = 1;
+g.send(h.id, 1, T0); let home = null; for (let t = T0; t < T0 + 400000 && !home; t += 1000) { const d = g.advance(t)[0]; if (d) home = d; }
+check('on a standing order they recuperate before going again', home && home.kind === 'won' && h.doing && h.doing.why === 'mend' && h.runId === null, h.doing && `resting ${Math.round((h.doing.until - home.at) / 1000)} s`);
+g.advance(home.at + 200000);
+check('and then they go', h.runId !== null || g.clears[1].count > 1);
+
 // ── the shapes of dungeons ──
 const shapes = new Set(); let builtAll = true;
 for (const d of Object.values(DUNGEONS)) for (const fl of getLevel(d.id).floors) shapes.add(fl.shape || 'by hand');

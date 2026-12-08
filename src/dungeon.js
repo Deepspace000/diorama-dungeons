@@ -330,7 +330,7 @@ function frame(now) {
 
   veil = Math.max(0, veil - dt * 2.2);
   hud.draw(dt, { project, running: !!run && mode !== 'naming', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
-    floor: run ? run.floorIndex + 1 : 1, floors: level.floors.length, veil, minimap: run && mode !== 'naming' ? { floors: maps, hero: run.hero, mobs: run.mobs, total: level.floors.length } : null });
+    floor: run ? run.floorIndex + 1 : 1, floors: level.floors.length, veil, drunk: !!run && mode === 'run' && run.drunk(), minimap: run && mode !== 'naming' ? { floors: maps, hero: run.hero, mobs: run.mobs, total: level.floors.length } : null });
   if (hud.hint && hud.hint.floating && hud.hint.typed > (hud.hint.ticked || 0) + 2) { hud.hint.ticked = hud.hint.typed; sfx('talk'); }
   if (hud.bubble && hud.bubble.typed > talked + 2) { talked = hud.bubble.typed; sfx('talk'); } else if (!hud.bubble || hud.bubble.typed < talked) talked = 0;
   if (hud.reportSound) { sfx(hud.reportSound); hud.reportSound = null; }

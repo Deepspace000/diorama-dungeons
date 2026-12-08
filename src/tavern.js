@@ -79,6 +79,8 @@ export function buildTavernInside(ox = 200, oz = 200) {
   return {
     group, centre: new THREE.Vector3(X(W / 2 - 0.3), 0, Z(D / 2 - 0.2)),
     spots: [[2.2, 3.6], [3.4, 5.2], [4.5, 2.6], [5.0, 5.9], [2.6, 1.6]].map(([x, z]) => [X(x), Z(z)]),
+    beds: [[2.2, 0.9], [2.2, 2.3]].map(([x, z]) => [X(x), Z(z)]),          // where the feet go; the pillow is towards the wall
+    bar: [[5.3, 2.35], [7.0, 2.35]].map(([x, z]) => [X(x), Z(z)]),          // standing at the bar
     sites: [
       { id: 'board', name: 'Notice board', at: new THREE.Vector3(X(3.4), 1.7, Z(0.3)), reach: 1.2 },
       { id: 'keeper', name: 'The innkeeper', at: new THREE.Vector3(X(6.6), 1.0, Z(0.9)), reach: 1.2 },

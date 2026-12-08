@@ -8,7 +8,8 @@
 import { Nav } from './grid.js';
 import { rng } from './rng.js';
 import { Narrator } from './barks.js';
-import { WEAPONS, PACKS, STACK, POTION, KNOW_AT, STYLES, KIN, slotsUsed } from './gear.js';
+import { WEAPONS, PACKS, STACK, POTION, KNOW_AT, STYLES, KIN, DRUNK, slotsUsed } from './gear.js';
+import { slur } from './barks.js';
 
 export const TICK = 1 / 30;
 const WALK = 1.9, CLIMB = 1.9, GRAVITY = 22, ATTACK_CD = 0.72;
@@ -70,6 +71,8 @@ export class DungeonRun {
       slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', kin: heroSave.kin || null, speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1),
       state: 'climb', node: null, vy: 0, falling: false, cd: 0.4, hurt: 0, web: 0, act: null, attack: null, dodge: null, guard: 0, stepT: 0,
     };
+    if (heroSave.health !== undefined && heroSave.health < 1) this.hero.hp = Math.max(1, Math.round(s.hpMax * heroSave.health));      // they set out as hurt as they were
+    this.drunkFor = heroSave.drunk || 0;    // seconds of the run they will still be feeling their last drink
     if (opts.weak) { this.hero.hp = this.hero.hpMax = 9; this.hero.atk = 2; }      // testing aid: an underpowered hero
     this.startHp = this.hero.hpMax;
 
@@ -90,7 +93,8 @@ export class DungeonRun {
 
   // ── small helpers ──
   emit(type, data = {}) { this.events.push({ type, t: this.t, ...data }); }
-  say(kind, about) { const text = this.voice.line(kind, this.t, about); if (text) this.emit('say', { text, kind }); return !!text; }
+  drunk() { return this.t < this.drunkFor; }
+  say(kind, about) { const text = this.voice.line(kind, this.t, about); if (text) this.emit('say', { text: this.drunk() ? slur(text) : text, kind }); return !!text; }
   after(sec, fn) { this.timers.push({ at: this.t + sec, fn }); }
   drain() { const e = this.events; this.events = []; return e; }
 
@@ -301,6 +305,7 @@ export class DungeonRun {
   strike(m) {
     const h = this.hero;
     if (m.dead || m.safe > 0 || !this.inReach(m, 1.3)) { this.emit('miss', { x: h.x + h.face * 0.9, y: h.y + 0.9 }); return; }
+    if (this.drunk() && this.rand() < DRUNK.miss) { this.emit('miss', { x: h.x + h.face * 0.9, y: h.y + 0.9, drunk: true }); this.say('drunkMiss'); return; }      // the drink swings wide
     const d = MOBS[m.kind], weak = d.weak === h.weapon, resist = d.resist === h.weapon, crit = this.rand() < 0.1;
     const raw = h.atk * this.form * (weak ? 1.5 : resist ? 0.5 : 1) * (0.8 + this.rand() * 0.4) * (crit ? 1.5 : 1);
     const dmg = Math.max(1, Math.round(raw));
@@ -451,7 +456,7 @@ export class DungeonRun {
       if (Math.abs(d) <= mv) { h.y = B.h; h.x = bx; this.arrive(B); } else h.y += Math.sign(d) * mv;
       return;
     }
-    const ax = A.x + 0.5, dir = Math.sign(bx - ax) || h.face, mv = WALK * h.speed * slow * dt;
+    const ax = A.x + 0.5, dir = Math.sign(bx - ax) || h.face, mv = WALK * h.speed * slow * (this.drunk() ? DRUNK.slow : 1) * dt;
     h.face = dir;
     if (step.kind === 'drop') {
       const edge = (ax + bx) / 2;
@@ -494,7 +499,7 @@ export class DungeonRun {
     this.emit('wake', { id: m.id, kind: m.kind, x: m.x, y: m.y, name: m.name, rank: m.rank });
     const known = this.knowsOf(m.kind);
     const text = this.voice.meet(m.kind, known ? d.weak : null, h.weapons.some((w) => WEAPONS[w].blow === d.weak), this.t);
-    if (text) this.emit('say', { text, kind: 'see' });
+    if (text) this.emit('say', { text: this.drunk() ? slur(text) : text, kind: 'see' });
     if (m.rank === 'boss') this.fought[m.kind] = true;
     // is this more than the adventurer can handle?
     const perHit = Math.max(1, Math.round(h.atk * (d.weak === h.weapon ? 1.5 : d.resist === h.weapon ? 0.5 : 1)));

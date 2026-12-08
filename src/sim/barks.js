@@ -75,6 +75,7 @@ export const BARKS = {
   formHigh: ['I feel sharp today.', 'Everything is landing today.', 'Light on my feet today.'],
   think: ['Hold on. Let me think about this.', 'Now, what is the best way to go about it?', 'Options. There are always options.', 'High or low? Left or right? Hm.'],
   muse: ['Hm? Oh. Sorry. Miles away.', 'Look at that. Just look at it.', 'I wonder who first came down here.', 'That rock looks like my aunt.'],
+  drunkMiss: ['Whoops.', 'There are two of you. Hold still.', 'Hic. Missed.', 'The floor moved.'],
   unknown: ['No idea what hurts it.', 'Never fought one of these.', 'What are you weak to, I wonder?'],
   learned: ['I have the measure of these now.', 'Now I know how to deal with those.', 'Lesson learned. I will remember that.'],
   equip: { sword: ['Sword out.', 'Blade for this one.'], club: ['Club time.', 'Out comes the club.'], spear: ['Spear, I think.', 'Point first.'], any: ['Right tool for the job.'] },
@@ -100,7 +101,7 @@ const RULES = {
   secretOpen: { urgent: true }, secretLoot: {}, cocoon: { urgent: true }, treasure: { urgent: true },
   levelUp: { urgent: true }, tooHard: { urgent: true, wait: 12 }, retreat: { urgent: true }, noReach: { urgent: true },
   idle: { chance: 1, wait: 17 }, fall: { urgent: true },
-  think: { chance: 0.7, wait: 14 }, muse: { urgent: true }, formLow: { wait: 999 }, formHigh: { wait: 999 }, unknown: { chance: 0.5 }, learned: { urgent: true }, equip: { chance: 0.6, wait: 8 }, tryOther: { urgent: true, wait: 6 }, packFull: { urgent: true, wait: 30 }, noRoom: { wait: 30 }, tipped: { wait: 30 }, webCut: { chance: 0.3, wait: 20 },
+  drunkMiss: { chance: 0.7, wait: 6 }, think: { chance: 0.7, wait: 14 }, muse: { urgent: true }, formLow: { wait: 999 }, formHigh: { wait: 999 }, unknown: { chance: 0.5 }, learned: { urgent: true }, equip: { chance: 0.6, wait: 8 }, tryOther: { urgent: true, wait: 6 }, packFull: { urgent: true, wait: 30 }, noRoom: { wait: 30 }, tipped: { wait: 30 }, webCut: { chance: 0.3, wait: 20 },
   potion: { urgent: true }, deeper: { chance: 0.7, wait: 20 }, gather: { chance: 0.5, wait: 25 }, rest: { urgent: true }, spores: { chance: 0.6, wait: 10 },
 };
 const PAUSE = 3.4;        // seconds of quiet after any line before an ordinary one may follow
@@ -297,6 +298,12 @@ function fancy(text) {
   const grand = text.replace(/[A-Za-z']+/g, (w) => { const g = GRAND[w.toLowerCase()]; return !g ? w : w[0] === w[0].toUpperCase() ? g.charAt(0).toUpperCase() + g.slice(1) : g; });
   const pick = text.length % 4;
   return grand.endsWith('.') && !grand.endsWith('..') ? grand.slice(0, -1) + AFTER[pick] : BEFORE[pick] + grand;      // a flourish after a plain statement, an exclamation before anything else
+}
+// A line said by someone who has had a drink: every other s is slushy, and now and then a hiccup.
+export function slur(text) {
+  let n = 0;
+  const out = text.replace(/s(?=[a-z])/g, (m) => (n++ % 2 ? m : 'sh'));
+  return text.length % 3 === 0 ? out.replace(/[.!?]*$/, '... hic!') : out;
 }
 // What a line becomes in the mouth of this kind of speaker.
 export function tongue(kin, text, name = 'Me') {

@@ -234,6 +234,7 @@ export class Hud {
         [`● ${h.gold}` + (h.gems ? `  ◆ ${h.gems}` : ''), '#ffcb52'],
       ];
       if (h.web > 0) lines.push(['webbed', '#d9d6e6']);
+      if (view.drunk) lines.push(['drunk', '#ffcb52']);
       let y = H - 8 - lines.length * 11;
       for (const [text, color] of lines) {
         if (text === 'gauge') this.levelGauge(8, y, h, dt); else drawText(c, text, 8, y, color);

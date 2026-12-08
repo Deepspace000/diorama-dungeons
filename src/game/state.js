@@ -9,7 +9,7 @@
 import { DungeonRun, TICK, heroStats, heroPower } from '../sim/run.js';
 import { DUNGEONS, getLevel } from '../levels.js';
 import { VOICES } from '../sim/barks.js';
-import { WEAPONS, PACKS, KIT, POTION, STYLES, CAST, NAMES, KIN, kitCap } from '../sim/gear.js';
+import { WEAPONS, PACKS, KIT, POTION, STYLES, CAST, NAMES, KIN, DRUNK, kitCap } from '../sim/gear.js';
 
 export const HIRE_COST = 80;               // a typical price; each poster names its own
 export const LOOKS = CAST.length - 1;      // how many different-looking adventurers there are sprites for
@@ -30,7 +30,17 @@ const nameNumber = (name) => [...name].reduce((a, ch) => a * 31 + ch.charCodeAt(
 export const MORALE = {
   start: 70, fall: -22, calledBack: -6, win: 8, firstClear: 18, levelUp: 20,
   low: 45, steady: 60, spent: 20, well: 85,
-  calm: 70, driftPerMin: 1.5, bedPerMin: 6, drink: 22, drinkSeconds: 120, drinkCost: 6,
+  calm: 70, driftPerMin: 1.5, bedPerMin: 6, drink: 15, drinkSeconds: 120, drinkCost: 6,
+};
+// Health carries over from one run to the next, as a share of full health. It comes back slowly
+// about the tavern, fast in bed, and a little with a drink. Under "least" they are too hurt to go;
+// someone on a standing order waits until they are "fit".
+export const HEALTH = { carried: 0.08, idlePerMin: 0.2, bedPerMin: 0.55, drink: 0.15, fit: 0.9, least: 0.3 };
+export const isDrunk = (hero, now) => (hero.drunkUntil || 0) > now;
+// What a drink and a bed each do, in words, for the player to read before choosing.
+export const TREATS = {
+  drink: { title: 'A drink at the bar', lines: [`Morale up ${15}`, `Health up ${15}%`, 'You hear how they talk, if you have not yet', `Then drunk for ${DRUNK.seconds / 60} minutes: about one swing in six goes wide, slower on their feet, slurred speech`, `Takes 2 minutes. Costs ${6} gold.`], yes: 'Buy the drink' },
+  rest: { title: 'To bed', lines: ['Health comes back fast: about 2 minutes from nothing', 'Morale up 6 a minute', 'Sleeps off any drink', 'They stay in bed until they are right again. Sending them out wakes them.', 'Costs nothing.'], yes: 'To bed' },
 };
 // The kind of talker they are colours how hard a fall hits and where their spirits settle.
 const FALL_FEEL = { optimistic: 0.7, angry: 0.75, rigid: 0.85, dark: 0.9, scared: 1.25, depressed: 1.15, neurotic: 1.15 };
@@ -109,6 +119,7 @@ export class Game {
     h.kin ??= (CAST[h.look] || {}).kin || null;
     if (!STYLES[h.style]) h.style = STYLE_NAMES[nameNumber(h.name + ' at work') % STYLE_NAMES.length];
     h.kit ||= {}; h.owned ||= ['sword']; h.weapons ||= ['sword']; h.potions ||= 0; h.pack ||= 0; h.knows ||= {};
+    h.health ??= 1; h.drunkUntil ??= 0; h.heard ??= false;
     h.morale ??= MORALE.start; h.moraleAt ??= now; h.shaken ??= false; h.plan ||= { fall: 'rest' }; h.auto ??= true;
     if (h.doing === undefined) h.doing = h.restUntil > now ? { what: 'rest', until: h.restUntil, why: 'patch', retry: null } : null;
     delete h.restUntil;
@@ -206,11 +217,13 @@ export class Game {
     if (this.gold < MORALE.drinkCost) return false;
     this.gold -= MORALE.drinkCost;
     hero.doing = { what: 'drink', until: at + MORALE.drinkSeconds * 1000, why, retry };
+    hero.drunkUntil = at + (MORALE.drinkSeconds + DRUNK.seconds) * 1000; hero.heard = true;      // it loosens the tongue, and stays with them a while
     return true;
   }
   bed(hero, at, target, why, retry) {
-    const minutes = Math.max(0, (target - hero.morale) / MORALE.bedPerMin);
+    const minutes = Math.max(0, (target - hero.morale) / MORALE.bedPerMin, (1 - hero.health) / HEALTH.bedPerMin);      // until spirits and body are both mended
     hero.doing = { what: 'rest', until: at + minutes * 60000, why, retry };
+    if (minutes > 0) hero.drunkUntil = Math.min(hero.drunkUntil, at + minutes * 60000);       // and they sleep off the drink
   }
 
   // ── sending someone out ──
@@ -222,6 +235,7 @@ export class Game {
     if (d && d.until > now && d.what === 'drink') return { ok: false, why: `${hero.name} is finishing a drink.` };
     if (d && d.until > now && d.why === 'patch') return { ok: false, why: `${hero.name} is being patched up.` };
     if (hero.morale < MORALE.spent) return { ok: false, why: `${hero.name} is worn out and needs rest.` };
+    if (hero.health < HEALTH.least) return { ok: false, why: `${hero.name} is too hurt to go yet.` };
     return { ok: true, why: '' };
   }
   // own: the adventurer went back out on their own, following their plan (the player's clock keeps running)
@@ -235,7 +249,8 @@ export class Game {
       id: this.nextId++, heroId, levelId, seed: (Math.floor(now) % 1000003) + heroId * 7919, startedAt: now, nudges: [],
       repeat: !!this.clears[levelId],
       hero: {
-        name: hero.name, level: hero.level, xp: hero.xp, traits: hero.traits, look: hero.look, voice: hero.voice, style: hero.style, kin: hero.kin, voiceKnown: !!hero.last || hero.id === this.heroes[0].id,
+        name: hero.name, level: hero.level, xp: hero.xp, traits: hero.traits, look: hero.look, voice: hero.voice, style: hero.style, kin: hero.kin, voiceKnown: !!hero.last || hero.heard || hero.id === this.heroes[0].id,
+        health: hero.health, drunk: Math.max(0, (hero.drunkUntil - now) / 1000),
         kit: { ...hero.kit }, mood: moodOf(hero), weapons: [...hero.weapons], potions: hero.potions, slots: PACKS[hero.pack].slots, knows: { ...hero.knows }, auto: hero.auto,
       },
     };
@@ -286,12 +301,14 @@ export class Game {
       if (d) {
         const end = Math.max(t, Math.min(now, d.until));
         hero.morale = Math.min(100, hero.morale + (d.what === 'drink' ? MORALE.drink / (MORALE.drinkSeconds / 60) : MORALE.bedPerMin) * (end - t) / 60000);
+        hero.health = Math.min(1, hero.health + (d.what === 'drink' ? HEALTH.drink / (MORALE.drinkSeconds / 60) : HEALTH.bedPerMin) * (end - t) / 60000);
         hero.moraleAt = end; this.mark(hero);
         if (now >= d.until) left = this.onward(hero, d, end) || left;
       } else {
         // nothing to do: spirits drift back towards where this one usually sits
         const gap = calmOf(hero) - hero.morale;
         hero.morale += Math.sign(gap) * Math.min(Math.abs(gap), MORALE.driftPerMin * (now - t) / 60000);
+        hero.health = Math.min(1, hero.health + HEALTH.idlePerMin * (now - t) / 60000);
         hero.moraleAt = now; this.mark(hero);
         if (hero.morale < MORALE.spent) this.recover(hero, now, null);       // worn out, and nobody told them to rest: they see to it themselves
       }
@@ -304,6 +321,7 @@ export class Game {
   // What an adventurer does when they finish resting or drinking. Returns true if they went back out.
   onward(hero, d, at) {
     hero.doing = null;
+    if (d.why === 'mend') { if (hero.repeat && this.send(hero.id, hero.repeat, at, true)) return true; hero.repeat = null; return false; }      // fit again: back out on the standing order
     const plan = hero.plan || { fall: 'rest' };
     const open = d.retry && plan.fall === 'retry' && at - (hero.tryingSince ?? at) < plan.minutes * 60000;      // still inside the time they were told to keep trying
     if (d.why === 'recover' && d.what === 'drink') { this.bed(hero, at, MORALE.steady + 2, 'recover', d.retry); return false; }
@@ -333,13 +351,17 @@ export class Game {
     if (hero) {
       hero.level = result.hero.level; hero.xp = result.hero.xp; hero.runId = null;
       hero.potions = result.hero.potions ?? hero.potions; if (result.hero.auto !== undefined) hero.auto = result.hero.auto;
+      hero.health = result.kind === 'failed' ? HEALTH.carried : Math.max(0.05, Math.min(1, result.hero.hp / result.hero.hpMax));      // they come home as hurt as they ended
       for (const [k, v] of Object.entries(result.learned || {})) hero.knows[k] = (hero.knows[k] || 0) + v;      // what they learned about the creatures stays with them
       morale = moraleChange(hero, result, first);
       hero.morale = Math.max(0, Math.min(100, hero.morale + morale)); hero.moraleAt = at; this.mark(hero);
       hero.last = { levelId: L, kind: result.kind, letter: result.letter, at, morale, left: result.left || null, nowKnown: result.nowKnown || [] };
       this.runs = this.runs.filter((r) => r.id !== rec.id); this.sims.delete(rec.id);
       if (result.kind === 'failed') hero.doing = { what: 'rest', until: at + PATCH_UP * 1000, why: 'patch', retry: L };
-      else if (hero.repeat && result.kind === 'won') { again = !!this.send(hero.id, hero.repeat, at + REST_BETWEEN_REPEATS * 1000, true); if (again) hero.tryingSince = at; else hero.repeat = null; }      // a standing order: a moment's rest, then out again
+      else if (hero.repeat && result.kind === 'won') {             // a standing order: rest until fit, then out again
+        const wait = Math.max(REST_BETWEEN_REPEATS, (HEALTH.fit - hero.health) / HEALTH.bedPerMin * 60);
+        hero.doing = { what: 'rest', until: at + wait * 1000, why: 'mend', retry: hero.repeat }; hero.tryingSince = at; again = true;
+      }
       else hero.repeat = null;
     } else { this.runs = this.runs.filter((r) => r.id !== rec.id); this.sims.delete(rec.id); }
     return { runId: rec.id, heroId: rec.heroId, heroName: rec.hero.name, levelName: result.level.name, kind: result.kind, letter: result.letter, gold: result.loot.gold, fame, at,

@@ -83,6 +83,9 @@ export const KIN = {
   undead:   { label: 'restless dead', perk: 'Already dead: hard to dishearten', fallFeel: 0.6 },
 };
 
+// Drunk: for a few minutes after a drink, swings sometimes go wide and they are slower on their feet.
+export const DRUNK = { seconds: 300, miss: 0.17, slow: 0.9 };
+
 // How many of a creature must be beaten before an adventurer knows what hurts it.
 export const KNOW_AT = { normal: 3, boss: 1 };
 

@@ -15,7 +15,7 @@ import { ASSETS } from './assets.js';
 import { webDesk } from './webdesk.js';
 import { VOICE_LINES, tongue } from './sim/barks.js';
 import { sfx, setMuted, isMuted } from './audio.js';
-import { Game, moodOf, moodWord, shopList, PLANS, planIndex, MORALE, LOOKS } from './game/state.js';
+import { Game, moodOf, moodWord, shopList, PLANS, planIndex, MORALE, LOOKS, HEALTH, TREATS, isDrunk } from './game/state.js';
 import { heroStats, heroPower, MOBS } from './sim/run.js';
 import { WEAPONS, PACKS, KNOW_AT, CREATURE, STYLES, KIN } from './sim/gear.js';
 
@@ -65,8 +65,8 @@ let state = await desk.state();
 if (state.settings.muted || params.has('mute')) setMuted(true);
 
 let chosen = null, hover = null;
-const powerOf = (h) => heroPower({ ...h, mood: moodOf(h) });        // their power as it stands, morale and all
-const free = (h, now) => !h.runId && !(h.doing && h.doing.until > now && (h.doing.what === 'drink' || h.doing.why === 'patch')) && h.morale >= MORALE.spent;
+const powerOf = (h) => heroPower({ ...h, mood: moodOf(h) }) - (isDrunk(h, Date.now()) ? 1 : 0);        // their power as it stands: morale, drink and all
+const free = (h, now) => !h.runId && !(h.doing && h.doing.until > now && (h.doing.what === 'drink' || h.doing.why === 'patch')) && h.morale >= MORALE.spent && (h.health ?? 1) >= HEALTH.least;
 
 // ── adventurers standing about, leaving and coming home ──
 const TAVERN_TALK = ['Good stew tonight.', 'My boots are finally dry.', 'Any work going?', 'Best fire for miles.', 'I could sleep for a week.', 'Who snores? Somebody snores.'];
@@ -129,18 +129,23 @@ function moveActors(dt) {
       }
     }
     // indoors you see whoever is at home, each at their usual place by the fire or a table
-    const home = a.mode === 'home' || (a.mode === 'walking' && !a.hidden), [ix, iz] = inside.spots[a.spot % inside.spots.length];
-    a.sx = place === 'inside' ? ix : a.x; a.sz = place === 'inside' ? iz : a.z; a.shown = place === 'inside' ? home : !a.hidden;
-    if (place === 'inside' && home) s.play('idle');
-    s.group.visible = a.shadow.visible = a.shown;
-    s.group.position.set(a.sx, 0, a.sz); a.shadow.position.set(a.sx, 0.03, a.sz);
+    const home = a.mode === 'home' || (a.mode === 'walking' && !a.hidden), who = state.heroes.find((h) => h.id === a.id), n = Math.max(0, state.heroes.indexOf(who));
+    const d = who && who.doing && who.doing.until > Date.now() ? who.doing : null, abed = !!d && d.what === 'rest' && home, atBar = !!d && d.what === 'drink' && home, indoors = place === 'inside';
+    const [ix, iz] = abed ? inside.beds[n % inside.beds.length] : atBar ? inside.bar[n % inside.bar.length] : inside.spots[a.spot % inside.spots.length];
+    a.sx = indoors ? ix : a.x; a.sz = indoors ? iz : a.z; a.shown = indoors ? home : !a.hidden && !abed && !atBar;       // someone in bed or at the bar is not out in the yard
+    if (indoors && home) s.play(abed ? 'hurt' : 'idle');
+    const lying = indoors && abed;                           // flat on the bed, head to the pillow
+    if (lying) { s.group.rotation.set(-1.15, 0, 0, 'YXZ'); s.mesh.rotation.z = Math.PI / 2; } else { s.group.rotation.set(-0.3, YAW, 0, 'YXZ'); s.mesh.rotation.z = 0; }
+    if (lying && Math.random() < dt * 2.2) sparks.burst(ix - 0.8, 1.0, iz, [0.5, 2.2, 1.2], { count: 1, speed: 0.25, up: 0.8, gravity: -0.4, life: 1.3, spread: 0.5 });      // mending
+    s.group.visible = a.shown; a.shadow.visible = a.shown && !lying;
+    s.group.position.set(a.sx, lying ? 0.68 : 0, a.sz); a.shadow.position.set(a.sx, 0.03, a.sz);
     s.update(dt);
     if (a.line) { a.line.age += dt; if (a.line.age > a.line.hold) a.line = null; }
   }
 }
 
 // ── camera: the wheel zooms, dragging slides the view ──
-const VIEW = 41;                              // how much of the island is in sight, top to bottom, before any zooming
+const VIEW = town.view;                       // how much of the island is in sight, top to bottom, before any zooming
 let zoom = Number(params.get('zoom') || 1), zoomTo = zoom, drag = null;
 const pan = new THREE.Vector3(), v3 = new THREE.Vector3(), mouse = { x: 0, y: 0, cx: -1, cy: -1 };
 function placeCamera(t) {
@@ -198,22 +203,29 @@ class TownHud extends Hud {
     drawText(c, `Adventurers  ${s.heroes.length}/${s.hire.beds}`, 8, y, '#cfc8e8'); y += 13;
     for (const h of s.heroes) {
       const runRec = s.runs.find((r) => r.id === h.runId), d = h.doing && h.doing.until > now ? h.doing : null;
-      c.fillStyle = 'rgba(12,8,26,0.62)'; c.fillRect(6, y - 3, 180, 61);
+      c.fillStyle = 'rgba(12,8,26,0.62)'; c.fillRect(6, y - 3, 180, 72);
       drawText(c, h.name, 10, y, '#ffffff'); if (h.last || h === s.heroes[0]) drawText(c, h.voice, 10 + textWidth(h.name) + 7, y, '#8f88aa');      // you learn what kind of talker they are by hearing them
       const pw = `Power ${powerOf(h)}`; drawText(c, pw, 182 - textWidth(pw), y, '#ffb86a');
       this.levelGauge(10, y + 11, { level: h.level, xp: h.xp, xpFrom: xpFrom(h.level), xpNext: xpFrom(h.level + 1) }, 0);
-      this.moraleBar(10, y + 22, h);
+      // health: as it is down in the dungeon, or as it mends at home
+      const full = runRec && runRec.status ? runRec.status.hpMax : heroStats(h.level, h.traits, h.kit, moodOf(h)).hpMax, hp = runRec && runRec.status ? Math.max(0, runRec.status.hp) : Math.round(full * (h.health ?? 1)), mending = !runRec && (h.health ?? 1) < 0.995;
+      drawText(c, '♥', 10, y + 22, '#ff5a6e'); c.fillStyle = 'rgba(8,4,16,0.85)'; c.fillRect(20, y + 21, 52, 9); c.fillStyle = '#4a2130'; c.fillRect(21, y + 22, 50, 7);
+      c.fillStyle = hp / full < 0.35 ? '#ff8a3a' : '#ff5a6e'; c.fillRect(21, y + 22, Math.round(50 * hp / full), 7); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(21, y + 22, Math.round(50 * hp / full), 2);
+      drawText(c, `${hp}/${full}`, 76, y + 22, '#ff9aa8'); if (mending && Math.floor(this.time * 2) % 2) drawText(c, '+', 78 + textWidth(`${hp}/${full}`), y + 22, '#7dffb0');
+      this.moraleBar(10, y + 33, h);
       let status = 'At the tavern', color = '#9fe8d8';
       if (runRec) { const t = Math.max(0, (now - runRec.startedAt) / 1000); status = t > 0 ? `${DUNGEONS[runRec.levelId].name}  ${runRec.status && runRec.status.floors > 1 ? `${runRec.status.floor}/${runRec.status.floors}  ` : ''}${clock(t)}` : 'Getting ready'; color = '#ffcb52'; }
-      else if (d) { status = `${d.what === 'drink' ? 'Having a drink' : d.why === 'patch' ? 'Being patched up' : 'Resting'}  ${clock((d.until - now) / 1000)}`; color = '#c98bff'; }
+      else if (d) { status = `${d.what === 'drink' ? 'Having a drink' : d.why === 'patch' ? 'Being patched up' : d.why === 'mend' ? 'Recuperating' : 'In bed'}  ${clock((d.until - now) / 1000)}`; color = '#c98bff'; }
       else if (h.morale < MORALE.spent) { status = 'Worn out'; color = '#ff8a8a'; }
-      drawText(c, status, 10, y + 33, color);
+      else if (mending) { status = (h.health ?? 1) < HEALTH.least ? 'Recuperating: too hurt to go' : 'Recuperating'; color = '#7dffb0'; }
+      if (!runRec && isDrunk(h, now)) status += `  drunk ${clock((h.drunkUntil - now) / 1000)}`;
+      drawText(c, status, 10, y + 44, color);
       let bx = 10;
-      if (runRec) bx += this.button(`watch:${runRec.id}`, 'Watch', bx, y + 43) + 3;
-      else if (free(h, now)) bx += this.button(`pick:${h.id}`, 'Send', bx, y + 43) + 3;
-      bx += this.button(`sheet:${h.id}`, 'Kit', bx, y + 43) + 3;
-      if (s.clears[1]) this.button(`repeat:${h.id}`, h.repeat ? 'Repeat on' : 'Repeat off', bx, y + 43, h.repeat ? { fill: 'rgba(40,90,60,0.9)', edge: '#7fd857', color: '#eaffdc' } : undefined);
-      y += 66;
+      if (runRec) bx += this.button(`watch:${runRec.id}`, 'Watch', bx, y + 54) + 3;
+      else if (free(h, now)) bx += this.button(`pick:${h.id}`, 'Send', bx, y + 54) + 3;
+      bx += this.button(`sheet:${h.id}`, 'Kit', bx, y + 54) + 3;
+      if (s.clears[1]) this.button(`repeat:${h.id}`, h.repeat ? 'Repeat on' : 'Repeat off', bx, y + 54, h.repeat ? { fill: 'rgba(40,90,60,0.9)', edge: '#7fd857', color: '#eaffdc' } : undefined);
+      y += 77;
     }
 
     // the card for whatever is chosen
@@ -263,6 +275,8 @@ class TownHud extends Hud {
     this.panel(x, y, w, h);
     drawText(c, `Where should ${hero.name} go?`, x + 10, y + 8, '#3d2c22', 1, false);
     const own = `${hero.name}'s power: ${mine}`; drawText(c, own, x + w - 10 - textWidth(own), y + 8, '#b8322a', 1, false);
+    const hurt = (hero.health ?? 1) < 0.995 ? `At ${Math.round(hero.health * 100)}% health, and would set out like that.` : isDrunk(hero, now) ? 'Still drunk: swings will go wide.' : '';
+    if (hurt) { c.fillStyle = '#eadfc4'; c.fillRect(x, y - 15, w, 13); c.fillStyle = '#3d2c22'; c.fillRect(x - 2, y - 17, w + 4, 2); c.fillRect(x - 2, y - 17, 2, 15); c.fillRect(x + w, y - 17, 2, 15); drawText(c, hurt, x + 10, y - 11, '#a8322a', 1, false); }
     list.forEach((d, i) => {
       const yy = y + 24 + i * 24, cl = s.clears[d.id], p = d.power, tag = `Power ${p[0]}-${p[1]}`;
       drawText(c, d.name, x + 10, yy, '#3d2c22', 1, false);
@@ -301,7 +315,8 @@ class TownHud extends Hud {
 
     // how they are, and what they carry
     let ly = y + 44;
-    drawText(c, `♥ ${st.hpMax}   † ${st.atk}   ◊ ${st.def}`, x + 10, ly, ink, 1, false); ly += 12;
+    const hpNow = Math.round(st.hpMax * (hero.health ?? 1)), drunk = isDrunk(hero, now);
+    drawText(c, `♥ ${hpNow < st.hpMax ? hpNow + '/' : ''}${st.hpMax}   † ${st.atk}   ◊ ${st.def}` + (drunk ? `   drunk ${clock((hero.drunkUntil - now) / 1000)}` : ''), x + 10, ly, drunk || hpNow < st.hpMax ? bad : ink, 1, false); ly += 12;
     drawText(c, 'Morale', x + 10, ly, ink, 1, false); this.moraleBar(x + 46, ly, hero, true); ly += 10;
     if (mood) { drawText(c, mood < 0 ? `${Math.round(-mood * 100)}% weaker until steady again` : 'Hitting a little harder for it', x + 10, ly, mood < 0 ? bad : good, 1, false); ly += 10; }
     ly += 3;
@@ -350,9 +365,21 @@ class TownHud extends Hud {
     this.button(`auto:${hero.id}`, auto, two ? right - textWidth(auto) - 8 : x + 10, two ? by : by + 15, dark);
     if (two) drawText(c, PLANS[planIndex(hero)].hint, x + 10, by + 17, faint, 1, false);
     let tx = two ? x + 10 : x + 10 + textWidth(auto) + 12;
-    if (!away && two) { tx += this.button(`treat:${hero.id}:drink`, `Buy a drink  ${MORALE.drinkCost} ●`, tx, y + h - 18, dark) + 4; this.button(`treat:${hero.id}:rest`, 'Send to bed', tx, y + h - 18, dark); }
-    else if (!away) { let qx = x + 10; qx += this.button(`treat:${hero.id}:drink`, `Drink ${MORALE.drinkCost} ●`, qx, y + h - 18, dark) + 4; this.button(`treat:${hero.id}:rest`, 'To bed', qx, y + h - 18, dark); }
+    if (!away && two) { tx += this.button(`ask:${hero.id}:drink`, `Buy a drink  ${MORALE.drinkCost} ●`, tx, y + h - 18, dark) + 4; this.button(`ask:${hero.id}:rest`, 'Send to bed', tx, y + h - 18, dark); }
+    else if (!away) { let qx = x + 10; qx += this.button(`ask:${hero.id}:drink`, `Drink ${MORALE.drinkCost} ●`, qx, y + h - 18, dark) + 4; this.button(`ask:${hero.id}:rest`, 'To bed', qx, y + h - 18, dark); }
     this.button('closecard', 'Done', x + w - 10 - textWidth('Done') - 8, y + h - 18, dark);
+    // a drink or a bed was picked: say what it does before it is done
+    const treat = TREATS[site.ask];
+    if (treat && !away) {
+      this.buttons = this.buttons.filter((b) => b.id === 'mute' || b.id === 'menu');
+      c.fillStyle = 'rgba(8,4,16,0.45)'; c.fillRect(x, y, w, h);
+      const pw = Math.min(236, w - 16), lines = treat.lines.flatMap((l) => wrapText(l, pw - 30).map((t, i) => [i ? '  ' + t : t, i === 0])), ph = 34 + lines.length * 10 + 24, px2 = Math.round(x + (w - pw) / 2), py = Math.round(y + (h - ph) / 2);
+      this.panel(px2, py, pw, ph);
+      drawText(c, treat.title, px2 + Math.round((pw - textWidth(treat.title)) / 2), py + 10, ink, 1, false);
+      lines.forEach(([t, first], i) => { if (first) { c.fillStyle = faint; c.fillRect(px2 + 12, py + 31 + i * 10, 3, 3); } drawText(c, t, px2 + 20, py + 28 + i * 10, /drunk|Costs/.test(t) || !first && /wide|slower|slurred/.test(t) ? '#7a5a3a' : ink, 1, false); });
+      const yes = treat.yes, total = textWidth(yes) + textWidth('Not now') + 16 + 8; let bx2 = px2 + Math.round((pw - total) / 2);
+      bx2 += this.button(`treat:${hero.id}:${site.ask}`, yes, bx2, py + ph - 19, dark) + 8; this.button('asknot', 'Not now', bx2, py + ph - 19, dark);
+    }
     this.buttons.push({ id: 'nothing', x, y, w, h });
   }
   // The notice board: a poster for each adventurer looking for work.
@@ -447,7 +474,7 @@ window.addEventListener('pointermove', (e) => {
   mouse.x = e.clientX / window.innerWidth * 2 - 1; mouse.y = e.clientY / window.innerHeight * 2 - 1; mouse.cx = e.clientX; mouse.cy = e.clientY;
   if (drag) {
     const k = (Math.max(VIEW, VIEW * 1.8 / camera.aspect) / zoom) / window.innerHeight, dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k / Math.sin(PITCH);
-    pan.x = clamp(drag.px - dx * right.x - dy * Math.sin(YAW), -27, 27); pan.z = clamp(drag.pz - dx * right.z - dy * Math.cos(YAW), -17, 17);
+    pan.x = clamp(drag.px - dx * right.x - dy * Math.sin(YAW), -town.size.w / 2, town.size.w / 2); pan.z = clamp(drag.pz - dx * right.z - dy * Math.cos(YAW), -town.size.d / 2, town.size.d / 2);
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
   }
   const over = hud.click(e.clientX, e.clientY), overButton = !!over && over !== 'nothing'; hud.hover(e.clientX, e.clientY);
@@ -462,7 +489,10 @@ window.addEventListener('pointerdown', async (e) => {
   const parts = hit.split(':'), [what, a, b] = parts;
   if (what === 'sheet') chosen = { id: 'sheet', name: 'Kit', heroId: Number(a), at: town.sites[0].at };
   else if (what === 'buy') { if (await desk.act('buy', Number(a), parts.slice(2).join(':'))) sfx('coin'); }
-  else if (what === 'carry' || what === 'favour' || what === 'treat') desk.act(what, Number(a), b);
+  else if (what === 'carry' || what === 'favour') desk.act(what, Number(a), b);
+  else if (what === 'ask') { if (chosen) chosen.ask = b; }                    // a drink or a bed: show what it does first
+  else if (what === 'asknot') { if (chosen) chosen.ask = null; }
+  else if (what === 'treat') { if (await desk.act('treat', Number(a), b)) sfx(b === 'drink' ? 'coin' : 'thud'); if (chosen) chosen.ask = null; }
   else if (what === 'plan') { const h = state.heroes.find((q) => q.id === Number(a)); desk.act('plan', Number(a), (planIndex(h) + 1) % PLANS.length); }
   else if (what === 'auto') desk.act('auto', Number(a));
   else if (what === 'send') { await desk.send(Number(a), Number(b), true); chosen = null; }
@@ -495,7 +525,7 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 if (params.has('choose')) chosen = sitesNow().find((s) => s.id === params.get('choose')) || null;       // testing aids
-if (params.has('sheet')) chosen = { id: 'sheet', name: 'Kit', heroId: Number(params.get('sheet')) || state.heroes[0].id, at: town.sites[0].at };
+if (params.has('sheet')) chosen = { id: 'sheet', name: 'Kit', heroId: Number(params.get('sheet')) || state.heroes[0].id, at: town.sites[0].at, ask: params.get('ask') };
 if (params.has('where')) chosen = { id: 'where', name: 'Where to?', heroId: Number(params.get('where')) || state.heroes[0].id, at: town.sites[0].at };
 
 // ── dungeon runs in frames floating over the town ──

@@ -122,7 +122,7 @@ window.addEventListener('resize', resize); resize();
 let last = performance.now(), t = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-  const viewH = Math.max(34, 60 / camera.aspect), dist = viewH / (2 * Math.tan(rad(FOV / 2)));
+  const viewH = Math.max(town.view * 0.8, town.view * 1.45 / camera.aspect), dist = viewH / (2 * Math.tan(rad(FOV / 2)));
   const tx = town.centre.x + Math.sin(t * 0.05) * 7, tz = town.centre.z + Math.cos(t * 0.04) * 4;                 // a slow drift across the island
   camera.position.set(tx + Math.sin(YAW) * Math.cos(PITCH) * dist, Math.sin(PITCH) * dist, tz + Math.cos(YAW) * Math.cos(PITCH) * dist);
   camera.lookAt(tx, 0.6, tz); camera.updateMatrixWorld();

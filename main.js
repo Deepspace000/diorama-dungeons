@@ -41,7 +41,10 @@ function readSave() {
     const fixture = testing && arg('save');
     if (testing && !fixture) return null;
     const data = JSON.parse(fs.readFileSync(fixture ? path.resolve(fixture) : saveFile, 'utf8'));
-    if (fixture) { data.lastSeen = Date.now(); for (const r of data.runs || []) r.startedAt = Date.now() - (r.age || 0) * 1000; }   // fixtures give a run's age instead of a date
+    if (fixture) {                             // fixtures give ages and seconds left instead of dates
+      data.lastSeen = Date.now(); for (const r of data.runs || []) r.startedAt = Date.now() - (r.age || 0) * 1000;
+      for (const h of data.heroes || []) { h.moraleAt = Date.now(); if (h.doing && h.doing.left) h.doing.until = Date.now() + h.doing.left * 1000; if (h.drunkLeft) h.drunkUntil = Date.now() + h.drunkLeft * 1000; }
+    }
     return data;
   } catch { return null; }
 }
