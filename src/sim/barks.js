@@ -207,10 +207,78 @@ export const VOICE_LINES = {
     secretOpen: ['A hidden room. Even rooms hide from me.'], cleanFight: ['Nothing touched me. As usual.'], tooHard: ['This is too hard. Most things are.'], retreat: ['Back to bed, then.'],
   },
 };
+// ───────────────────────── other tongues ─────────────────────────
+// Orcs and goblins speak in clipped, telegraphic sentences: no small words, and never "I".
+// An orc says "Me"; a goblin talks about itself by name. Each has lines of its own for most
+// moments ({me} stands for the speaker); anything else is boiled down by telegraph() below.
+// Skeletons say everything backwards.
+export const KIN_LINES = {
+  orc: {
+    start: ['Me go down.', 'Dark hole. Good.', 'Orc go. Things die.'], startAgain: ['Hole again.', 'Me know hole.'], arrive: ['Shiny rocks.', 'Glow. Pretty. No tell.'],
+    see: { slime: ['Jelly. Me cut.'], slimelet: ['Two now! Bah!'], bat: ['Flappers. Bah.'], spider: ['Leg-thing! Smash!'], beetle: ['Shell bug. Crack it.'], sporeling: ['Walking food.'], boss: ['Big jelly. Good fight.'],
+      bossBeetle: ['Big shell. Big crack.'], bossBat: ['Big flapper. Come down!'], bossSpider: ['Mother leg-thing. Smash big.'], bossSpore: ['Big mushroom. Chop.'], any: ['Thing there. Hit thing.'] },
+    seeAgain: { any: ['More. Good.', 'Again hit.'] }, kill: { any: ['Dead.', 'Smashed.', 'Next.', 'Ha.'] },
+    weakHit: ['It feel that.'], crit: ['HA!', 'Good hit.'], hurt: ['Ow. Angry now.', 'Hurt. Hit back.'], lowHealth: ['Me bleed much.', 'Orc tired.'], cleanFight: ['No scratch.', 'Too easy.'],
+    web: ['Sticky! Bah!'], dodge: ['Miss. Ha.'], slammed: ['Oof. Heavy.'], bossSplit: ['It make small ones!'], bossHalf: ['It weak now!'],
+    hole: ['Hole. Jump.'], drop: ['Long fall. Knees hurt.'], stairs: ['Steps. Who make?'], drink: ['Water good.'], springSkip: ['Water. No need.'],
+    secretNotice: ['Wall broke. Look.'], secretNudge: ['You say. Me hit wall.'], secretOpen: ['Hidden room. Ha!'], secretLoot: ['Mine now.'], cocoon: ['Small wing free. Go.'],
+    treasure: ['Gold! Much gold!', 'Shiny. Mine.'], levelUp: ['Orc stronger!'], tooHard: ['Too big. Even for orc.', 'Bad fight. Me say it.'], retreat: ['Go back. Fine.'], noReach: ['No can go back.'],
+    deeper: ['More down.', 'Deep. Good.'], gather: ['Take plant.', 'In bag.'], rest: ['Sit. Fire.'], spores: ['Cough! Bad dust!'], potion: ['Drink. Better.'],
+    unknown: ['What hurt it? Hit and see.'], learned: ['Me know these now.'], equip: { club: ['Club. Good.'], spear: ['Pointy stick.'], sword: ['Blade.'], any: ['This one.'] }, tryOther: ['No work. Other one.'],
+    packFull: ['Bag full. Bah.'], noRoom: ['No room. Leave.'], tipped: ['Plants out. Gold in.'], webCut: ['Cut web.'], think: ['Me think. Hurts.'], muse: ['Rock look like goat.'],
+    formLow: ['Bad sleep. Arm slow.'], formHigh: ['Good day. Smash day.'], idle: ['Quiet. No like.', 'Hungry.', 'Where fight?', 'Boots wet. Bah.'], fall: ['Orc... fall...'],
+  },
+  goblin: {
+    start: ['{me} go down-down!', 'Dark! {me} like dark.'], startAgain: ['Hole again, yes-yes.'], arrive: ['Ooh! Glowy!', 'Shinies everywhere!'],
+    see: { slime: ['Wobble-thing! Poke it!'], slimelet: ['Two wobbles! No fair!'], bat: ['Flap-flaps! Duck!'], spider: ['Legs! Too many legs!'], beetle: ['Hard bug. No bite it.'], sporeling: ['Walky mushroom! Hee!'], boss: ['Big wobble. Very big. Oh no.'],
+      bossBeetle: ['Biggest bug! {me} small!'], bossBat: ['Big flap-flap! Hide!'], bossSpider: ['Mama legs! No-no-no!'], bossSpore: ['Big mushroom breathe. {me} no like.'], any: ['Thing! Stab thing!'] },
+    seeAgain: { any: ['More things!', 'Again-again!'] }, kill: { any: ['Hee! Dead!', '{me} win!', 'Stabby-stab. Done.'] },
+    weakHit: ['Ooh, it squeak!'], crit: ['Hee hee!'], hurt: ['Eek! Ow-ow!', 'No hit {me}!'], lowHealth: ['{me} leak. Bad-bad.', '{me} want go home.'], cleanFight: ['No touch {me}! Hee!'],
+    web: ['Sticky! Get off-off!'], dodge: ['Miss! Too slow!'], slammed: ['Squish! Ow!'], bossSplit: ['It make babies!'], bossHalf: ['It tired! Stab more!'],
+    hole: ['Hole! Jump-jump!'], drop: ['Wheee! Ow.'], stairs: ['Steps. Too big steps.'], drink: ['Slurp. Good water.'], springSkip: ['Water. {me} fine.'],
+    secretNotice: ['Wall crack! Secret?'], secretNudge: ['You say poke wall? {me} poke.'], secretOpen: ['Secret hole! Hee!'], secretLoot: ['Finders keepers!'], cocoon: ['Fly, small wing. Go-go.'],
+    treasure: ['SHINIES! All shinies!', 'Gold-gold-gold!'], levelUp: ['{me} bigger! Inside.'], tooHard: ['Too big-scary. {me} say no.', 'Bad idea. Very bad.'], retreat: ['Run-run! Yes!'], noReach: ['No way back-back.'],
+    deeper: ['Down more. Down-down.'], gather: ['Grab-grab.', 'In sack!'], rest: ['Sit by warm.'], spores: ['Sneezy dust! Achoo!'], potion: ['Glug! Yuck. Good.'],
+    unknown: ['What it scared of? {me} not know.'], learned: ['{me} know trick now!'], equip: { club: ['Bonk stick!'], spear: ['Poke stick!'], sword: ['Slicey!'], any: ['This one!'] }, tryOther: ['No work! Other stick!'],
+    packFull: ['Sack full! No fair!'], noRoom: ['No room. Sad {me}.'], tipped: ['Plants out, shinies in!'], webCut: ['Snip-snip.'], think: ['{me} think... think... ow.'], muse: ['Ooh. Pretty rock.'],
+    formLow: ['{me} sleepy today.'], formHigh: ['{me} quick-quick today!'], idle: ['Too quiet. {me} hum.', '{me} hungry.', 'Any shinies here?', 'Feet cold. {me} no like.'], fall: ['{me}... squished...'],
+  },
+};
+// Words a telegraphic speaker swaps or leaves out ('' means left out).
+const SMALL = { a: '', an: '', the: '', is: '', are: '', am: '', was: '', were: '', be: '', been: '', being: '', will: '', would: '', shall: '', should: '', could: '', may: '', might: '',
+  do: '', does: '', did: '', of: '', to: '', it: '', its: '', that: '', this: '', there: '', very: '', really: '', just: '', quite: '', so: '', too: '', for: '', with: '', at: '', in: '', on: '', as: '', by: '',
+  and: '', but: '', or: '', if: '', then: '', than: '', actual: '', actually: '', only: '', oh: '', well: '', have: 'got', has: 'got', had: 'got', not: 'no', never: 'no', cannot: 'no can', nothing: 'no thing',
+  probably: 'maybe', somebody: 'who', something: 'thing', better: 'good', lovely: 'good', i: '{me}', me: '{me}', my: '{me}', mine: '{me}', myself: '{me}', we: '{me}', our: '{me}', your: 'you' };
+const sentences = (text) => text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+function telegraph(text, me) {
+  return sentences(text).map((part) => {
+    const end = (part.match(/[.!?]+\s*$/) || ['.'])[0].trim(), words = part.replace(/[.!?]+\s*$/, '').trim().split(/\s+/);
+    const kept = words.map((w) => { const plain = w.toLowerCase().replace(/[^a-z'-]/g, ''), swap = SMALL[plain]; return swap === undefined ? w.replace(/,$/, '') : swap.replace('{me}', me); }).filter(Boolean);
+    const out = (kept.length ? kept : [words.reduce((a, b) => (b.length > a.length ? b : a), '')]).join(' ');
+    return out.charAt(0).toUpperCase() + out.slice(1) + (end.includes('!') ? '!' : end.includes('?') ? '?' : end.length > 1 ? '...' : '.');
+  }).join(' ');
+}
+// Each sentence said back to front, letter by letter.
+function backwards(text) {
+  return sentences(text).map((part) => {
+    const end = (part.match(/[.!?]+\s*$/) || [''])[0].trim(), body = [...part.replace(/[.!?]+\s*$/, '').trim()].reverse().join('').toLowerCase();
+    const tidy = body.replace(/ ,/g, ',').replace(/,(?=[^ ])/g, ', ');          // a comma still follows its word
+    return tidy.charAt(0).toUpperCase() + tidy.slice(1) + end;
+  }).join(' ');
+}
+// What a line becomes in the mouth of this kind of speaker.
+export function tongue(kin, text, name = 'Me') {
+  if (kin === 'skeleton') return backwards(text);
+  if (kin === 'orc') return telegraph(text, 'Me');
+  if (kin === 'goblin') return telegraph(text, name);
+  return text;
+}
+
 const ALWAYS_SAID = { tooHard: 1, retreat: 1, see: 1, treasure: 1 };      // even the quiet ones say these
 
 export class Narrator {
-  constructor(seed, voice) { this.rand = rng(seed * 7919 + 13); this.voice = VOICES[voice] ? voice : 'optimistic'; this.quietUntil = 0; this.last = {}; this.used = {}; this.seen = {}; }
+  // kin: what the speaker is, if not human (it changes how they talk). name: their name, which a goblin uses for itself.
+  constructor(seed, voice, kin = null, name = 'Me') { this.rand = rng(seed * 7919 + 13); this.voice = VOICES[voice] ? voice : 'optimistic'; this.kin = kin; this.name = name; this.quietUntil = 0; this.last = {}; this.used = {}; this.seen = {}; }
   // Returns a line for this moment, or null if staying quiet is better.
   line(kind, t, about) {
     const rule = RULES[kind] || {}, talk = VOICES[this.voice].talk;
@@ -219,15 +287,17 @@ export class Narrator {
     const chance = Math.min(1, (rule.chance ?? 1) * (rule.urgent && talk >= 0.5 ? 1 : talk) + (ALWAYS_SAID[kind] ? 1 : 0));
     if (this.rand() > chance) return null;
     const fromPool = (set) => { let p = set && set[kind]; if (p && !Array.isArray(p)) p = p[about] || p.any; return p && p.length ? p : null; };
-    const own = fromPool(VOICE_LINES[this.voice]), plain = fromPool(BARKS);
-    const pool = own && (!plain || this.rand() < 0.8) ? own : plain;          // mostly their own way of putting it
+    const own = fromPool(VOICE_LINES[this.voice]), plain = fromPool(BARKS), kin = fromPool(KIN_LINES[this.kin]);
+    const native = !!kin && this.rand() < 0.9;                                // an orc or goblin mostly uses its own people's lines
+    const pool = native ? kin : own && (!plain || this.rand() < 0.8) ? own : plain;          // otherwise mostly their own way of putting it
     if (!pool) return null;
     // work through every line of a pool before any is heard twice
     const tag = kind + ':' + (about || '');
     let left = pool.filter((s) => !(this.used[tag] || []).includes(s));
     if (!left.length) { this.used[tag] = []; left = pool; }
-    const text = left[Math.floor(this.rand() * left.length)];
-    (this.used[tag] ||= []).push(text);
+    const picked = left[Math.floor(this.rand() * left.length)];
+    (this.used[tag] ||= []).push(picked);
+    const text = native ? picked.replaceAll('{me}', this.name) : tongue(this.kin, picked, this.name);
     this.last[kind] = t; this.quietUntil = t + (PAUSE + text.length * 0.03) / Math.min(1.6, Math.max(0.6, talk));
     return text;
   }
@@ -239,8 +309,8 @@ export class Narrator {
     const opener = this.line('see', t, mobKind);
     if (!opener || mobKind === 'slimelet') return opener;
     const hints = WEAKNESS_LINES[weakness];
-    if (!hints) { const u = BARKS.unknown; return this.rand() < 0.4 ? opener + ' ' + u[Math.floor(this.rand() * u.length)] : opener; }
-    const pool = carries ? hints.fits : hints.lacks;
-    return opener + ' ' + pool[Math.floor(this.rand() * pool.length)];
+    const said = (list) => tongue(this.kin, list[Math.floor(this.rand() * list.length)], this.name).replaceAll('{me}', this.name);
+    if (!hints) return this.rand() < 0.4 ? opener + ' ' + said((KIN_LINES[this.kin] || {}).unknown || BARKS.unknown) : opener;
+    return opener + ' ' + said(carries ? hints.fits : hints.lacks);
   }
 }

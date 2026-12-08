@@ -5,6 +5,7 @@ import { Game, AWAY_CAP, MORALE, PLANS, shopList, moodOf } from '../src/game/sta
 import { DungeonRun, heroPower, MOBS } from '../src/sim/run.js';
 import { DUNGEONS, getLevel } from '../src/levels.js';
 import { makeFloor } from '../src/sim/gen.js';
+import { tongue } from '../src/sim/barks.js';
 
 let failed = 0;
 const check = (what, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${detail ? '  (' + detail + ')' : ''}`); };
@@ -135,6 +136,14 @@ for (const d of Object.values(DUNGEONS)) for (const fl of getLevel(d.id).floors)
 for (const shape of ['zigzag', 'stair', 'shaft', 'ring']) for (let s = 1; s <= 12; s++) { try { makeFloor({ seed: s * 91, shape, bands: 2, length: 44, flip: s % 2 === 0, creatures: ['slime', 'bat', 'beetle'], gather: 1, chests: 1, secret: true, webs: 1 }); } catch { builtAll = false; } }
 check('dungeons come in different shapes', shapes.size >= 5 && builtAll, [...shapes].join(', '));
 check('every creature has a weakness', Object.values(MOBS).every((m) => m.weak));
+
+// ── other tongues ──
+const said = (kin, name) => play(getLevel(1), { ...kitted, kin, name }, 9).seen.filter((e) => e.type === 'say').map((e) => e.text);
+const orcTalk = said('orc', 'Morg'), gobTalk = said('goblin', 'Snik'), boneTalk = said('skeleton', 'Clatter'), plainTalk = said(null, 'Wren');
+const smallWords = (lines) => lines.filter((l) => /(^|[^A-Za-z])(the|a|an|is|are|I|my)([^A-Za-z]|$)/.test(l)).length;
+check('orcs speak in clipped sentences, and say "Me"', orcTalk.length > 5 && smallWords(orcTalk) === 0 && smallWords(plainTalk) > 3 && tongue('orc', 'I cannot take much more.') === 'Me no can take much more.', orcTalk.slice(0, 3).join(' | '));
+check('goblins too, and call themselves by name', gobTalk.length > 5 && smallWords(gobTalk) === 0 && gobTalk.some((l) => l.includes('Snik')), gobTalk.slice(0, 3).join(' | '));
+check('skeletons say everything backwards', boneTalk.length > 5 && tongue('skeleton', 'Down we go.') === 'Og ew nwod.' && tongue('skeleton', tongue('skeleton', 'mind the rungs')) === 'Mind the rungs', boneTalk.slice(0, 2).join(' | '));
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

@@ -13,7 +13,7 @@ import { DUNGEONS, sizeFeel } from './levels.js';
 import { PITCHES, POSTER_STYLE, STRENGTHS } from './game/posters.js';
 import { ASSETS } from './assets.js';
 import { webDesk } from './webdesk.js';
-import { VOICE_LINES } from './sim/barks.js';
+import { VOICE_LINES, tongue } from './sim/barks.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import { Game, moodOf, moodWord, shopList, PLANS, planIndex, MORALE, LOOKS } from './game/state.js';
 import { heroStats, heroPower, MOBS } from './sim/run.js';
@@ -91,7 +91,10 @@ function makeActor(hero, arriving) {
   scene.add(sprite.group, shadow); actors.set(hero.id, a);
   return a;
 }
-function say(a, text) { a.line = { text, lines: wrapText(text, 120), age: 0, hold: Math.max(2.4, 1.2 + text.length * 0.06) }; }
+function say(a, words) {                        // in their own tongue: orcs and goblins clip it, skeletons say it backwards
+  const hero = state.heroes.find((h) => h.id === a.id), text = hero ? tongue(hero.kin, words, hero.name) : words;
+  a.line = { text, lines: wrapText(text, 120), age: 0, hold: Math.max(2.4, 1.2 + text.length * 0.06) };
+}
 function sync(first) {
   for (const hero of state.heroes) {
     const a = actors.get(hero.id) || makeActor(hero, !first);

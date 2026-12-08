@@ -52,7 +52,7 @@ export const MOBS = {
 export class DungeonRun {
   constructor(level, heroSave, seed = 1, opts = {}) {
     this.level = level;
-    this.rand = rng(seed); this.voice = new Narrator(seed, heroSave.voice);
+    this.rand = rng(seed); this.voice = new Narrator(seed, heroSave.voice, heroSave.kin || null, heroSave.name || 'Me');
     this.t = 0; this.events = []; this.finished = false; this.result = null; this.ending = null;
     this.allowNudges = opts.nudges !== false; this.nudgesUsed = 0; this.repeat = !!opts.repeat;
     this.timers = []; this.nextId = 1; this.clouds = [];
