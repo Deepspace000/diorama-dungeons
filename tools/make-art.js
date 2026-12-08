@@ -351,7 +351,7 @@ const SCARF = [
 // Each adventurer is put together from a head, a body and a pair of legs, then coloured.
 const HEADS = {
   plain:  ['..........', '..........', '...hHHh...', '..hhHHHh..', '.jhhhHHhh.', '.jhhhhsSS.', '.jhhseSeS.', '.jhdsSSSS.', '..jhsSSSs.', '...jdsss..'],
-  quiff:  ['..........', '....jhHHH.', '..jhhhHHHH', '.jhhhhHHHh', '.jhhhhhhh.', '.jhhjhsSS.', '.jhhseSeS.', '.jhjsSSSS.', '..jjsSSSd.', '...jdssd..'],        // a rock-and-roll pompadour, with sideburns
+  quiff:  ['.....hHHH.', '...jhHHHHH', '..jhhhHHHH', '.jhhhhhHHh', '.jhhhhhhh.', '.jhhjhsSS.', '.jhjseSeS.', '.jjjsSSSS.', '..jjsSSSd.', '...jdssd..'],        // a rock-and-roll pompadour, with sideburns
   frizz:  ['..hHhHhH..', '.HhHhHhHh.', 'hHhhHHHhHh', 'HhhhHHHhhH', 'hHhhhhsSSh', 'HhhhseSeS.', 'hHhdsSSSS.', 'HhhhsS&Ss.', 'hHhHdsss..', 'HhHhh.....'],        // a great cloud of frizz
   bald:   ['..........', '..........', '...sSSSs..', '..sSSSSSs.', '.dsSSSSSS.', '.dssSSSSS.', '.ddsseSeS.', '.ddssSSSS.', '..dshhHHHh', '...dsss...'],        // bald, with a moustache that arrives first
   pony:   ['..........', '..........', '...hHHh...', '..hhHHHh..', 'hhjhhHHhh.', 'hHjhhhsSS.', '.hjhseSeS.', 'h.jdsSSSS.', 'h..jsS&Ss.', 'hh.jdsss..'],
@@ -359,7 +359,7 @@ const HEADS = {
   hood:   ['..........', '....tTt...', '...tTTTt..', '..utTTTTt.', '.utTTTTTt.', '.utTtdsSt.', '.uttdeSeS.', '.uttddSSS.', '..utdsSSs.', '...udsss..'],
   old:    ['..........', '..........', '...sSSs...', '..sSSSSs..', '.hsSSSSSs.', '.HhsSHHSS.', '.hHsseSeS.', '.hHdsSSSS.', '..hHhHHHH.', '...hHHHHh.'],        // bald on top, brows like hedges, and a beard
   elf:    ['..........', '..........', '...hHHh...', '..hHHHHh..', '.jhHHHHhh.', '.jhhhhsSS.', 'sShhseSeS.', '.jShsSSSS.', '.jhhsS&Ss.', '.jh.dsss..'],        // a pointed ear through long straight hair
-  bob:    ['..........', '..........', '...hHHHh..', '..hHHHHHh.', '.jhhHHHHHh', '.jhhhhhhhS', '.jhhseSeS.', '.jhhsSSSS.', '.jjhsS&Ss.', '..jjdsss..'],
+  bob:    ['..........', '..........', '...hHHHh..', '..hHHHHHh.', '.jhhHHHHHh', '.jhhhHhSSS', '.jhhseSeS.', '.jhhsSSSS.', '.jjhsS&Ss.', '..jjdsss..'],
   beard:  ['..........', '..........', '...hHHh...', '..hhHHHh..', '.jhhhHHhh.', '.jhhhhsSS.', '.jhhseSeS.', '.jhhhSSSS.', '..jhHHHHH.', '...hHHHHh.'],
   orc:    ['..........', '....jh....', '...djhd...', '..dsSSSsd.', '.ddsSSSSs.', '.ddjjjjjS.', '.ddsseSeSs', '.dddsS*S*s', '..ddsSSSSS', '...ddsssS.'],        // heavy brow, heavy jaw, two tusks
   goblin: ['..........', '..........', 'S...sSs...', 'sS.sSSSs..', '.sSsSSSSs.', '..ssSSSSS.', '..dsseSeSs', '..ddsSSSSS', '...dsS*Ss.', '....dss...'],        // ears like sails and a nose to match
@@ -723,7 +723,7 @@ const CAST = [
   ['hero3', 'quiff',  { j: '#0e0e16', h: '#1e1e2e', H: '#3c3c5c', ...SKIN.tan, u: '#b8b4c4', t: '#e6e2ee', T: '#ffffff', q: '#8e2620', r: '#c93c2c', R: '#ee6a4e', p: '#a8a4b8', P: '#d6d2e0' }, { size: 1.04 }],
   ['hero4', 'orc',    { j: '#0e0e16', h: '#22222e', H: '#3a3a4c', ...SKIN.orc, u: '#4a3020', t: '#6f4830', T: '#8a5c38', q: '#3a3a44', r: '#5a5a66', R: '#7a7a88', p: '#3a2e26', P: '#5a4a3e' }, { torso: TORSO_BROAD, leg: LEG_THICK, size: 1.16 }],
   ['hero5', 'pony',   { j: '#a87424', h: '#d9a53a', H: '#f4d06a', ...SKIN.fair, u: '#1f3a7a', t: '#2f5ab8', T: '#5a8ae8', q: '#8a2a5a', r: '#c8407a', R: '#f070a0', p: '#2a2a3a', P: '#44445a' }, { torso: TORSO_SLIM, size: 0.94 }],
-  ['hero6', 'bald',   { j: '#15151f', h: '#2b2b3d', H: '#4b4b68', ...SKIN.brown, u: '#8a3a14', t: '#c85a1e', T: '#f08a3a', q: '#1f6a68', r: '#2fa09a', R: '#6ad8cc', p: '#4a3a52', P: '#6a5674' }, { torso: TORSO_BROAD, leg: LEG_THICK, size: 1.1, bare: true }],
+  ['hero6', 'bald',   { j: '#8a8a96', h: '#c9c9d6', H: '#f2f2fa', ...SKIN.brown, u: '#8a3a14', t: '#c85a1e', T: '#f08a3a', q: '#1f6a68', r: '#2fa09a', R: '#6ad8cc', p: '#4a3a52', P: '#6a5674' }, { torso: TORSO_BROAD, leg: LEG_THICK, size: 1.1, bare: true }],
   ['hero7', 'goblin', { ...SKIN.goblin, u: '#583690', t: '#7a4fb0', T: '#a07adf', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#3a2e26', P: '#5a4a3e' }, { leg: LEG_SHORT, size: 0.9, bare: true }],
   ['hero8', 'skull',  { ...SKIN.bone, u: '#a8a490', t: '#d8d4c0', T: '#f2f0e2', q: '#8e2620', r: '#c93c2c', R: '#ee6a4e', p: '#a8a490', P: '#d8d4c0' }, { torso: TORSO_RIBS, leg: LEG_BONE, size: 1.02, bare: true }],
   ['hero9', 'hood',   { ...SKIN.tan, u: '#123c44', t: '#1f6a68', T: '#2f8f8a', q: '#0c2a30', r: '#164850', R: '#1f6a68', p: '#22222e', P: '#3a3a4c' }, { torso: TORSO_SLIM, size: 0.98 }],

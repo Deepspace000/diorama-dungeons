@@ -56,7 +56,7 @@ export const DUNGEONS = {
   },
   // Always downhill: long stairs and sheer drops, first one way and then the other, with the odd shaft and hall between.
   5: {
-    id: 5, level: 1, name: 'Sporefall', par: 900, clearXp: 20, needs: 1, power: [9, 11], tough: 2.45, theme: 'spore',
+    id: 5, level: 1, name: 'Sporefall', par: 900, clearXp: 20, needs: 1, power: [8, 11], tough: 2.45, theme: 'spore',
     blurb: 'A crack in the hillside, breathing out slow green dust. It goes down a very long way.',
     build: () => floors(5100, 12, (i, last) => ({
       ...(i % 4 === 2 ? { shape: 'zigzag', lengths: [36, 28], entry: 0.5 } : i % 4 === 3 && !last ? { shape: 'shaft', ledges: 6, reach: 9 } : { shape: 'stair', length: last ? 52 : 48 + (i % 3) * 4, fall: 8 + (i % 3) * 2, drops: i % 2 ? 0.45 : 0.15 }), flip: i % 2 === 1,

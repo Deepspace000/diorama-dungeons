@@ -85,7 +85,7 @@ Each **dungeon is rated** with two numbers. Under the first, an adventurer will 
 | Mossback Burrow | 6-8 | x1.75 | long level halls | 1 or 2 in 10 | nearly always |
 | Dusk Gallery | 7-9 | x2.0 | a shaft with ledges | 2 in 10 | nearly always |
 | Spinner's Deep | 8-10 | x1.9 | loops round a middle room | 1 to 5 in 10 | 9 in 10 |
-| Sporefall | 9-11 | x2.45 | long stairs and drops | under half | 8 or 9 in 10 |
+| Sporefall | 8-11 | x2.45 | long stairs and drops | up to 3 in 10 | 8 in 10 |
 
 Every run also has a good or bad day behind it (each blow up to 14% stronger or weaker), so a dungeon near the edge of an adventurer's reach can go either way. That is what makes trying again worth it.
 
