@@ -155,11 +155,13 @@ On itch.io and the play copy.
 
 **Checked:** `npm test`; the card, a crushing blow and the opening box in the real window. Runs under way when the game updates will end differently.
 
-## Not released yet: loading screen, and the Windows warning
+## Version 0.0.8: loading screen, and the Windows warning
+
+On the play copy. Not yet uploaded to itch.io.
 
 - The game opens on its name, "Loading" and a bar with a number (`src/loading.js`). The number follows the files, the pictures and the town being built. If something cannot be fetched it says so.
 - `npm run itch` puts **READ ME FIRST - if Windows shows a warning.txt** beside the .exe (`tools/windows-warning.txt`). Windows shows its warning before the game can run, so the game cannot show a notice itself. Only a code-signing certificate reduces the warning.
-- **To do at release:** upload the Windows version to itch.io again (the self-updater does not bring the text file), and paste the steps into the page's install instructions.
+- **Still to do:** upload the Windows version to itch.io again (the self-updater does not bring the text file), and paste the steps into the page's install instructions.
 
 ## What was checked, and what was not
 
