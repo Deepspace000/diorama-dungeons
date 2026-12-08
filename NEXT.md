@@ -163,6 +163,17 @@ On the play copy. Not yet uploaded to itch.io.
 - `npm run itch` puts **READ ME FIRST - if Windows shows a warning.txt** beside the .exe (`tools/windows-warning.txt`). Windows shows its warning before the game can run, so the game cannot show a notice itself. Only a code-signing certificate reduces the warning.
 - **Still to do:** upload the Windows version to itch.io again (the self-updater does not bring the text file), and paste the steps into the page's install instructions.
 
+## Version 0.0.9
+
+On the play copy. Not yet uploaded to itch.io.
+
+- A white name over every adventurer in town. Someone pointed at or chosen has theirs in yellow on a dark strip.
+- Sending someone from the town opens the run small, docked at the side. **Watch** still opens it floating.
+- **Send again** works at once for anyone with more than 25% health (`AGAIN` in `src/game/state.js`), and shows the health they would go in with. Otherwise it is grey, "needs rest". What they had found waits at the dungeon's mouth (`hero.stash`) and comes home with the next load.
+- A red cross on every dialogue, and a click outside closes it (`Hud.panel` with `shut`). The box that asks for the first adventurer's name has none, as a name is needed.
+- "Rest" is now "Rest: to bed!".
+- The loading bar no longer keeps a slow computer waiting.
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.

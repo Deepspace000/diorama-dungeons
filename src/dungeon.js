@@ -268,6 +268,11 @@ window.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch') return;
   document.body.style.cursor = hud.hover(e.clientX, e.clientY) || overSecretWall(e.clientX, e.clientY) >= 0 ? 'pointer' : 'default';
 });
+function leave(how) {                                 // done with this run: its window closes, or the town opens
+  if (framed) window.parent.__closeFrame(window.frameElement);
+  else if (how === 'town') desk.town(params.has('intro'));
+  else if (window.desk) window.close(); else desk.town();
+}
 window.addEventListener('pointerdown', (e) => {
   const finger = e.pointerType === 'touch', before = hud.armed, hit = finger ? hud.tap(e.clientX, e.clientY) : hud.click(e.clientX, e.clientY);
   if (hit) sfx('click');
@@ -275,11 +280,12 @@ window.addEventListener('pointerdown', (e) => {
   hud.armed = null;
   if (finger && hit && /^pack:(equip|potion)/.test(hit) && before !== hit) { hud.armed = hit; return; }       // no pointer to hold over it: the first tap says what it is, the second uses it
   if (mode === 'hint') { if (hud.hint.age > 0.3) setOff(); return; }       // any click starts
-  if (hit === 'hintbox') { hud.hint = null; return; }
+  const off = hit ? null : hud.outside(e.clientX, e.clientY);              // a click outside a box closes it
+  if (hit === 'hintbox' || off === 'hintbox') { hud.hint = null; return; }
+  if (off && mode === 'report' && hud.report.age > 1.5) { sfx('click'); leave(off); return; }
   if (!hit && mode === 'report' && hud.report && hud.report.max) { const b = hud.report.bar, x = e.clientX / hud.zoom; pull = { y: e.clientY, bar: !!b && x >= b.x && x < b.x + b.w }; document.body.setPointerCapture(e.pointerId); return; }
   if (hit === 'again') again();
-  else if (hit === 'town') { if (framed) window.parent.__closeFrame(window.frameElement); else desk.town(params.has('intro')); }
-  else if (hit === 'close') { if (framed) window.parent.__closeFrame(window.frameElement); else if (window.desk) window.close(); else desk.town(); }
+  else if (hit === 'town' || hit === 'close') leave(hit);
   else if (hit && hit.startsWith('pack:')) nudge(hit.slice(5));       // a draught to drink, a weapon to take up, or the pack handed back to the adventurer
   else if (hit === 'retreat') nudge('retreat');
   else if (hit === 'nudges') { nudges = !nudges; if (run) run.allowNudges = nudges; if (desk) desk.setting('nudges', nudges); else { save.nudges = nudges; storeSave(); } }

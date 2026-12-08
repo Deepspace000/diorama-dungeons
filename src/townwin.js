@@ -312,7 +312,7 @@ class TownHud extends Hud {
   drawTown(dt, view) {
     const c = this.ctx, W = this.canvas.width, H = this.canvas.height, z = this.zoom, s = view.state, now = view.now;
     const at = (x, y, zz) => { const p = project(x, y, zz); return [Math.round(p[0] / z), Math.round(p[1] / z)]; };
-    this.time += dt; c.clearRect(0, 0, W, H); this.buttons = []; this.pot = view.pot;
+    this.time += dt; c.clearRect(0, 0, W, H); this.buttons = []; this.dialog = null; this.pot = view.pot;
 
     // name tags on places: the two that matter always, the rest when pointed at or chosen
     const tags = [];
@@ -338,12 +338,15 @@ class TownHud extends Hud {
       if (mark && !under) { const w2 = textWidth(mark[0]); c.fillStyle = mark[1]; c.fillRect(fx - 6, fy - 9 + bob, 13, 13); c.fillRect(fx - 1, fy + 4 + bob, 3, 2); c.fillStyle = 'rgba(16,10,32,0.95)'; c.fillRect(fx - 5, fy - 8 + bob, 11, 11); drawText(c, mark[0], Math.round(fx + 1 - w2 / 2), fy - 6 + bob, mark[1]); }
       if (f === view.hover || f === view.chosen) this.tag(f.name, fx, fy - 22, '#fff2a8');
     }
+    const potSite = place === 'inside' ? null : sitesNow().find((q) => q.id === 'pot'), pw0 = textWidth(`● ${view.pot}`) + 8; this.potTag = null;
+    if (potSite) { const [px0, py0] = at(potSite.at.x, potSite.at.y + 2.2, potSite.at.z); this.potTag = { x: px0 - pw0 / 2, y: py0, w: pw0 }; }
     // everyone's name over their head, so they can be told apart; yellow on a dark strip for whoever is pointed at or chosen
     const names = [], listW = 190, listH = 51 + s.heroes.length * 77;
     for (const a of [...actors.values()].filter((q) => q.shown).map((q) => [q, at(q.sx, 2.1, q.sz)]).sort((p, q) => q[1][1] - p[1][1])) {
       const [who, [nx, ny]] = a, hero = s.heroes.find((h) => h.id === who.id); if (!hero) continue;
       const lit = who === hoverWho || (view.chosen && view.chosen.id === 'person' && view.chosen.heroId === who.id), w = textWidth(hero.name), x = Math.round(nx - w / 2);
       let y = ny - 9; for (let again = true; again;) { again = false; for (const n of names) if (x < n.x + n.w + 3 && x + w + 3 > n.x && Math.abs(y - n.y) < 9) { y = n.y - 9; again = true; } }      // people standing close: one name above the other
+      if (this.potTag && Math.abs(y - this.potTag.y) < 11 && x < this.potTag.x + this.potTag.w && x + w > this.potTag.x) y = this.potTag.y - 12;      // clear of the number over the pot
       names.push({ x, y, w }); who.nameY = y;
       if (x < listW && y < listH) continue;                  // behind the list of adventurers
       if (lit) this.tag(hero.name, nx, y, '#fff2a8'); else drawText(c, hero.name, x, y, '#ffffff');
@@ -407,7 +410,7 @@ class TownHud extends Hud {
     // news from while the game was closed
     if (s.away.length) {
       const w = 230, h = 44 + s.away.length * 22, x = Math.round((W - w) / 2), yy = Math.round((H - h) / 2) - 10;
-      this.panel(x, yy, w, h);
+      this.panel(x, yy, w, h, 'awayok');
       drawText(c, 'While you were away', x + Math.round((w - textWidth('While you were away')) / 2), yy + 10, '#3d2c22', 1, false);
       s.away.forEach((a, i) => {
         const trips = a.trips > 1 ? `${a.trips} trips` : 'one trip', best = a.best ? `, best grade ${a.best}` : '';
@@ -417,7 +420,7 @@ class TownHud extends Hud {
       this.button('awayok', 'Good', x + Math.round((w - 32) / 2), yy + h - 17, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
     } else if (s.settings.notify === null && !(view.chosen && ['sheet', 'shop', 'quests', 'where', 'board'].includes(view.chosen.id)) && s.heroes.length && window.desk && window.desk.state) {
       const w = 222, x = W - w - 8, yy = 26;
-      this.panel(x, yy, w, 42);
+      this.panel(x, yy, w, 42); this.cross('notify:no', x + w, yy);
       drawText(c, 'Tell you when adventurers come home?', x + 8, yy + 8, '#3d2c22', 1, false);
       const bw = this.button('notify:yes', 'Yes, notify me', x + 8, yy + 23, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
       this.button('notify:no', 'No', x + 14 + bw, yy + 23, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
@@ -469,7 +472,7 @@ class TownHud extends Hud {
     const others = s.heroes.filter((q) => q.id !== hero.id && free(q, now)), going = (site.with || []).filter((id) => others.some((q) => q.id === id)), crew = [hero, ...going.map((id) => s.heroes.find((q) => q.id === id))];
     const row = others.length ? 15 : 0, w = Math.min(310, W - 12), h = 59 + row + list.length * 24, x = Math.round((W - w) / 2), y = Math.max(4, H - h - 10);
     const mine = crew.length > 1 ? partyPower(crew.map((q) => ({ ...q, mood: moodOf(q) }))) : powerOf(hero), dark = { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' };
-    this.panel(x, y, w, h);
+    this.panel(x, y, w, h, 'closecard');
     drawText(c, crew.length > 1 ? `Where should ${hero.name} lead them?` : `Where should ${hero.name} go?`, x + 10, y + 8, '#3d2c22', 1, false);
     const own = crew.length > 1 ? `Party power: ${mine}` : `${hero.name}'s power: ${mine}`; drawText(c, own, x + w - 10 - textWidth(own), y + 8, '#b8322a', 1, false);
     if (others.length) {                               // anyone else at a loose end can go along
@@ -507,7 +510,7 @@ class TownHud extends Hud {
     const leftH = 12 + 10 + (mood ? 10 : 0) + 3 + styleLines.length * 10 + 4 + 11 + 16 + 13 + (Math.ceil(pack.slots / 12) - 1) * 13 + armsShown.length * 14 + (arms.length > 5 ? 10 : 0) + (hero.potions ? 13 : 0) + lore.length * 10, shopH = 13 + 9 * 20 + 14 + (open.length > 3 ? 2 : 1) * 16, ordersH = 54;
     const h = Math.min(H - 6, 44 + (two ? Math.max(leftH, shopH) : leftH + 8 + shopH) + ordersH), x = Math.round((W - w) / 2), y = Math.max(3, Math.round((H - h) / 2)), by = y + h - 47;
     c.fillStyle = 'rgba(8,4,16,0.5)'; c.fillRect(0, 0, W, H);
-    this.panel(x, y, w, h);
+    this.panel(x, y, w, h, 'closecard');
     drawText(c, hero.name, x + 10, y + 9, ink, 2, false);
     drawText(c, `Level ${hero.level}` + (KIN[hero.kin] ? ` ${KIN[hero.kin].label}` : '') + (hero.last || hero === s.heroes[0] ? `  ${hero.voice}` : '') + (hero.runId ? '  (out on a run)' : hero.haul ? '  (on the way home)' : ''), x + 10, y + 27, faint, 1, false);
     // their power, stamped in the corner, and their face beside it
@@ -582,7 +585,7 @@ class TownHud extends Hud {
       const pw = Math.min(240, w - 16), px2 = Math.round(x + (w - pw) / 2);
       if (!about) {
         const ph = 34 + todo.length * 15 + 24, py = Math.max(y + 2, Math.round(y + (h - ph) / 2));
-        this.panel(px2, py, pw, ph);
+        this.panel(px2, py, pw, ph, 'asknot');
         drawText(c, `Time off for ${hero.name}`, px2 + Math.round((pw - textWidth(`Time off for ${hero.name}`)) / 2), py + 10, ink, 1, false);
         todo.forEach(([id, A], i) => {
           const ry2 = py + 28 + i * 15, price = A.cost ? `${A.cost} ●` : 'free';
@@ -592,7 +595,7 @@ class TownHud extends Hud {
         this.button('asknot', 'Back', px2 + Math.round((pw - textWidth('Back') - 8) / 2), py + ph - 19, dark);
       } else {
         const lines = about.lines.flatMap((l) => wrapText(l, pw - 30).map((t, i) => [i ? '  ' + t : t, i === 0])), ph = 34 + lines.length * 10 + 24, py = Math.max(y + 2, Math.round(y + (h - ph) / 2));
-        this.panel(px2, py, pw, ph);
+        this.panel(px2, py, pw, ph, 'asknot');
         drawText(c, about.title, px2 + Math.round((pw - textWidth(about.title)) / 2), py + 10, ink, 1, false);
         lines.forEach(([t, first], i) => { if (first) { c.fillStyle = faint; c.fillRect(px2 + 12, py + 31 + i * 10, 3, 3); } drawText(c, t, px2 + 20, py + 28 + i * 10, ink, 1, false); });
         const total = textWidth(about.yes) + textWidth('Not now') + 16 + 8; let bx2 = px2 + Math.round((pw - total) / 2);
@@ -625,7 +628,7 @@ class TownHud extends Hud {
     const rows = Math.ceil((pages > 1 ? per : all.length) / cols), h = top + rows * cellH + foot, x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2));
     this.buttons = [];                                  // the list of adventurers behind the counter is out of reach
     c.fillStyle = 'rgba(8,4,16,0.5)'; c.fillRect(0, 0, W, H);
-    this.panel(x, y, w, h);
+    this.panel(x, y, w, h, 'closeshop');
     // the shopkeeper, and what they have to say
     const face = keepers[site.shop]; c.fillStyle = '#4a3550'; c.fillRect(x + 8, y + 8, 32, 33); c.fillStyle = '#6a4a5a'; c.fillRect(x + 8, y + 8, 32, 14);
     if (face && face.complete) { c.save(); c.beginPath(); c.rect(x + 8, y + 8, 32, 33); c.clip(); c.imageSmoothingEnabled = false; c.drawImage(face, (Math.floor(this.time * 1.5) % 2) * 32, 0, 32, 32, x + 2, y + 5, 48, 48); c.restore(); }
@@ -675,7 +678,7 @@ class TownHud extends Hud {
     if (site.top === undefined) { const a = actors.get(hero.id), p = a && a.shown ? project(a.sx, 0.9, a.sz) : null; site.top = !!p && p[1] / this.zoom > H - h - 24 && Math.abs(p[0] / this.zoom - W / 2) < w / 2 + 10; }      // not on top of the one it is about
     const y = site.top ? 24 : H - h - 8;
     const d = doingNow(hero, now), away = !!hero.runId, busy = !!d && d.what !== 'rest', mood = moodOf(hero), full = heroStats(hero.level, hero.traits, kitOf(hero), mood).hpMax, hp = Math.round(full * (hero.health ?? 1));
-    this.panel(x, y, w, h);
+    this.panel(x, y, w, h, 'closecard');
     if (face && face.complete) { c.imageSmoothingEnabled = false; c.drawImage(face, 0, 0, 32, 32, x + 8, y + 7, 32, 32); }
     drawText(c, hero.name, x + 44, y + 9, ink, 2, false);
     drawText(c, `Level ${hero.level}` + (KIN[hero.kin] ? ` ${KIN[hero.kin].label}` : '') + (hero.last || hero === s.heroes[0] ? `  ${hero.voice}` : ''), x + 44, y + 28, faint, 1, false);
@@ -697,7 +700,6 @@ class TownHud extends Hud {
     put(`reward:${hero.id}`, `Reward ${REWARD.cost} ●`, !away && !(wait > 0) && s.gold >= REWARD.cost && hero.morale < 99.5);
     put(`shop:${shopsOpen(s.built || { tavern: true }).find((id) => id !== 'tavern') || 'tavern'}:${hero.id}:person`, 'Shop', true);
     if (away) put(`watch:${hero.runId}`, 'Watch', true); else put(`pick:${hero.id}`, 'Send', free(hero, now));
-    this.button('closecard', 'x', right - textWidth('x') - 8, y + 24, dark);
     this.buttons.push({ id: 'nothing', x, y, w, h });
   }
   // The notice board: a poster for each adventurer looking for work.
@@ -714,6 +716,7 @@ class TownHud extends Hud {
     const note = s.newFaces ? `Town score ${s.score}: word has got round, and new faces have turned up.` : s.heroes.length >= s.hire.beds ? `No free bed: the tavern sleeps ${s.hire.beds}.` + (s.hire.beds < 5 ? ' A loft would add two.' : '') : 'Read them closely. A poster says a lot about its owner.';
     drawText(c, note, Math.round((W - textWidth(note)) / 2), y0 - 12, '#f4f0ff');
     this.button('closecard', 'Back', Math.round((W - 34) / 2), y0 + ph + 22);
+    this.dialog = { id: 'closecard', x: x0, y: y0, w: total, h: ph + 20 }; this.cross('closecard', x0 + total, y0);
   }
   poster(o, x, y, w, h, s) {
     const c = this.ctx, st = POSTER_STYLE[o.voice] || POSTER_STYLE.quiet, pitch = (PITCHES[o.voice] || PITCHES.quiet)[o.pitch % 2];
@@ -780,7 +783,7 @@ class TownHud extends Hud {
     }
     const rows = [[]]; let across = 10; for (const b of buttons) { const bw = textWidth(b[1]) + 13; if (across + bw > w - 6) { rows.push([]); across = 10; } rows[rows.length - 1].push([...b, across]); across += bw; }
     const h = Math.max(64, 28 + lines.length * 10 + (buttons.length ? rows.length * 16 + 2 : 2)), x = Math.round((W - w) / 2), y = H - h - 8;
-    this.panel(x, y, w, h); drawText(c, q && !site.thanked ? `${G.name}: ${q.title}` : G.name, x + 10, y + 8, '#a8641a', 1, false);
+    this.panel(x, y, w, h, 'closecard'); drawText(c, q && !site.thanked ? `${G.name}: ${q.title}` : G.name, x + 10, y + 8, '#a8641a', 1, false);
     const icon = q && !site.thanked ? (q.icon.startsWith('who:') ? null : q.icon) : null; c.fillStyle = '#d6c8a6'; c.fillRect(x + w - 46, y + 20, 36, 36); c.fillStyle = '#b9a67e'; c.fillRect(x + w - 46, y + 20, 36, 1);
     if (icon) { const n = goodsMeta.ids.indexOf(icon), k = goodsMeta.size; if (n >= 0) { c.imageSmoothingEnabled = false; c.drawImage(goodsImg, n * k, 0, k, k, x + w - 46, y + 20, 36, 36); } }
     else { const img = folkImg[q && q.icon.startsWith('who:') && !site.thanked ? q.icon.slice(4) : G.sprite]; if (img && img.complete) { c.imageSmoothingEnabled = false; c.drawImage(img, 0, 0, 32, 32, x + w - 44, y + 22, 32, 32); } }
@@ -792,7 +795,7 @@ class TownHud extends Hud {
   questList(s, now, W, H) {
     const c = this.ctx, ink = '#3d2c22', soft = '#7a5a3a', dark = { fill: ink, edge: '#8a744e', color: '#f6f0df' }, w = Math.min(320, W - 8), active = s.quests.active.filter((e) => QUESTS[e.id]), asking = Object.keys(GIVERS).filter((id) => askOf(id, s.quests, s.found, now).state === 'offer');
     const shown = asking.slice(0, Math.max(2, Math.floor((H - 120 - active.length * 25) / 14))), h = 60 + Math.max(1, active.length) * 25 + (shown.length ? 14 + shown.length * 14 : 0) + (asking.length > shown.length ? 10 : 0), x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2));
-    this.panel(x, y, w, h); drawText(c, `Quests under way: ${active.length} of ${QUESTS_AT_ONCE}`, x + 10, y + 8, ink, 1, false); this.button('closecard', 'x', x + w - 22, y + 5, dark);
+    this.panel(x, y, w, h, 'closecard'); drawText(c, `Quests under way: ${active.length} of ${QUESTS_AT_ONCE}`, x + 10, y + 8, ink, 1, false);
     let yy = y + 24; if (!active.length) { drawText(c, 'None. Look for people with a yellow mark over them.', x + 10, yy, soft, 1, false); yy += 25; }
     for (const e of active) {
       const q = QUESTS[e.id], done = e.got >= q.n, out = s.runs.some((r) => (r.quests || []).some((k) => k.id === e.id)); if (!q.icon.startsWith('who:')) drawGoods(c, q.icon, x + 8, yy - 1);
@@ -857,7 +860,7 @@ class TownHud extends Hud {
     for (const q of who || []) { const label = `${q.name} (${powerOf(q)})`, lw = textWidth(label) + 8; if (across + lw > w - 8) { across = 10; down++; } picks.push([q, label, across, down]); across += lw + 3; }
     const whoH = who ? 13 + (down + 1) * 15 + after.length * 10 + 3 : 0;
     const lvH = levels ? 17 : 0, h = 26 + lines.length * 10 + lvH + whoH + (buttons.length ? 20 : 4), x = Math.round((W - w) / 2), y = H - h - 10;
-    this.panel(x, y, w, h);
+    this.panel(x, y, w, h, 'closecard');
     if (who) {
       const wy = y + 24 + lines.length * 10 + lvH; drawText(c, 'Who goes?', x + 10, wy, '#3d2c22', 1, false);
       for (const [q, label, dx, row] of picks) this.button(`with:${q.id}`, label, x + dx, wy + 10 + row * 15, crew.includes(q) ? { fill: '#3d7a3a', edge: '#b6f08a', color: '#f6fff0' } : { fill: '#cbbd98', edge: '#8a744e', color: '#3d2c22', flat: true });
@@ -910,7 +913,10 @@ window.addEventListener('pointerdown', async (e) => {
   if (e.pointerType === 'touch' && !e.isPrimary) return;             // the second finger of two
   const hit = e.pointerType === 'touch' ? hud.tap(e.clientX, e.clientY) : hud.click(e.clientX, e.clientY);
   if (!hit) { drag = { x: e.clientX, y: e.clientY, px: pan.x, pz: pan.z, moved: false }; return; }
-  if (hit === 'nothing') return;                                   // the parchment itself: not the town behind it
+  if (hit === 'nothing') { const off = hud.outside(e.clientX, e.clientY); if (off) press(off); return; }      // the parchment itself, not the town behind it; but beside a box on top of it closes that box
+  press(hit);
+});
+async function press(hit) {
   sfx('click');
   const parts = hit.split(':'), [what, a, b] = parts;
   if (what === 'sheet') chosen = { id: 'sheet', name: 'Kit', heroId: Number(a), at: town.sites[0].at };
@@ -966,9 +972,11 @@ window.addEventListener('pointerdown', async (e) => {
   else if (what === 'page') { if (chosen) chosen.page = Number(a); }
   else if (what === 'outside') go('outside');
   else if (what === 'menu') desk.title();
-});
+}
 window.addEventListener('pointerup', (e) => {
-  if (drag && !drag.moved) {
+  const off = drag && !drag.moved && hud.outside(e.clientX, e.clientY), big = state.away.length || (chosen && ['sheet', 'shop', 'quests', 'where', 'board'].includes(chosen.id));
+  if (off && big) press(off);                                        // a click outside a big window only closes it; with a small card up it may also pick the next place or person
+  else if (drag && !drag.moved) {
     const who = actorUnder(e.clientX, e.clientY), s = who ? null : siteUnder(e.clientX, e.clientY);
     if (who) { chosen = chosen && chosen.id === 'person' && chosen.heroId === who.id ? null : person(who.id); sfx('click'); }
     else if (s && s.id === 'tavern') go('inside'); else if (s && s.id === 'door') go('outside');       // through the door, either way

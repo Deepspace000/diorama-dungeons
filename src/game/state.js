@@ -75,7 +75,7 @@ export function moraleChange(hero, result, firstClear) {
 // ── what to do when a run goes badly, with nobody there to ask ──
 // Rest, any pastime the town has a building for, or patch up and go straight back for a while.
 export function plansFor(built = { tavern: true }) {
-  const out = [{ fall: 'rest', label: 'Rest', hint: 'To bed until their spirits are back.' }];
+  const out = [{ fall: 'rest', label: 'Rest: to bed!', hint: 'To bed until their spirits are back.' }];
   for (const [id, A] of Object.entries(ACTIVITIES)) if (id !== 'rest' && !A.company && built[A.at]) out.push({ fall: 'do', activity: id, label: A.name, hint: `${A.name}${A.cost ? ` (${A.cost} gold)` : ''}, then wait for you.` });
   for (const [minutes, words] of [[15, '15 min'], [60, '1 hour'], [240, '4 hours']]) out.push({ fall: 'retry', minutes, label: `Try again for ${words}`, hint: `Patch up and go straight back, for ${words === '15 min' ? 'a quarter of an hour' : words === '1 hour' ? 'an hour' : 'four hours'}.` });
   return out;
