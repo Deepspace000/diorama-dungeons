@@ -2,7 +2,7 @@
 
 An idle game for Windows: send adventurers into pocket-sized dungeons, get their runs graded, and build a town from a tiny tavern.
 
-This build has **the first dungeon and the town**. On first launch you name an adventurer and watch them through Glowcap Hollow. After the report card they arrive at the tavern, and from then on the game opens on the town.
+This build has **the town and the five dungeons of the first area**. On first launch you name an adventurer and watch them through Glowcap Hollow. After the report card they arrive at the tavern, and from then on the game opens on the town.
 
 ## Run it
 
@@ -11,51 +11,75 @@ npm install
 npm start
 ```
 
+To play it in a browser instead, run `npm run serve` and open <http://localhost:5179/>. There, a dungeon run opens in a frame that floats over the town: drag it by its bar, pull its corner to resize it.
+
+## How it plays
+
+**An adventurer rarely gets through a dungeon on the first go.** Every adventurer has a *power* number and every dungeon a rating such as 6-8: under the first number they will almost surely be carried home, at the second they should manage. A newcomer has power 5.
+
+| | |
+|---|---|
+| **Kit** | Sharpening (+1 attack), a padded jerkin (+6 health) and a buckler (+1 defence) are bought a step at a time from the innkeeper's shelf. Their level limits how many steps. |
+| **Weapons** | Sword (slash), club (bash), spear (stab). Creatures are weak to one kind of blow and may shrug off another. |
+| **Knowledge** | An adventurer learns what hurts a creature by beating it (three of a kind, or one meeting with a boss), and from then on takes up the right weapon if they carry it. Until then they find out by trial. |
+| **Pack** | Everything carried takes a slot: each weapon, each healing draught, coins (40 to a slot), gems and finds. They start with a three-slot belt pouch. What does not fit is left behind. |
+| **Morale** | A fall knocks it down; rest, a drink and winning mend it. Low morale weakens them until they are steady again. Worn out, they will not go at all. |
+| **Plan** | What they do after a fall with nobody watching: rest, have a drink, or patch up and try again for 15 minutes, an hour or four. |
+| **Style** | Brisk, plodding, fussy, overthinker, reckless, dreamy or steady. It changes how fast they get through a dungeon and what it costs them. |
+| **Kind** | Most are human; there are also an orc, a goblin, a skeleton and one of the restless dead, each with a small quirk. |
+
 **The town window** is the hub.
 
 | Control | What it does |
 |---|---|
 | Mouse wheel, drag | Zoom and slide the view |
-| Click the tavern | Go inside: a cutaway room with the fire, the bar and whoever is at home. The notice board and the innkeeper hire a second adventurer (80 gold) |
-| Click the cave, or **Send** | Send an adventurer in. Each run opens in its own window |
+| Click the tavern | Go inside. The notice board has a poster for each adventurer looking for work |
+| Click a cave, or **Send** | Send an adventurer in. Each run opens in its own window |
+| **Kit** | The adventurer's sheet: power, morale, pack, weapons, the shop, what they know, and their plan |
 | **Watch** | Reopen the window for a run in progress |
-| **Repeat** | A standing order: rest a moment, then go out again, until switched off or beaten |
+| **Repeat** | A standing order: after a win, rest a moment and go out again |
 
 **A dungeon window** shows one run. It can be closed at any time: the run carries on, and carries on while the game itself is closed (up to 8 hours).
 
 | Control | What it does |
 |---|---|
 | Mouse wheel | Zoom between the whole cross-section and a close view of the adventurer |
+| Click a weapon or draught in the pack | Take that weapon in hand, or drink. **auto / by hand** says who manages the pack |
 | Click the cracked wall | Nudge the adventurer to look at it (there is a secret behind it) |
 | **Call back** | Cancel the run and bring the adventurer home |
 | **Nudges on/off** | Off is pure idle: no help from you, and a small bonus on the report card |
 | **M** | Sound on or off |
 
+The small map in the corner fills in as they explore, with the floors already behind them stacked above it.
+
 Progress is saved in `.diorama-dungeons/save.json` in your home folder. Delete that file to start over.
 
 ## How it is put together
 
-A run is never played by the window that shows it. It is fully decided by its level, the adventurer, a seed and any nudges, so its state at any moment can be worked out from the time it started. The desktop shell keeps the game and the list of runs; windows only show them.
+A run is never played by the window that shows it. It is fully decided by its level, the adventurer, a seed and any nudges, so its state at any moment can be worked out from the time it started. What adventurers do between runs is worked out from the clock in the same way. The desktop shell keeps the game; windows only show it.
 
 | Path | What it is |
 |---|---|
 | `main.js`, `preload.js` | The desktop shell (Electron): keeps and saves the game, opens the town and run windows, sends notices. |
-| `src/game/state.js` | The game outside a run: adventurers, hiring, sending, rewards, runs finishing while away. |
-| `src/sim/run.js` | One run: the adventurer, the creatures, fights, levels, grading. |
+| `src/webdesk.js`, `src/index.html` | The same game kept in the browser, for playing without the desktop shell. |
+| `src/game/state.js` | The game outside a run: adventurers, hiring, the shop, sending, rewards, morale, plans, runs finishing while away. |
+| `src/sim/run.js` | One run: the adventurer, the creatures, fights, the pack, what they learn, grading. |
+| `src/sim/gear.js` | Weapons, packs, kit, working styles, the cast of looks and kinds. |
+| `src/sim/gen.js` | Builds a floor from a recipe, in one of four shapes: halls joined by ladders, long stairs, a shaft with ledges, a loop round a middle room. |
 | `src/sim/grid.js` | The dungeon as a grid of blocks, and route-finding through it. |
 | `src/sim/barks.js` | What adventurers say: lines by moment, ten kinds of talker, and the rules that keep it from repeating. |
-| `src/level1.js`, `src/levels.js` | The layout of dungeon 1, and the list of dungeons. |
+| `src/level1.js`, `src/levels.js` | The hand-made first dungeon, and the list of dungeons with their ratings. |
+| `src/themes.js` | What each kind of dungeon looks like: stone, brick shapes, carved signs, statues, growths, webs, mist, wet patches, light through the roof. |
 | `src/dungeon.js`, `src/view.js`, `src/world.js` | A dungeon window: the scene built from the layout, and the sprites and effects that follow the run. |
-| `src/townwin.js`, `src/town.js`, `src/tavern.js` | The town window: the island, the inside of the tavern, the roster. |
-| `src/hud.js` | Pixel font, stat block, speech bubbles, report card. |
-| `src/post.js` | The lens: tilt-shift blur, glow, colour grading. |
-| `src/audio.js` | Sound effects, made from tones and noise, and the music slots. |
+| `src/townwin.js`, `src/town.js`, `src/tavern.js` | The town window: the wooded island, the inside of the tavern, the roster, the sheet. |
+| `src/hud.js` | Pixel font, stat block, pack bar, minimap, speech bubbles, report card. |
+| `src/atlas.html` | A reference page: every floor of every dungeon drawn as a map, and every creature. |
 | `tools/make-art.js` | Draws every texture and sprite in code and writes the PNG files in `assets/`. |
-| `docs/progression.md` | How long levels and areas take. |
+| `docs/progression.md` | How long levels and areas take, and how power and ratings are set. |
 
 ## Art and music
 
-All art is generated by `npm run art` and saved as ordinary PNG files in `assets/`. Any of them can be repainted or replaced by hand. Sprites and stone share one scale: 16 pixels to a block.
+All art is generated by `npm run art` and saved as ordinary PNG files in `assets/`. Any of them can be repainted or replaced by hand. Sprites and stone share one scale: 16 pixels to a block. Adventurers are put together from a head, a body and a pair of legs; `tools/_preview/cast.png` shows them all.
 
 Music is not generated. Put your own tracks in `assets/music/` under the names listed in the README there.
 
@@ -65,6 +89,13 @@ Music is not generated. Put your own tracks in `assets/music/` under the names l
 npm test
 ```
 
-plays ten runs with no graphics and prints the outcome of each, then checks hiring, sending, nudges, away-time and old saves. `node tools/sim-test.mjs 3 -v` prints every event of one run.
+plays every dungeon with no graphics, then checks hiring, the shop, packs, knowledge, morale, plans, away-time and old saves.
 
-`npm run serve` serves the pages at <http://localhost:5179/> for viewing in a browser while developing: `/src/dungeon.html?ff=30` jumps 30 seconds into a stand-alone run, `/src/town.html` shows a sample town.
+| Command | What it does |
+|---|---|
+| `node tools/sim-test.mjs 3 7 -v` | Dungeon 3, seed 7, every event. Add `bare` for a newcomer with no kit, `map` to print the floors |
+| `node tools/calibrate.mjs 2 30` | How often each strength of adventurer gets through dungeon 2, over 30 runs. This is what the ratings are set from |
+| `node tools/shape-test.mjs ring` | Prints a floor of one shape as text |
+| `npx electron . --shots=_shots/x --save=fixture.json` | Opens the game on a saved fixture, takes a picture of every window, and quits |
+
+In a browser, `/src/dungeon.html?solo=1&dungeon=4&ff=30&kit=2,2,2&weapons=sword,club&slots=8&knows=all` jumps 30 seconds into a stand-alone run with a chosen adventurer, and `/src/town.html?slot=test` keeps a separate test game.

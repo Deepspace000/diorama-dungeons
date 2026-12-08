@@ -9,14 +9,13 @@
 import { DungeonRun, TICK, heroStats, heroPower } from '../sim/run.js';
 import { DUNGEONS, getLevel } from '../levels.js';
 import { VOICES } from '../sim/barks.js';
-import { WEAPONS, PACKS, KIT, POTION, STYLES, kitCap } from '../sim/gear.js';
+import { WEAPONS, PACKS, KIT, POTION, STYLES, CAST, NAMES, KIN, kitCap } from '../sim/gear.js';
 
 export const HIRE_COST = 80;               // a typical price; each poster names its own
-export const LOOKS = 6;                    // how many different-looking adventurers there are sprites for
+export const LOOKS = CAST.length - 1;      // how many different-looking adventurers there are sprites for
 export const BEDS = 2;                       // a tiny tavern sleeps two
 export const AWAY_CAP = 8 * 3600;            // runs make at most this many seconds of progress while the game is closed
 const PATCH_UP = 90;                         // seconds of bandaging after being carried home
-const NAMES = ['Bram', 'Odile', 'Fenn', 'Marigold', 'Tobin', 'Sable', 'Quill', 'Hester', 'Rook', 'Ansel', 'Pim', 'Vesper'];
 const TRAITS = ['Kind', 'Curious', 'Hasty', 'Sturdy'];
 const FAME = { S: 5, A: 4, B: 3, C: 2, D: 1 };
 const REST_BETWEEN_REPEATS = 8;              // seconds at the tavern before going out again on a standing order
@@ -42,7 +41,7 @@ export function moodOf(hero) { const m = hero.morale ?? MORALE.start; return m <
 export function moodWord(hero) { const m = hero.morale ?? MORALE.start; return m < MORALE.spent ? 'Worn out' : hero.shaken ? 'Shaken' : m >= MORALE.well ? 'High spirits' : m >= MORALE.steady ? 'Steady' : 'Uneasy'; }
 // How a run's ending moves morale.
 export function moraleChange(hero, result, firstClear) {
-  if (result.kind === 'failed') return Math.round(MORALE.fall * (FALL_FEEL[hero.voice] ?? 1) * ((STYLES[hero.style] || {}).fallFeel ?? 1));
+  if (result.kind === 'failed') return Math.round(MORALE.fall * (FALL_FEEL[hero.voice] ?? 1) * ((STYLES[hero.style] || {}).fallFeel ?? 1) * ((KIN[hero.kin] || {}).fallFeel ?? 1));
   if (result.kind === 'retreat') return MORALE.calledBack;
   return (firstClear ? MORALE.firstClear : MORALE.win) + (result.hero.levelsGained > 0 ? MORALE.levelUp : 0);
 }
@@ -107,6 +106,7 @@ export class Game {
   // Give an adventurer from an older save everything a newer one has.
   static fit(h, now) {
     if (!VOICES[h.voice]) h.voice = VOICE_NAMES[nameNumber(h.name) % VOICE_NAMES.length];
+    h.kin ??= (CAST[h.look] || {}).kin || null;
     if (!STYLES[h.style]) h.style = STYLE_NAMES[nameNumber(h.name + ' at work') % STYLE_NAMES.length];
     h.kit ||= {}; h.owned ||= ['sword']; h.weapons ||= ['sword']; h.potions ||= 0; h.pack ||= 0; h.knows ||= {};
     h.morale ??= MORALE.start; h.moraleAt ??= now; h.shaken ??= false; h.plan ||= { fall: 'rest' }; h.auto ??= true;
@@ -141,11 +141,12 @@ export class Game {
     const pick = (list) => list[(k = (k * 31 + 7) % 9973) % list.length];
     const taken = (key) => [...this.heroes, ...this.offers].map((p) => p[key]);
     for (let guard = 0; this.offers.length < 3 && guard < 50; guard++) {
-      const names = NAMES.filter((n) => !taken('name').includes(n)), voices = VOICE_NAMES.filter((v) => !taken('voice').includes(v));
+      const voices = VOICE_NAMES.filter((v) => !taken('voice').includes(v));
       const looks = Array.from({ length: LOOKS - 1 }, (_, i) => i + 2).filter((l) => !taken('look').includes(l));      // the first look belongs to the adventurer you start with
-      const a = pick(TRAITS); let b = pick(TRAITS); while (b === a) b = pick(TRAITS);
+      const look = pick(looks.length ? looks : [2, 3, 4, 5, 6]), kin = KIN[CAST[look].kin], pool = NAMES[CAST[look].names], names = pool.filter((n) => !taken('name').includes(n));
+      let a = (kin && kin.trait) || pick(TRAITS), b = pick(TRAITS); while (b === a) b = pick(TRAITS);      // an orc is always sturdy, a goblin always quick
       const cost = 60 + ([a, b].includes('Sturdy') ? 15 : 0) + ([a, b].includes('Hasty') ? 15 : 0) + pick([0, 5, 10, 15]);
-      this.offers.push({ id: this.nextId++, name: pick(names.length ? names : NAMES), look: pick(looks.length ? looks : [2, 3, 4, 5, 6]), traits: [a, b], voice: pick(voices.length ? voices : VOICE_NAMES), style: pick(STYLE_NAMES), cost, pitch: pick([0, 1]) });
+      this.offers.push({ id: this.nextId++, name: pick(names.length ? names : pool), look, kin: CAST[look].kin || null, traits: [a, b], voice: pick(voices.length ? voices : VOICE_NAMES), style: pick(STYLE_NAMES), cost, pitch: pick([0, 1]) });
     }
   }
   canHire(offerId) {
@@ -234,7 +235,7 @@ export class Game {
       id: this.nextId++, heroId, levelId, seed: (Math.floor(now) % 1000003) + heroId * 7919, startedAt: now, nudges: [],
       repeat: !!this.clears[levelId],
       hero: {
-        name: hero.name, level: hero.level, xp: hero.xp, traits: hero.traits, look: hero.look, voice: hero.voice, style: hero.style, voiceKnown: !!hero.last || hero.id === this.heroes[0].id,
+        name: hero.name, level: hero.level, xp: hero.xp, traits: hero.traits, look: hero.look, voice: hero.voice, style: hero.style, kin: hero.kin, voiceKnown: !!hero.last || hero.id === this.heroes[0].id,
         kit: { ...hero.kit }, mood: moodOf(hero), weapons: [...hero.weapons], potions: hero.potions, slots: PACKS[hero.pack].slots, knows: { ...hero.knows }, auto: hero.auto,
       },
     };

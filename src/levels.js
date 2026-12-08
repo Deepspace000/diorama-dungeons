@@ -31,7 +31,7 @@ export const DUNGEONS = {
     build: () => floors(2100, 2, (i, last) => ({
       shape: 'zigzag', bands: 1, length: last ? 46 : 50, entry: last ? 0 : 0.42, flip: !last ? false : true, roof: 0,
       creatures: last ? ['slime', 'beetle', 'slime', 'beetle'] : ['slime', 'beetle', 'bat', 'slime', 'beetle'],
-      gather: 1, chests: last ? 0 : 1, fountain: last, secret: !last, glow: ['teal', 'violet'],
+      gather: 1, chests: last ? 0 : 1, fountain: last, secret: !last, glow: ['amber', 'teal', 'gold'], gems: ['amber', 'gold'],
     }), { kind: 'bossBeetle', name: 'Old Ironshell', gold: 80, materials: { glowcap: 2, 'beetle shell': 2 } }),
   },
   // Straight down: one long ladder with ledges off to either side.
@@ -41,7 +41,7 @@ export const DUNGEONS = {
     build: () => floors(3100, 4, (i, last) => ({
       shape: 'shaft', ledges: last ? 4 : 6 + (i % 2), reach: 8 + (i % 2), gap: 5, flip: i % 2 === 1,
       creatures: cycle(['bat', 'slime', 'bat', 'spider', 'beetle', 'bat'], last ? 4 : 5 + (i % 2), i * 2),
-      gather: 1 + (i % 2), chests: 1, fountain: i === 1 || last, rest: i === 2, cocoon: i === 1, secret: i === 2, glow: ['violet', 'pink'],
+      gather: 1 + (i % 2), chests: 1, fountain: i === 1 || last, rest: i === 2, cocoon: i === 1, secret: i === 2, glow: ['violet', 'ice', 'cyan'], gems: ['ice', 'violet'],
     }), { kind: 'bossBat', hangs: true, name: 'The Dusk Mother', gold: 150, materials: { 'crystal shard': 3, 'bat wing': 2 } }),
   },
   // Round and round: loops with a room at the heart, hung with web, and now and then a funnel.
@@ -51,7 +51,7 @@ export const DUNGEONS = {
     build: () => floors(4100, 8, (i, last) => ({
       ...(i % 3 === 2 && !last ? { shape: 'zigzag', lengths: i === 2 ? [28, 20, 12] : [12, 20, 28], entry: i === 2 ? 0 : 0.5 } : { shape: 'ring' }), flip: i % 2 === 1,
       creatures: cycle(['spider', 'slime', 'beetle', 'spider', 'bat', 'sporeling', 'spider'], last ? 4 : 5 + (i % 3 === 0 ? 1 : 0), i * 3),
-      gather: 1 + (i % 2), chests: 1, webs: 2 + (i % 3), fountain: i % 3 === 1 || last, rest: i % 3 === 2, cocoon: i === 2 || i === 4, secret: i === 3, glow: ['pink', 'teal', 'violet'],
+      gather: 1 + (i % 2), chests: 1, webs: 2 + (i % 3), fountain: i % 3 === 1 || last, rest: i % 3 === 2, cocoon: i === 2 || i === 4, secret: i === 3, glow: ['pink', 'magenta', 'violet'], gems: ['magenta', 'pink'],
     }), { kind: 'bossSpider', hangs: true, name: 'The Broodweaver', gold: 260, materials: { 'crystal shard': 4, 'spider silk': 3 } }),
   },
   // Always downhill: long stairs and sheer drops, first one way and then the other, with the odd shaft and hall between.
@@ -61,7 +61,7 @@ export const DUNGEONS = {
     build: () => floors(5100, 12, (i, last) => ({
       ...(i % 4 === 2 ? { shape: 'zigzag', lengths: [36, 28], entry: 0.5 } : i % 4 === 3 && !last ? { shape: 'shaft', ledges: 6, reach: 9 } : { shape: 'stair', length: last ? 52 : 48 + (i % 3) * 4, fall: 8 + (i % 3) * 2, drops: i % 2 ? 0.45 : 0.15 }), flip: i % 2 === 1,
       creatures: cycle(['sporeling', 'slime', 'bat', 'sporeling', 'beetle', 'spider', 'sporeling', 'bat'], last ? 4 : 6 + (i % 3 === 1 ? 1 : 0), i * 3),
-      gather: 1 + (i % 2), chests: 1, fountain: i % 3 === 1 || last, rest: i % 3 === 2 || i === 6, cocoon: i === 3 || i === 8, secret: i === 2 || i === 7, glow: ['teal', 'pink', 'violet'],
+      gather: 1 + (i % 2), chests: 1, fountain: i % 3 === 1 || last, rest: i % 3 === 2 || i === 6, cocoon: i === 3 || i === 8, secret: i === 2 || i === 7, glow: ['lime', 'teal', 'gold'], gems: ['lime', 'teal'],
     }), { kind: 'bossSpore', name: 'The Bloom', gold: 380, materials: { glowcap: 6, 'spore cap': 3 } }),
   },
 };

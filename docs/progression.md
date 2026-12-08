@@ -63,9 +63,69 @@ To hold these times, a dungeon of level L should pay about **8 experience a minu
 
 That is roughly 25 to 30 dungeons for area 1. Each is a fixed, hand-made layout, so building them one by one as the first was would be slow; they will need to be assembled from reusable room pieces.
 
+## Power, and getting through a dungeon
+
+An adventurer rarely gets through a dungeon on the first go. They need to be kitted out for their level first.
+
+**Power** is one number for how much dungeon an adventurer can take: `(health / 10 + attack + defence) x 0.62`, plus 0.8 for each spare weapon and 0.6 for each healing draught, rounded. Low morale lowers it.
+
+| Adventurer at level 1 | Power |
+|---|---|
+| A newcomer: sword, nothing else | 5 |
+| One step of sharpening | 6 |
+| All three kinds of kit, two steps each (the most level 1 allows) | 8 |
+| The same, with a club and a spear | 10 |
+| The same, with two healing draughts | 11 |
+
+Each **dungeon is rated** with two numbers. Under the first, an adventurer will almost surely be carried home (they say so on the way in, and can be called back). At the second, they should get through. These are measured, not guessed: `node tools/calibrate.mjs` plays each dungeon many times at each step of kit, and the dungeon's creatures are made hardier until the numbers fall where they should.
+
+| Dungeon | Rated | Creatures' health and attack | Shape | Chance at the first number | at the second |
+|---|---|---|---|---|---|
+| Glowcap Hollow | 5-7 | x1.9 | laid out by hand | about 3 in 10 | nearly always |
+| Mossback Burrow | 6-8 | x1.75 | long level halls | 1 or 2 in 10 | nearly always |
+| Dusk Gallery | 7-9 | x2.0 | a shaft with ledges | 2 in 10 | nearly always |
+| Spinner's Deep | 8-10 | x1.9 | loops round a middle room | 1 to 5 in 10 | 9 in 10 |
+| Sporefall | 9-11 | x2.45 | long stairs and drops | under half | 8 or 9 in 10 |
+
+Every run also has a good or bad day behind it (each blow up to 14% stronger or weaker), so a dungeon near the edge of an adventurer's reach can go either way. That is what makes trying again worth it.
+
+**Kit** is bought in steps, and the number of steps of each kind is capped at level + 1. So a new level opens up more kit as well as more health and attack.
+
+| | Step 1 | Step 2 | Step 3 | Step 4 |
+|---|---|---|---|---|
+| Sharpening (+1 attack) | 30 | 55 | 90 | 140 |
+| Padded jerkin (+6 health) | 30 | 55 | 90 | 140 |
+| Buckler (+1 defence) | 45 | 80 | 130 | 200 |
+
+Oak club 55, short spear 55, healing draught 18.
+
+**Packs** limit what comes home. A slot holds 40 coins, 5 gems, or 5 of one find; each weapon and each draught takes a slot too.
+
+| Pack | Slots | Price | Most gold home with one weapon |
+|---|---|---|---|
+| Belt pouch | 3 | given | 80 |
+| Satchel | 5 | 40 | 160 |
+| Backpack | 8 | 110 | 280 |
+| Explorer's pack | 12 | 280 | 440 |
+
+**Morale** runs from 0 to 100 and starts at 70.
+
+| What happens | Morale |
+|---|---|
+| Carried home | -22 (less for an optimist, more for a worrier) |
+| Called back | -6 |
+| A win | +8, or +18 the first time a dungeon is beaten |
+| A new level | +20 |
+| In bed | +6 a minute |
+| A drink at the bar (6 gold, two minutes) | +22 |
+| Idle at the tavern | drifts towards 70 at 1.5 a minute |
+
+Under 45 they are shaken: 12% weaker until back up to 60. Under 20 they are worn out: 25% weaker, will not go, and see to their own rest. At 85 and over they hit 5% harder.
+
 ## What is built so far
 
 - The level curve and the health and attack growth above (`src/sim/run.js`).
-- Glowcap Hollow, paying 18 experience on a first clear and 10.8 on a repeat.
+- The five dungeons of level 1: Glowcap Hollow (about 1 minute), Mossback Burrow (2), Dusk Gallery (5), Spinner's Deep (10) and Sporefall (15), each with its own shape, look and rating.
+- Power, kit, weapons, packs, knowledge of creatures, working styles, morale and plans, as described above.
 - A level and gauge in the dungeon window and in the town's roster, and fireworks on a new level.
-- None of the level 1 area's longer dungeons yet. Until they exist, reaching level 2 means about 45 repeats of the tutorial cave.
+- Not yet: dungeons for level 2 and up, buildings on the empty plots, the map of the continent.

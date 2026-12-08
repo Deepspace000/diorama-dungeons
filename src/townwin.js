@@ -15,9 +15,9 @@ import { ASSETS } from './assets.js';
 import { webDesk } from './webdesk.js';
 import { VOICE_LINES } from './sim/barks.js';
 import { sfx, setMuted, isMuted } from './audio.js';
-import { Game, moodOf, moodWord, shopList, PLANS, planIndex, MORALE } from './game/state.js';
+import { Game, moodOf, moodWord, shopList, PLANS, planIndex, MORALE, LOOKS } from './game/state.js';
 import { heroStats, heroPower, MOBS } from './sim/run.js';
-import { WEAPONS, PACKS, KNOW_AT, CREATURE, STYLES } from './sim/gear.js';
+import { WEAPONS, PACKS, KNOW_AT, CREATURE, STYLES, KIN } from './sim/gear.js';
 
 window.addEventListener('error', (e) => console.error('page error:', e.message));
 window.addEventListener('unhandledrejection', (e) => console.error('page error:', e.reason && (e.reason.stack || e.reason)));
@@ -47,10 +47,10 @@ scene.background = new THREE.Color(0x0a0818);
 const FOV = 20, PITCH = rad(36);
 const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 5, 400);
 
-await loadSprites(['hero', 'hero2', 'hero3', 'hero4', 'hero5', 'hero6', 'door', 'window', 'sign', 'fire', 'keeper']);
+await loadSprites([...Array.from({ length: LOOKS }, (_, i) => (i ? 'hero' + (i + 1) : 'hero')), 'door', 'window', 'sign', 'fire', 'keeper']);
 const spriteOf = (look) => (look > 1 ? 'hero' + look : 'hero');
 const portraits = {};                 // the same sprite sheets as flat pictures, for the posters
-for (let look = 1; look <= 6; look++) { const img = new Image(); img.src = `${ASSETS}sprites/${spriteOf(look)}.png`; portraits[look] = img; }
+for (let look = 1; look <= LOOKS; look++) { const img = new Image(); img.src = `${ASSETS}sprites/${spriteOf(look)}.png`; portraits[look] = img; }
 const town = buildTown();
 const inside = buildTavernInside();
 scene.add(town.group, inside.group);
@@ -86,7 +86,7 @@ function makeActor(hero, arriving) {
   const a = { id: hero.id, sprite, shadow, x: 0, z: 0, way: [], mode: 'home', spot: undefined, wait: 4 + Math.random() * 8, line: null, hidden: false };
   a.spot = freeSpot(a);
   if (hero.runId) { a.mode = 'away'; a.hidden = true; [a.x, a.z] = town.wayToCave[3]; const r = state.runs.find((q) => q.id === hero.runId); a.dungeon = r ? r.levelId : 1; }
-  else if (arriving) { [a.x, a.z] = [16.5, 18.6]; a.way = [[16.5, 12.5], town.spots[a.spot]]; a.mode = 'walking'; }
+  else if (arriving) { [a.x, a.z] = town.roadIn[0]; a.way = [...town.roadIn.slice(1).map((p) => p.slice()), town.spots[a.spot]]; a.mode = 'walking'; }      // new arrivals come up the road
   else [a.x, a.z] = town.spots[a.spot];
   scene.add(sprite.group, shadow); actors.set(hero.id, a);
   return a;
@@ -137,12 +137,13 @@ function moveActors(dt) {
 }
 
 // ── camera: the wheel zooms, dragging slides the view ──
+const VIEW = 41;                              // how much of the island is in sight, top to bottom, before any zooming
 let zoom = Number(params.get('zoom') || 1), zoomTo = zoom, drag = null;
 const pan = new THREE.Vector3(), v3 = new THREE.Vector3(), mouse = { x: 0, y: 0, cx: -1, cy: -1 };
 function placeCamera(t) {
   zoom += (zoomTo - zoom) * 0.12;
   const indoors = place === 'inside', centre = indoors ? inside.centre : town.centre;
-  const viewH = (indoors ? Math.max(10.5, 15.5 / camera.aspect) : Math.max(26, 47 / camera.aspect)) / zoom, dist = viewH / (2 * Math.tan(rad(FOV / 2)));
+  const viewH = (indoors ? Math.max(10.5, 15.5 / camera.aspect) : Math.max(VIEW, VIEW * 1.8 / camera.aspect)) / zoom, dist = viewH / (2 * Math.tan(rad(FOV / 2)));
   const tx = centre.x + (indoors ? 0 : pan.x) + mouse.x * 0.4, tz = centre.z + (indoors ? 0 : pan.z) - mouse.y * 0.4;
   camera.position.set(tx + Math.sin(YAW) * Math.cos(PITCH) * dist, Math.sin(PITCH) * dist + Math.sin(t * 0.2) * 0.1, tz + Math.cos(YAW) * Math.cos(PITCH) * dist);
   camera.lookAt(tx, 0.6, tz); camera.updateMatrixWorld();
@@ -285,12 +286,13 @@ class TownHud extends Hud {
     c.fillStyle = 'rgba(8,4,16,0.5)'; c.fillRect(0, 0, W, H);
     this.panel(x, y, w, h);
     drawText(c, hero.name, x + 10, y + 9, ink, 2, false);
-    drawText(c, `Level ${hero.level}` + (hero.last || hero === s.heroes[0] ? `  ${hero.voice}` : '') + (away ? '  (out on a run)' : ''), x + 10, y + 27, faint, 1, false);
-    // their power, stamped in the corner
-    const pt = String(powerOf(hero)), px = x + w - 62;
+    drawText(c, `Level ${hero.level}` + (KIN[hero.kin] ? ` ${KIN[hero.kin].label}` : '') + (hero.last || hero === s.heroes[0] ? `  ${hero.voice}` : '') + (away ? '  (out on a run)' : ''), x + 10, y + 27, faint, 1, false);
+    // their power, stamped in the corner, and their face beside it
+    const pt = String(powerOf(hero)), px = x + w - 62, face = portraits[hero.look];
     c.fillStyle = '#b8322a'; c.fillRect(px, y + 7, 52, 31); c.fillStyle = '#eadfc4'; c.fillRect(px + 2, y + 9, 48, 27);
     drawText(c, 'POWER', px + 2 + Math.round((48 - textWidth('POWER')) / 2), y + 11, '#b8322a', 1, false);
     drawText(c, pt, px + 2 + Math.round((48 - textWidth(pt, 2)) / 2), y + 21, '#b8322a', 2, false);
+    if (face && face.complete) { c.imageSmoothingEnabled = false; c.drawImage(face, 0, 0, 32, 32, px - 38, y + 4, 32, 32); }
     c.save(); c.beginPath(); c.rect(x + 2, y + 40, w - 4, Math.max(0, by - 6 - (y + 40))); c.clip();
 
     // how they are, and what they carry
@@ -398,7 +400,9 @@ class TownHud extends Hud {
     c.restore();
     if (st.frills === 'rules') { c.fillStyle = st.ink; c.fillRect(x + 5, bodyEnd + 1, w - 10, 1); }
     // what they are good at, and the price
-    o.traits.forEach((t, i) => drawText(c, STRENGTHS[t] || t, x + 6, bodyEnd + 4 + i * 9, st.ink, 1, false));
+    const kin = KIN[o.kin], strengths = [...(kin ? [kin.perk] : []), ...o.traits.filter((t) => !kin || t !== kin.trait).map((t) => STRENGTHS[t] || t)].slice(0, 2);
+    strengths.forEach((t, i) => drawText(c, t.length > 19 ? t.slice(0, t.indexOf(':')) : t, x + 6, bodyEnd + 2 + i * 9, st.ink, 1, false));
+    if (STYLES[o.style]) drawText(c, STYLES[o.style].label, x + 6, bodyEnd + 20, st.ink, 1, false);
     const price = `${o.cost} ●`;
     c.fillStyle = shy ? st.paper : '#ffcb52'; c.fillRect(x + w - textWidth(price) - 12, y + h - 15, textWidth(price) + 8, 12);
     drawText(c, price, x + w - textWidth(price) - 8, y + h - 13, '#3d2c22', 1, false);
@@ -434,12 +438,12 @@ const hud = new TownHud(document.getElementById('hud'));
 const xpFrom = (level) => { let t = 0; for (let l = 1; l < level; l++) t += Math.round(500 * Math.pow(1.6, Math.min(l, 8) - 1) / 10) * 10; return t; };
 
 // ── the player's hands ──
-window.addEventListener('wheel', (e) => { zoomTo = clamp(zoomTo - e.deltaY * 0.001, 0.8, 2.6); }, { passive: true });
+window.addEventListener('wheel', (e) => { zoomTo = clamp(zoomTo - e.deltaY * 0.001, 0.7, 3.2); }, { passive: true });
 window.addEventListener('pointermove', (e) => {
   mouse.x = e.clientX / window.innerWidth * 2 - 1; mouse.y = e.clientY / window.innerHeight * 2 - 1; mouse.cx = e.clientX; mouse.cy = e.clientY;
   if (drag) {
-    const k = (Math.max(26, 47 / camera.aspect) / zoom) / window.innerHeight, dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k / Math.sin(PITCH);
-    pan.x = clamp(drag.px - dx * right.x - dy * Math.sin(YAW), -18, 18); pan.z = clamp(drag.pz - dx * right.z - dy * Math.cos(YAW), -10, 10);
+    const k = (Math.max(VIEW, VIEW * 1.8 / camera.aspect) / zoom) / window.innerHeight, dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k / Math.sin(PITCH);
+    pan.x = clamp(drag.px - dx * right.x - dy * Math.sin(YAW), -27, 27); pan.z = clamp(drag.pz - dx * right.z - dy * Math.cos(YAW), -17, 17);
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
   }
   const over = hud.click(e.clientX, e.clientY), overButton = !!over && over !== 'nothing'; hud.hover(e.clientX, e.clientY);
@@ -498,8 +502,8 @@ function openFrame(runId) {
   const rec = state.runs.find((r) => r.id === runId), n = frames.size, W = window.innerWidth, H = window.innerHeight;
   const box = document.createElement('div'), bar = document.createElement('div'), name = document.createElement('span'), shut = document.createElement('button'), frame = document.createElement('iframe');
   box.className = 'runframe'; bar.className = 'bar'; shut.textContent = 'x'; shut.title = 'Close (the run carries on)';
-  const bw = Math.max(320, Math.min(820, Math.round(W * 0.6))), bh = Math.max(230, Math.min(560, Math.round(H * 0.68)));
-  Object.assign(box.style, { width: bw + 'px', height: bh + 'px', left: Math.max(4, Math.min(W - bw - 6, Math.round(W * 0.36) + n * 26)) + 'px', top: Math.max(4, Math.min(H - bh - 6, 34 + n * 26)) + 'px', zIndex: ++topZ });
+  const bw = Math.max(320, Math.min(900, Math.round(W * 0.64))), bh = Math.max(230, Math.min(640, Math.round(H * 0.78)));
+  Object.assign(box.style, { width: bw + 'px', height: bh + 'px', left: Math.max(4, Math.min(W - bw - 6, Math.round(W * 0.34) + n * 26)) + 'px', top: Math.max(4, Math.min(H - bh - 6, 30 + n * 26)) + 'px', zIndex: ++topZ });
   name.textContent = rec ? `${rec.hero.name} in ${DUNGEONS[rec.levelId].name}` : 'A dungeon run';
   frame.src = new URL(`./dungeon.html?run=${runId}` + (params.get('slot') ? `&slot=${params.get('slot')}` : ''), location.href).href;
   bar.append(name, shut); box.append(bar, frame); document.body.append(box); frames.set(runId, box);
@@ -514,8 +518,11 @@ function openFrame(runId) {
   box.shut = close; box.rename = (text) => { name.textContent = text; };
 }
 // the page inside a frame tells us when it wants closing, or has moved on to a new run
-window.__closeFrame = (el) => { for (const box of frames.values()) if (box.contains(el)) box.shut(); };
-window.__frameRun = (el, rec) => { for (const [k, box] of frames) if (box.contains(el)) { frames.delete(k); frames.set(rec.id, box); box.rename(`${rec.hero.name} in ${DUNGEONS[rec.levelId].name}`); } };
+window.__closeFrame = (el) => { const hit = [...frames.values()].find((box) => box.contains(el)); if (hit) hit.shut(); };
+window.__frameRun = (el, rec) => {
+  const hit = [...frames].find(([, box]) => box.contains(el)); if (!hit) return;
+  frames.delete(hit[0]); frames.set(rec.id, hit[1]); hit[1].rename(`${rec.hero.name} in ${DUNGEONS[rec.levelId].name}`);
+};
 if (desk.setViewer) desk.setViewer(openFrame);
 
 desk.onChange((s) => { state = s; sync(false); });
@@ -531,7 +538,7 @@ function frame(now) {
   placeCamera(t);
   town.update(t, dt, renderer.domElement.height, FOV); inside.update(t, dt);
   fade = Math.max(0, fade - dt * 2.5);
-  lens.render(scene, camera, place === 'inside' ? 0.5 : 0.52, place === 'inside' ? 0.24 : 0.2);
+  lens.render(scene, camera, place === 'inside' ? 0.5 : 0.52, place === 'inside' ? 0.24 : 0.15);
   hud.drawTown(dt, { state, now: Date.now(), chosen, hover, muted: isMuted() });
   window.__frames = (window.__frames || 0) + 1;
   requestAnimationFrame(frame);

@@ -21,6 +21,8 @@ const flag = (name) => process.argv.includes(`--${name}`);
 //   --shot=<file.png> --solo [--query=a=b&c=d]   one stand-alone dungeon window, pictured, then quit
 //   --shots=<prefix> [--save=<file.json>] [--do=hire;send:1:1]   the whole game; every window pictured
 //       --do steps: hire, send:<hero>:<level>, wait:<ms>, type:<text>, enter, click:<town or run>:<x>:<y>
+//   --shot=<file.png> --page=src/town.html [--web] [--js=a.js,b.js]   any page; --web leaves out the desktop app, as in a browser;
+//       --js runs each script file in the page in turn
 //   --shot-delay=<ms>   how long to wait before the pictures
 const shotPath = arg('shot'), shotsPrefix = arg('shots'), testing = !!(shotPath || shotsPrefix);
 const shotDelay = Number(arg('shot-delay') || 1500);
@@ -63,7 +65,7 @@ function openWindow(page, opts) {
   const win = new BrowserWindow({
     width: opts.width, height: opts.height, useContentSize: true, backgroundColor: '#000000',
     title: opts.title, autoHideMenuBar: true, show: false, x: opts.x, y: opts.y,
-    webPreferences: { contextIsolation: true, backgroundThrottling: false, preload: path.join(ROOT, 'preload.js') },
+    webPreferences: { contextIsolation: true, backgroundThrottling: false, ...(opts.bare ? {} : { preload: path.join(ROOT, 'preload.js') }) },      // bare: no desktop app behind the page, as in a browser
   });
   win.webContents.on('console-message', (m) => {
     console.log(`[${opts.tag}:${m.level}] ${m.message} (${path.basename(String(m.sourceId || ''))}:${m.lineNumber})`);
@@ -156,7 +158,7 @@ async function boot() {
     changed(done.length > 0);
   }, 500);
 
-  if (shotPath && arg('page')) runWins.set('page', openWindow(arg('page') + (query ? '?' + query : ''), { width: Number(arg('width') || 1280), height: Number(arg('height') || 720), title: 'Diorama Dungeons', tag: 'page' }));      // any page, for a picture of it
+  if (shotPath && arg('page')) runWins.set('page', openWindow(arg('page') + (query ? '?' + query : ''), { width: Number(arg('width') || 1280), height: Number(arg('height') || 720), title: 'Diorama Dungeons', tag: 'page', bare: flag('web') }));      // any page, for a picture of it
   else if (shotPath && flag('solo')) runWins.set('solo', openWindow('src/dungeon.html?solo=1' + (query ? '&' + query : ''), { width: 1280, height: 720, title: 'Diorama Dungeons', tag: 'solo' }));
   else if (!game.heroes.length) openRun('intro');
   else openTown();
@@ -191,6 +193,8 @@ async function test() {
     if (what === 'wait') await sleep(Number(a));
     changed(); await sleep(400); await settle();
   }
+  // --js=a.js,b.js: run each file's script in the first window, waiting for the page to settle after each
+  for (const f of (arg('js') || '').split(',').filter(Boolean)) { await allWindows()[0].webContents.executeJavaScript(fs.readFileSync(path.resolve(f), 'utf8')).catch((e) => console.log('js step failed:', e.message)); await sleep(2500); await settle(); }
   if (arg('scroll')) for (const w of allWindows()) await w.webContents.executeJavaScript(`window.scrollTo(0, ${Number(arg('scroll'))})`);
   await sleep(shotDelay);
   for (const w of allWindows()) {

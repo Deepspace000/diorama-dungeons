@@ -116,7 +116,8 @@ export class Hud {
     this.report = null; this.naming = null; this.titleT = 0; this.warnT = 0; this.time = 0; this.bannerT = 0; this.bannerText = '';
   }
   resize(cssW, cssH) {
-    this.zoom = Math.max(1, Math.min(3, Math.round(Math.min(cssH / 330, cssW / 300))));      // screen pixels per font pixel: big, but never so big that a narrow window runs out of room
+    this.css = [cssW, cssH];
+    this.zoom = Math.max(1, Math.min(3, Math.round(Math.min(cssH / 330, cssW / 300))) - (this.shrink || 0));      // screen pixels per font pixel: big, but never so big that a narrow window runs out of room
     this.canvas.width = Math.ceil(cssW / this.zoom); this.canvas.height = Math.ceil(cssH / this.zoom);
   }
   // ── things the game tells the HUD ──
@@ -125,7 +126,7 @@ export class Hud {
   // notes: extra lines under the loot, each { text, color }
   showReport(result, buttons, notes = []) { this.report = { result, buttons, age: 0, shown: 0, notes: notes.flatMap((n) => wrapText(n.text, 222).map((text) => ({ text, color: n.color }))) }; }
   askName(suggestion) { this.naming = { text: suggestion || '', age: 0 }; }
-  startRun() { this.report = null; this.naming = null; this.titleT = 0; this.floats = []; this.bubble = null; this.warnT = 0; }
+  startRun() { if (this.shrink) { this.shrink = 0; this.resize(...this.css); } this.report = null; this.naming = null; this.titleT = 0; this.floats = []; this.bubble = null; this.warnT = 0; }
   warn() { this.warnT = 6; }
   banner(text) { this.bannerText = text; this.bannerT = 3.2; }
 
@@ -339,6 +340,7 @@ export class Hud {
     const c = this.ctx, R = this.report, r = R.result; R.age += dt;
     const rows = r.rows, notes = R.notes || [], w = 250, h = 60 + rows.length * 12 + 86 + notes.length * 10 + (notes.length ? 2 : 0), x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2));
     const ink = '#3d2c22', faint = '#8a744e';
+    if (h > H - 4 && this.zoom > 1) { this.shrink = (this.shrink || 0) + 1; this.resize(...this.css); return; }      // too tall for this window: letter it smaller
     this.panel(x, y, w, h);
     const heading = r.kind === 'won' ? 'REPORT CARD' : r.kind === 'failed' ? 'LIMPED HOME' : 'CALLED BACK';
     drawText(c, heading, x + Math.round((w - textWidth(heading, 2)) / 2), y + 11, ink, 2, false);

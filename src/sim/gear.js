@@ -48,6 +48,41 @@ export const STYLES = {
   steady:   { label: 'Steady', hint: 'No hurry and no fuss. Does the job as it comes.' },
 };
 
+// The cast: every look an adventurer can have (assets/sprites/hero.png, hero2.png and so on).
+// names: which list their name comes from. kin: what they are, if not human.
+export const CAST = [
+  null,
+  { names: 'any' },                    // 1  the one you start with
+  { names: 'her' },                    // 2  a cloud of ginger frizz
+  { names: 'him' },                    // 3  the pompadour
+  { names: 'orc', kin: 'orc' },        // 4
+  { names: 'her' },                    // 5  ponytail
+  { names: 'him' },                    // 6  bald, with the moustache
+  { names: 'goblin', kin: 'goblin' },  // 7
+  { names: 'bones', kin: 'skeleton' }, // 8
+  { names: 'any' },                    // 9  hooded
+  { names: 'him' },                    // 10 the old wizard
+  { names: 'her' },                    // 11 the elf
+  { names: 'dead', kin: 'undead' },    // 12
+  { names: 'any' },                    // 13 pink mohawk
+  { names: 'her' },                    // 14 the bob
+  { names: 'him' },                    // 15 red beard
+];
+export const NAMES = {
+  her: ['Odile', 'Marigold', 'Hester', 'Sable', 'Vesper', 'Isolde', 'Brenna', 'Tansy'],
+  him: ['Bram', 'Tobin', 'Ansel', 'Rook', 'Garrick', 'Osric', 'Dunstan', 'Alban'],
+  any: ['Quill', 'Pim', 'Fenn', 'Ash', 'Robin', 'Sparrow'],
+  orc: ['Grubnak', 'Uzza', 'Morg', 'Thokk'], goblin: ['Snik', 'Pibble', 'Zizz', 'Nub'],
+  bones: ['Clatter', 'Sir Ribs', 'Rattlebone', 'Knuckles'], dead: ['Mort', 'Grave Ethel', 'Old Tom', 'Moulder'],
+};
+// What comes with being something other than human. trait: a strength they always have.
+export const KIN = {
+  orc:      { label: 'orc', perk: 'Orc: tough as oak', trait: 'Sturdy' },
+  goblin:   { label: 'goblin', perk: 'Goblin: fast feet', trait: 'Hasty' },
+  skeleton: { label: 'skeleton', perk: 'No lungs: spores do nothing', sporeProof: true },
+  undead:   { label: 'restless dead', perk: 'Already dead: hard to dishearten', fallFeel: 0.6 },
+};
+
 // How many of a creature must be beaten before an adventurer knows what hurts it.
 export const KNOW_AT = { normal: 3, boss: 1 };
 

@@ -8,7 +8,7 @@
 import { Nav } from './grid.js';
 import { rng } from './rng.js';
 import { Narrator } from './barks.js';
-import { WEAPONS, PACKS, STACK, POTION, KNOW_AT, STYLES, slotsUsed } from './gear.js';
+import { WEAPONS, PACKS, STACK, POTION, KNOW_AT, STYLES, KIN, slotsUsed } from './gear.js';
 
 export const TICK = 1 / 30;
 const WALK = 1.9, CLIMB = 1.9, GRAVITY = 22, ATTACK_CD = 0.72;
@@ -67,7 +67,7 @@ export class DungeonRun {
       name: heroSave.name || 'Adventurer', x: 0, y: 0, px: 0, py: 0, face: 1,
       hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, level: heroSave.level || 1, xp: Math.max(heroSave.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
       gold: 0, gems: 0, materials: {}, weapons, wield: weapons[0], weapon: WEAPONS[weapons[0]].blow, traits, kit, mood, power: powerOf(s, weapons.length, heroSave.potions || 0), potions: heroSave.potions || 0,
-      slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1),
+      slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', kin: heroSave.kin || null, speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1),
       state: 'climb', node: null, vy: 0, falling: false, cd: 0.4, hurt: 0, web: 0, act: null, attack: null, dodge: null, guard: 0, stepT: 0,
     };
     if (opts.weak) { this.hero.hp = this.hero.hpMax = 9; this.hero.atk = 2; }      // testing aid: an underpowered hero
@@ -601,7 +601,7 @@ export class DungeonRun {
     const h = this.hero;
     for (const c of this.clouds) {
       c.left -= dt; c.beat -= dt;
-      if (c.beat <= 0) { c.beat = 0.9; if (Math.abs(h.x - c.x) < c.r && Math.abs(h.y + 0.8 - c.y) < 1.6 && !this.ending) this.hurtHero(1, null, 'spores', true); }
+      if (c.beat <= 0) { c.beat = 0.9; if (Math.abs(h.x - c.x) < c.r && Math.abs(h.y + 0.8 - c.y) < 1.6 && !this.ending && !(KIN[h.kin] || {}).sporeProof) this.hurtHero(1, null, 'spores', true); }      // no lungs, no harm
     }
     this.clouds = this.clouds.filter((c) => c.left > 0);
   }

@@ -276,19 +276,19 @@ function tryFloor(o) {
   }
 
   // glowing things, each a lamp
-  const decor = [], glow = o.glow || ['teal', 'violet', 'pink'];
+  const decor = [], glow = o.glow || ['teal', 'violet', 'pink'], gems = o.gems || ['cyan', 'magenta'];
   for (const L of S.runs) {
     let n = Math.floor(r() * 3);
     const lo = Math.min(L.xs, L.xe), hi = Math.max(L.xs, L.xe);
     for (let x = lo + (L.lip ? 1 : 1 + Math.floor(r() * 3)); x < hi; x += 4 + Math.floor(r() * 4)) {
       const h = L.height[x], color = glow[n++ % glow.length];
       if (!Number.isInteger(h)) continue;
-      if (r() < 0.3) decor.push({ kind: 'crystals', color: r() < 0.5 ? 'cyan' : 'magenta', x: x + 0.5, y: L.roof[x] + 1, z: -0.2 - r() * 0.7, count: 4 + Math.floor(r() * 3), size: 0.8 + r() * 0.4, light: 3.4, hanging: true });
-      else if (r() < 0.25) decor.push({ kind: 'crystals', color: 'cyan', x: x + 0.5, y: h, z: -1.0, count: 4 + Math.floor(r() * 3), size: 0.9 + r() * 0.3, light: 4 });
+      if (r() < 0.3) decor.push({ kind: 'crystals', color: gems[r() < 0.5 ? 0 : 1], x: x + 0.5, y: L.roof[x] + 1, z: -0.2 - r() * 0.7, count: 4 + Math.floor(r() * 3), size: 0.8 + r() * 0.4, light: 3.4, hanging: true });
+      else if (r() < 0.25) decor.push({ kind: 'crystals', color: gems[0], x: x + 0.5, y: h, z: -1.0, count: 4 + Math.floor(r() * 3), size: 0.9 + r() * 0.3, light: 4 });
       else decor.push({ kind: 'mushrooms', color, x: x + 0.5, y: h, z: -0.9 - r() * 0.2, count: 3 + Math.floor(r() * 3), size: 1.0 + r() * 0.5, light: 3.4 + r() * 1.6 });
       if (r() < 0.45 && L.height[x + 2] === h) decor.push({ kind: 'mushrooms', color: glow[n % glow.length], x: x + 2.3, y: h, z: 1.15, count: 3, size: 0.8, light: 1.3 });
     }
-    if (L.lip && r() < 0.6) decor.push({ kind: 'crystals', color: r() < 0.5 ? 'cyan' : 'magenta', x: L.xs + 0.5, y: L.height[L.xs] - 1, z: -0.3, count: 3, size: 0.7, light: 2.6, hanging: true });      // under the lip, lighting the shaft
+    if (L.lip && r() < 0.6) decor.push({ kind: 'crystals', color: gems[r() < 0.5 ? 0 : 1], x: L.xs + 0.5, y: L.height[L.xs] - 1, z: -0.3, count: 3, size: 0.7, light: 2.6, hanging: true });      // under the lip, lighting the shaft
   }
 
   // a secret room behind a dead end, for choice one the adventurer will walk right past

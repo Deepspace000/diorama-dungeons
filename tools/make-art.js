@@ -54,6 +54,14 @@ function encodePNG(w, h, rgba) {
     pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw, { level: 9 })), pngChunk('IEND', Buffer.alloc(0)),
   ]);
 }
+// Reads back a PNG this tool wrote itself (8-bit RGBA, no filtering).
+function decodePNG(buf) {
+  let at = 8, w = 0, h = 0; const parts = [];
+  while (at < buf.length) { const len = buf.readUInt32BE(at), type = buf.toString('ascii', at + 4, at + 8), data = buf.subarray(at + 8, at + 8 + len); if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); } if (type === 'IDAT') parts.push(data); at += 12 + len; }
+  const raw = zlib.inflateSync(Buffer.concat(parts)), rgba = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) raw.copy(rgba, y * w * 4, y * (w * 4 + 1) + 1, (y + 1) * (w * 4 + 1));
+  return { w, h, rgba };
+}
 function savePNG(file, w, h, rgba) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, encodePNG(w, h, rgba));
@@ -77,8 +85,8 @@ function upscale(w, h, rgba, k, bg) {
 
 const S = 64;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-const STONE = ['#c3bed0', '#aaa6bb', '#8f8ca6', '#72708d', '#565571'].map(hex);
-const MOSSC = ['#93cf6e', '#69aa56', '#447f4a'].map(hex);
+const STONE_PLAIN = ['#c3bed0', '#aaa6bb', '#8f8ca6', '#72708d', '#565571'].map(hex), STONE = STONE_PLAIN;
+const MOSS_PLAIN = ['#93cf6e', '#69aa56', '#447f4a'].map(hex), MOSSC = MOSS_PLAIN;
 
 function tileNoise(period, seed) {
   const r = rng(seed), g = new Float32Array(period * period);
@@ -100,8 +108,17 @@ function fbm(seed) {
   return out;
 }
 
+// Carved signs, one per kind of dungeon: each is cut into a stone block inside a square groove.
+const MOTIFS = {
+  rune:   ['....##....', '...#..#...', '..#....#..', '.#..##..#.', '.#.#..#.#.', '.#..##..#.', '..#....#..', '...#..#...', '....##....', '..........'],
+  beetle: ['..#....#..', '...#..#...', '..######..', '.########.', '##.####.##', '.########.', '##.####.##', '.########.', '..######..', '.#......#.'],
+  moon:   ['...####...', '..##......', '.##.......', '.##....#..', '.##...###.', '.##....#..', '.##.......', '..##......', '...####...', '..........'],
+  spiral: ['.########.', '#........#', '#.######.#', '#.#....#.#', '#.#.##.#.#', '#.#.#..#.#', '#.#.####.#', '#.#......#', '#.########', '..........'],
+  cap:    ['...####...', '.########.', '##########', '##.####.##', '....##....', '....##....', '....##....', '...####...', '..........', '..........'],
+};
+// o.stone / o.mossc: the five stone shades and three growth shades, if not the usual ones. o.motif: a carved sign on every block.
 function makeSurface(name, seed, o) {
-  const r = rng(seed), tone = fbm(seed + 10), moss = fbm(seed + 70);
+  const r = rng(seed), tone = fbm(seed + 10), moss = fbm(seed + 70), STONE = o.stone || STONE_PLAIN, MOSSC = o.mossc || MOSS_PLAIN;
   const col = new Uint8Array(S * S * 4), hgt = new Float32Array(S * S), emi = new Uint8Array(S * S * 4);
   const put = (i, c) => { col[i * 4] = c[0]; col[i * 4 + 1] = c[1]; col[i * 4 + 2] = c[2]; col[i * 4 + 3] = 255; };
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
@@ -120,6 +137,14 @@ function makeSurface(name, seed, o) {
     for (let k = 0; k < len; k++) {
       const i = y * S + x; put(i, STONE[4]); hgt[i] = 0.25;
       y = (y + 1) % S; if (r() < 0.55) x = (x + dir + S) % S;
+    }
+  }
+  if (o.motif) {                                   // the same sign on each block: a square groove with the sign inside
+    const m = MOTIFS[o.motif];
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const lx = x % 16, ly = y % 16, frame = (lx === 1 || lx === 14 || ly === 1 || ly === 14) && lx >= 1 && lx <= 14 && ly >= 1 && ly <= 14;
+      const cut = frame || (lx >= 3 && lx < 13 && ly >= 3 && ly < 13 && m[ly - 3][lx - 3] === '#');
+      if (cut) { const i = y * S + x; put(i, STONE[4]); hgt[i] = 0.15; }
     }
   }
   let hasEmi = false;
@@ -153,7 +178,24 @@ function makeBlocks() {
     makeSurface('rock_top', 303, { mossAt: 0.44, level: 0.9, bump: 1.2 }),
     makeSurface('rock_lichen', 404, { mossAt: 0.78, lichen: [[70, 255, 214], [255, 96, 190], [120, 170, 255]] }),
     makeSurface('rock_cracked', 505, { mossAt: 0.9, level: 1.7, cracks: 46 }),
+    makeSurface('rock_carved', 606, { mossAt: 2, level: 1.1, motif: 'rune', cracks: 2 }),
   ];
+  // each kind of dungeon has stone of its own
+  const kinds = {
+    burrow:  { stone: ['#b08c66', '#96744f', '#7b5d40', '#614832', '#493626'], mossc: ['#b7b45a', '#8d8f45', '#666c38'], motif: 'beetle', lichen: [[255, 170, 70], [140, 255, 150]] },
+    gallery: { stone: ['#aeb4d0', '#9096b8', '#73799d', '#585d80', '#404462'], mossc: ['#6aa8a0', '#4c8480', '#356462'], motif: 'moon', lichen: [[150, 190, 255], [200, 150, 255]] },
+    web:     { stone: ['#cfc4c8', '#b1a6ae', '#928893', '#746b78', '#57505d'], mossc: ['#efeaf4', '#d6cfe0', '#b9b1c8'], motif: 'spiral', lichen: [[255, 110, 200], [255, 160, 230]] },
+    spore:   { stone: ['#8fae96', '#73927c', '#587564', '#40594e', '#2c403a'], mossc: ['#c6e052', '#8fc04a', '#5a9444'], motif: 'cap', lichen: [[170, 255, 80], [255, 230, 90], [70, 255, 200]] },
+  };
+  Object.entries(kinds).forEach(([t, k], n) => {
+    const base = { stone: k.stone.map(hex), mossc: k.mossc.map(hex) }, seed = 1000 + n * 100;
+    made.push(makeSurface(`${t}_rock`, seed + 1, { ...base, mossAt: t === 'burrow' ? 0.86 : 0.8 }));
+    makeSurface(`${t}_moss`, seed + 2, { ...base, mossAt: t === 'spore' ? 0.45 : 0.54 });
+    makeSurface(`${t}_top`, seed + 3, { ...base, mossAt: t === 'gallery' ? 0.6 : 0.46, level: 0.9, bump: 1.2 });
+    makeSurface(`${t}_lichen`, seed + 4, { ...base, mossAt: 0.78, lichen: k.lichen });
+    makeSurface(`${t}_cracked`, seed + 5, { ...base, mossAt: 0.9, level: 1.7, cracks: 46 });
+    made.push(makeSurface(`${t}_carved`, seed + 6, { ...base, mossAt: 2, level: 1.1, motif: k.motif, cracks: 2 }));
+  });
 
   // mushroom cap: pale spots on a mid-grey cap; the game tints it with the glow colour
   {
@@ -229,9 +271,10 @@ const PAL = {
   8: '#8fe8ff', 9: '#2a9fd8', 0: '#ff8ade', '@': '#c23aa0',             // boss crystals
   U: '#3f5f8a', V: '#7096c8', v: '#26384f',                             // beetle shell
   '$': '#c44fa0', '%': '#f08ad0', '^': '#8a2f72',                       // sporeling cap
+  '&': '#c8546a', '~': '#ffe36a', '*': '#f4f0dc',                       // lips, a glowing eye, a tooth or tusk
 };
 const RGB = Object.fromEntries(Object.entries(PAL).map(([k, v]) => [k, hex(v)]));
-const GLOW = { y: 1, Y: 1, f: 1, K: 1, Z: 1, 4: 0.9, 5: 1, 8: 1, 9: 0.9, 0: 1, '@': 0.9, '%': 0.7 };   // letters that give off light
+const GLOW = { '~': 1, y: 1, Y: 1, f: 1, K: 1, Z: 1, 4: 0.9, 5: 1, 8: 1, 9: 0.9, 0: 1, '@': 0.9, '%': 0.7 };   // letters that give off light
 
 function newFrame(w, h) { return { w, h, rgba: new Uint8Array(w * h * 4), glow: new Uint8Array(w * h * 4) }; }
 let SWAP = null;          // letter → colour, while drawing a recoloured version of a sprite
@@ -304,32 +347,75 @@ const SCARF = [
   [[9, 12, 'r'], [8, 12, 'R'], [7, 12, 'r'], [6, 11, 'q']],
 ];
 
+// ── heads, ten pixels square, facing right: hair j h H, skin d s S, eye e, lips &, tooth * ──
+// Each adventurer is put together from a head, a body and a pair of legs, then coloured.
+const HEADS = {
+  plain:  ['..........', '..........', '...hHHh...', '..hhHHHh..', '.jhhhHHhh.', '.jhhhhsSS.', '.jhhseSeS.', '.jhdsSSSS.', '..jhsSSSs.', '...jdsss..'],
+  quiff:  ['..........', '....jhHHH.', '..jhhhHHHH', '.jhhhhHHHh', '.jhhhhhhh.', '.jhhjhsSS.', '.jhhseSeS.', '.jhjsSSSS.', '..jjsSSSd.', '...jdssd..'],        // a rock-and-roll pompadour, with sideburns
+  frizz:  ['..hHhHhH..', '.HhHhHhHh.', 'hHhhHHHhHh', 'HhhhHHHhhH', 'hHhhhhsSSh', 'HhhhseSeS.', 'hHhdsSSSS.', 'HhhhsS&Ss.', 'hHhHdsss..', 'HhHhh.....'],        // a great cloud of frizz
+  bald:   ['..........', '..........', '...sSSSs..', '..sSSSSSs.', '.dsSSSSSS.', '.dssSSSSS.', '.ddsseSeS.', '.ddssSSSS.', '..dshhHHHh', '...dsss...'],        // bald, with a moustache that arrives first
+  pony:   ['..........', '..........', '...hHHh...', '..hhHHHh..', 'hhjhhHHhh.', 'hHjhhhsSS.', '.hjhseSeS.', 'h.jdsSSSS.', 'h..jsS&Ss.', 'hh.jdsss..'],
+  mohawk: ['...hH.....', '..hHHh....', '..jhHHh...', '..djhHHs..', '.ddsjhSSs.', '.ddsssSSS.', '.ddsseSeS.', '.dddsSSSS.', '..ddsSSSs.', '...ddsss..'],
+  hood:   ['..........', '....tTt...', '...tTTTt..', '..utTTTTt.', '.utTTTTTt.', '.utTtdsSt.', '.uttdeSeS.', '.uttddSSS.', '..utdsSSs.', '...udsss..'],
+  old:    ['..........', '..........', '...sSSs...', '..sSSSSs..', '.hsSSSSSs.', '.HhsSHHSS.', '.hHsseSeS.', '.hHdsSSSS.', '..hHhHHHH.', '...hHHHHh.'],        // bald on top, brows like hedges, and a beard
+  elf:    ['..........', '..........', '...hHHh...', '..hHHHHh..', '.jhHHHHhh.', '.jhhhhsSS.', 'sShhseSeS.', '.jShsSSSS.', '.jhhsS&Ss.', '.jh.dsss..'],        // a pointed ear through long straight hair
+  bob:    ['..........', '..........', '...hHHHh..', '..hHHHHHh.', '.jhhHHHHHh', '.jhhhhhhhS', '.jhhseSeS.', '.jhhsSSSS.', '.jjhsS&Ss.', '..jjdsss..'],
+  beard:  ['..........', '..........', '...hHHh...', '..hhHHHh..', '.jhhhHHhh.', '.jhhhhsSS.', '.jhhseSeS.', '.jhhhSSSS.', '..jhHHHHH.', '...hHHHHh.'],
+  orc:    ['..........', '....jh....', '...djhd...', '..dsSSSsd.', '.ddsSSSSs.', '.ddjjjjjS.', '.ddsseSeSs', '.dddsS*S*s', '..ddsSSSSS', '...ddsssS.'],        // heavy brow, heavy jaw, two tusks
+  goblin: ['..........', '..........', 'S...sSs...', 'sS.sSSSs..', '.sSsSSSSs.', '..ssSSSSS.', '..dsseSeSs', '..ddsSSSSS', '...dsS*Ss.', '....dss...'],        // ears like sails and a nose to match
+  skull:  ['..........', '..........', '...sSSs...', '..sSSSSs..', '.sSSSSSSs.', '.sSSeeSeS.', '.dSSeeSeS.', '.dsSSSeSS.', '..dSsSsSs.', '...sSsSs..'],
+  ghoul:  ['..........', '..........', '...h.Hs...', '..hsSSSs..', '.jssSSSSs.', '.jdsSSSSS.', '.ddse~Se~.', '.dddsSSSS.', '..ddsSeSe.', '...ddsss..'],        // patchy hair, lit eyes, a stitched mouth
+};
+const MANE = { frizz: ['hHhH', '.HhHh', '..hH'], elf: ['jh', 'jh', '.j'], pony: ['h', 'hh', '.h'] };      // hair hanging down the back
+const BEARD = { old: ['....HHHh', '.....Hh.'], beard: ['....hHHh', '.....hH.'] };                           // and down the front
+const TORSO_SLIM = ['qrRRRr', '.tTTtt', '.tTTt.', '.uTTt.', 'bbbbbg', 'utTTtt', 'utTTTt', 'uttttt'];
+const TORSO_BROAD = ['qqrRRRr', 'uutTTtt', 'uutTTTt', 'uutTTtt', 'bbbbbbg', 'uutTTtt', '.utTTtt', '..uttt.'];
+const TORSO_RIBS = ['qrRRRr', 'tTeTet', 'tTTTTt', 'tTeTet', 'bbbbbg', '.tTTt.', '..Tt..', '..tt..'];
+const ROBE = ['utTTtt', 'utTTtt', 'utTTttt', 'uutTttt'];                                                    // a long hem over the tops of the legs
+const LEG_SHORT = ['pPp.', 'pPp.', 'pPp.', 'oOo.', 'oOo.', 'oOo.', 'oOoo', 'bbbb'];
+const LEG_BONE = ['.S..', '.S..', '.S..', '.s..', 'sSs.', '.S..', '.S..', '.S..', '.s..', 'sSss', 'ssss'];
+const LEG_THICK = ['pPPp', 'pPPp', 'pPPp', 'pPPp', 'pPPp', 'pPPp', 'oOOo', 'oOOo', 'oOOo', 'oOOoo', 'bbbbb'];
+const hurtOf = (head) => head.map((row, r) => { let out = row.replace(/e/g, 'd'); if (r === 8) out = out.slice(0, 6) + (/[sS]/.test(out[6]) ? 'd' : out[6]) + out.slice(7); return out; });
+// the same head from behind: the back half of it, doubled
+const backOf = (head, bare) => head.map((row, r) => {
+  const half = [...row.slice(0, 5)].map((ch) => (ch === '.' ? '.' : 'jhHutT'.includes(ch) ? ch : bare ? (ch === 'e' ? 's' : 'dsS'.includes(ch) ? ch : 's') : 'h'));
+  const all = [...half, ...half.slice().reverse()];
+  if (r === 9) { all[3] = 'd'; all[4] = 's'; all[5] = 's'; all[6] = 'd'; }
+  return all.join('');
+});
+let LOOK = { head: 'plain' };         // which adventurer is being drawn
+
 function heroFrame({ dy = 0, dx = 0, scarf = 0, near = 'stand', far = 'stand', arm = 0, pose = 'carry', hurt = false }) {
-  const f = newFrame(32, 32), leg = (x, p, dark) => stamp(f, LEG, x, 19 + LEG_POSE[p].dy, { rowShift: LEG_POSE[p].shift, dark });
-  dots(f, FAR_ARM, dx, dy, { dark: true });
-  stamp(f, LANTERN, 19 + dx, 13 + dy);
-  stamp(f, PACK, 6 + dx, 12 + dy);
+  const L = LOOK, head = HEADS[L.head], legs = L.leg || LEG, drop = 11 - legs.length, uy = dy + drop;      // short legs: everything above them sits lower
+  const f = newFrame(32, 32), leg = (x, p, dark) => stamp(f, legs, x, 19 + drop + LEG_POSE[p].dy, { rowShift: LEG_POSE[p].shift.slice(drop), dark });
+  dots(f, FAR_ARM, dx, uy, { dark: true });
+  stamp(f, LANTERN, 19 + dx, 13 + uy);
+  stamp(f, PACK, 6 + dx, 12 + uy);
   leg(13, far, true); leg(10, near, false);
-  stamp(f, TORSO, 10 + dx, 12 + dy);
-  dots(f, SCARF[scarf], dx, dy);
-  stamp(f, hurt ? HEAD_HURT : HEAD, 10 + dx, 4 + dy);
-  if (pose === 'up') dots(f, ARM_UP, dx, dy);
-  else if (pose === 'strike') dots(f, ARM_STRIKE, dx, dy);
-  else { dots(f, SWORD, arm + dx, dy); stamp(f, NEAR_ARM, 12 + arm + dx, 13 + dy); }
+  stamp(f, L.torso || TORSO, 10 + dx - (L.torso === TORSO_BROAD ? 1 : 0), 12 + uy);
+  if (L.robe) stamp(f, ROBE, 10 + dx, 20 + uy);
+  dots(f, SCARF[scarf], dx, uy);
+  if (MANE[L.head]) stamp(f, MANE[L.head], 8 + dx, 12 + uy);
+  stamp(f, hurt ? hurtOf(head) : head, 9 + dx, 2 + uy);
+  if (BEARD[L.head]) stamp(f, BEARD[L.head], 9 + dx, 12 + uy);
+  if (pose === 'up') dots(f, ARM_UP, dx, uy);
+  else if (pose === 'strike') dots(f, ARM_STRIKE, dx, uy);
+  else { dots(f, SWORD, arm + dx, uy); stamp(f, NEAR_ARM, 12 + arm + dx, 13 + uy); }
   outline(f);
   return f;
 }
 // seen from behind, on the ladder: a = which hand is reaching up
 function climbFrame(a) {
-  const f = newFrame(32, 32);
-  const arm = (x, top) => { for (let y = top + 2; y <= 13; y++) { px(f, x, y, 'u'); px(f, x + 1, y, 't'); } px(f, x, top, 's'); px(f, x + 1, top, 'S'); px(f, x, top + 1, 's'); px(f, x + 1, top + 1, 's'); };
-  stamp(f, LEG_BACK, 10, a ? 17 : 19); stamp(f, LEG_BACK, 13, a ? 19 : 17);
-  stamp(f, LANTERN, 17, 15);
-  stamp(f, TORSO_BACK, 10, 12);
-  stamp(f, PACK, 11, 12);
-  arm(8, a ? 5 : 8); arm(16, a ? 8 : 5);
-  stamp(f, HEAD_BACK, 9, 4);
-  dots(f, [[9, 11, 'g'], [9, 10, 'g'], [8, 9, 'n']], 0, 0);        // sword hilt over the shoulder
+  const f = newFrame(32, 32), L = LOOK, legs = L.leg || LEG, drop = 11 - legs.length, back = L.leg === LEG_BONE ? LEG_BONE.map((r) => r.slice(0, 3)) : LEG_BACK.slice(drop);
+  const arm = (x, top) => { for (let y = top + 2; y <= 13 + drop; y++) { px(f, x, y, 'u'); px(f, x + 1, y, 't'); } px(f, x, top, 's'); px(f, x + 1, top, 'S'); px(f, x, top + 1, 's'); px(f, x + 1, top + 1, 's'); };
+  stamp(f, back, 10, (a ? 17 : 19) + drop); stamp(f, back, 13, (a ? 19 : 17) + drop);
+  stamp(f, LANTERN, 17, 15 + drop);
+  stamp(f, TORSO_BACK, 10, 12 + drop);
+  if (L.robe) stamp(f, ROBE, 10, 20 + drop);
+  stamp(f, PACK, 11, 12 + drop);
+  arm(8, (a ? 5 : 8) + drop); arm(16, (a ? 8 : 5) + drop);
+  stamp(f, backOf(HEADS[L.head], L.bare), 8, 2 + drop);
+  dots(f, [[9, 11, 'g'], [9, 10, 'g'], [8, 9, 'n']], 0, drop);        // sword hilt over the shoulder
   outline(f);
   return f;
 }
@@ -343,7 +429,7 @@ function makeKeeper() {
     stamp(f, LEG, 13, 19, { dark: true }); stamp(f, LEG, 10, 19);
     stamp(f, TORSO, 10, 12 + dy);
     for (let y = 14; y <= 20; y++) for (let x = 11; x <= 14; x++) px(f, x, y + dy, y === 14 || x === 11 ? '6' : '7');      // apron
-    stamp(f, HEAD, 10, 4 + dy);
+    stamp(f, HEADS.plain, 9, 2 + dy);
     dots(f, [[13, 10, 'h'], [14, 10, 'H'], [15, 10, 'h'], [14, 11, 'h']], 0, dy);                                         // a moustache
     stamp(f, NEAR_ARM, 12, 13 + dy);
     outline(f); return f;
@@ -351,8 +437,11 @@ function makeKeeper() {
   SWAP = null;
   saveSheet('keeper', frames, { anchorX: 13, baseline: 30, anims: { idle: { frames: [0, 0, 1, 1], fps: 3 } } });
 }
-function makeHero(id = 'hero', colours = null) {
+// look: { head, torso, leg, robe, bare (no hair on the back of the head), size (1 is the usual height) }
+function makeHero(id = 'hero', colours = null, look = {}) {
   SWAP = colours && Object.fromEntries(Object.entries(colours).map(([k, v]) => [k, hex(v)]));
+  LOOK = { head: 'plain', ...look };
+  const drop = 11 - (LOOK.leg || LEG).length;
   const frames = [
     heroFrame({ dy: 0, scarf: 0 }), heroFrame({ dy: 0, scarf: 1 }), heroFrame({ dy: 1, scarf: 0 }), heroFrame({ dy: 1, scarf: 1 }),
     heroFrame({ dy: 0, scarf: 0, near: 'fwd', far: 'back', arm: -1 }), heroFrame({ dy: -1, scarf: 1, near: 'stand', far: 'lift' }),
@@ -362,13 +451,13 @@ function makeHero(id = 'hero', colours = null) {
     climbFrame(0), climbFrame(1),
     heroFrame({ scarf: 0, pose: 'up' }), heroFrame({ dy: -1, scarf: 1, pose: 'up', near: 'lift' }),
   ];
-  SWAP = null;
+  SWAP = null; LOOK = { head: 'plain' };
   saveSheet(id, frames, {
-    anchorX: 13, baseline: 30, light: [21, 17],
+    anchorX: 13, baseline: 30, light: [21, 17 + drop], pxPerUnit: Math.round(160 / (look.size || 1)) / 10,
     anims: {
       idle: { frames: [0, 1, 0, 1, 2, 3, 2, 3], fps: 4 }, guard: { frames: [2, 3], fps: 5 }, walk: { frames: [4, 5, 6, 7], fps: 11 },
       attack: { frames: [8, 9, 9, 10], fps: 11, once: true }, hurt: { frames: [11], fps: 1 }, fall: { frames: [5], fps: 1 },
-      climb: { frames: [12, 13], fps: 6, light: [19, 18] }, cheer: { frames: [14, 15], fps: 5 }, work: { frames: [2, 3], fps: 6 },
+      climb: { frames: [12, 13], fps: 6, light: [19, 18 + drop] }, cheer: { frames: [14, 15], fps: 5 }, work: { frames: [2, 3], fps: 6 },
     },
   });
 }
@@ -626,11 +715,46 @@ makeBlocks();
 makeFx();
 makeHero();
 // two more adventurers: the same figure in other colours
-makeHero('hero2', { j: '#15151f', h: '#2b2b3d', H: '#4b4b68', s: '#b9794e', S: '#d09566', d: '#8f5a38', u: '#1f6a68', t: '#2f8f8a', T: '#55c4b2', q: '#a87a18', r: '#e0b030', R: '#f7d560', p: '#5a3a44', P: '#7a5260' });
-makeHero('hero4', { j: '#7a1f14', h: '#c23a22', H: '#ea6a3a', u: '#2f5a2a', t: '#4a8a3a', T: '#74b85a', q: '#3a3a6a', r: '#5a5aa8', R: '#8a8ae0', p: '#3a2e26', P: '#5a4a3e' });
-makeHero('hero5', { j: '#8a8a96', h: '#c9c9d6', H: '#f2f2fa', s: '#c98f66', S: '#e0ab80', d: '#a06c48', u: '#1f3a7a', t: '#2f5ab8', T: '#5a8ae8', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#2a2a3a', P: '#44445a' });
-makeHero('hero6', { j: '#0e0e16', h: '#1e1e2a', H: '#3a3a4c', s: '#8a5a3c', S: '#a87450', d: '#6a4028', u: '#8a3a14', t: '#c85a1e', T: '#f08a3a', q: '#1f6a68', r: '#2fa09a', R: '#6ad8cc', p: '#4a3a52', P: '#6a5674' });
-makeHero('hero3', { j: '#a87424', h: '#d9a53a', H: '#f4d06a', u: '#583690', t: '#7a4fb0', T: '#a07adf', q: '#2a6e40', r: '#3f9a5a', R: '#6fcf7f', p: '#4a4a52', P: '#6a6a76' });
+// The cast. Hair j h H, skin s S d, scarf q r R, tunic u t T, trousers p P.
+const SKIN = { fair: { s: '#e2a878', S: '#f4c99a', d: '#b97a52' }, tan: { s: '#c98f66', S: '#e0ab80', d: '#a06c48' }, brown: { s: '#8a5a3c', S: '#a87450', d: '#6a4028' }, pale: { s: '#ecc4a8', S: '#fbe0cc', d: '#c8967a' },
+  orc: { s: '#6f9a4a', S: '#8fbf5e', d: '#4f7a3a' }, goblin: { s: '#a8b04a', S: '#c8d060', d: '#808a34' }, bone: { s: '#d8d4c0', S: '#f2f0e2', d: '#a8a490' }, dead: { s: '#8a9a8a', S: '#aabaa6', d: '#667a6a' } };
+const CAST = [
+  ['hero2', 'frizz',  { j: '#8a2f14', h: '#c8501e', H: '#f0843a', ...SKIN.pale, u: '#1f6a48', t: '#2f9a68', T: '#5fd090', q: '#6a4a18', r: '#b08a2a', R: '#e0c050', p: '#4a3a52', P: '#6a5674' }, { torso: TORSO_SLIM, size: 0.96 }],
+  ['hero3', 'quiff',  { j: '#0e0e16', h: '#1e1e2e', H: '#3c3c5c', ...SKIN.tan, u: '#b8b4c4', t: '#e6e2ee', T: '#ffffff', q: '#8e2620', r: '#c93c2c', R: '#ee6a4e', p: '#a8a4b8', P: '#d6d2e0' }, { size: 1.04 }],
+  ['hero4', 'orc',    { j: '#0e0e16', h: '#22222e', H: '#3a3a4c', ...SKIN.orc, u: '#4a3020', t: '#6f4830', T: '#8a5c38', q: '#3a3a44', r: '#5a5a66', R: '#7a7a88', p: '#3a2e26', P: '#5a4a3e' }, { torso: TORSO_BROAD, leg: LEG_THICK, size: 1.16 }],
+  ['hero5', 'pony',   { j: '#a87424', h: '#d9a53a', H: '#f4d06a', ...SKIN.fair, u: '#1f3a7a', t: '#2f5ab8', T: '#5a8ae8', q: '#8a2a5a', r: '#c8407a', R: '#f070a0', p: '#2a2a3a', P: '#44445a' }, { torso: TORSO_SLIM, size: 0.94 }],
+  ['hero6', 'bald',   { j: '#15151f', h: '#2b2b3d', H: '#4b4b68', ...SKIN.brown, u: '#8a3a14', t: '#c85a1e', T: '#f08a3a', q: '#1f6a68', r: '#2fa09a', R: '#6ad8cc', p: '#4a3a52', P: '#6a5674' }, { torso: TORSO_BROAD, leg: LEG_THICK, size: 1.1, bare: true }],
+  ['hero7', 'goblin', { ...SKIN.goblin, u: '#583690', t: '#7a4fb0', T: '#a07adf', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#3a2e26', P: '#5a4a3e' }, { leg: LEG_SHORT, size: 0.9, bare: true }],
+  ['hero8', 'skull',  { ...SKIN.bone, u: '#a8a490', t: '#d8d4c0', T: '#f2f0e2', q: '#8e2620', r: '#c93c2c', R: '#ee6a4e', p: '#a8a490', P: '#d8d4c0' }, { torso: TORSO_RIBS, leg: LEG_BONE, size: 1.02, bare: true }],
+  ['hero9', 'hood',   { ...SKIN.tan, u: '#123c44', t: '#1f6a68', T: '#2f8f8a', q: '#0c2a30', r: '#164850', R: '#1f6a68', p: '#22222e', P: '#3a3a4c' }, { torso: TORSO_SLIM, size: 0.98 }],
+  ['hero10', 'old',   { j: '#8a8a96', h: '#c9c9d6', H: '#f2f2fa', ...SKIN.fair, u: '#3a2a6a', t: '#5a44a8', T: '#8a70e0', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#3a2a6a', P: '#5a44a8' }, { robe: true, size: 0.92, bare: true }],
+  ['hero11', 'elf',   { j: '#8f98b8', h: '#c2cbe6', H: '#eef2ff', ...SKIN.pale, u: '#1f6a68', t: '#2fa09a', T: '#6ad8cc', q: '#3a5a2a', r: '#5a8a3a', R: '#8aca5a', p: '#4a4a52', P: '#6a6a76' }, { torso: TORSO_SLIM, size: 1.08 }],
+  ['hero12', 'ghoul', { j: '#2a3a2e', h: '#4a5a4a', H: '#6a7a66', ...SKIN.dead, u: '#4a4038', t: '#665a4e', T: '#827462', q: '#3a2a3a', r: '#5a3a52', R: '#7a5270', p: '#33302e', P: '#4a4642' }, { size: 1.0 }],
+  ['hero13', 'mohawk', { j: '#a01f6a', h: '#e83a9a', H: '#ff7ac8', ...SKIN.tan, u: '#22222e', t: '#3a3a4c', T: '#5a5a70', q: '#7a1f14', r: '#c23a22', R: '#ea6a3a', p: '#2a3a5a', P: '#3f5a8a' }, { size: 1.06 }],
+  ['hero14', 'bob',   { j: '#15151f', h: '#2b2b3d', H: '#4b4b68', ...SKIN.brown, u: '#7a1f14', t: '#c23a22', T: '#ea6a3a', q: '#a87a18', r: '#e0b030', R: '#f7d560', p: '#3a2e26', P: '#5a4a3e' }, { size: 1.0 }],
+  ['hero15', 'beard', { j: '#7a1f14', h: '#c23a22', H: '#ea6a3a', ...SKIN.fair, u: '#2f5a2a', t: '#4a8a3a', T: '#74b85a', q: '#3a3a6a', r: '#5a5aa8', R: '#8a8ae0', p: '#3a2e26', P: '#5a4a3e' }, { torso: TORSO_BROAD, leg: LEG_THICK, size: 1.12 }],
+];
+for (const [id, head, colours, look] of CAST) makeHero(id, colours, { head, ...look });
+// one picture of the whole cast, for looking them over: standing, walking and cheering
+{
+  const ids = ['hero', ...CAST.map((c) => c[0])], k = 6, cell = 32 * k, W = ids.length * cell, H = 3 * cell, sheet = new Uint8Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) { sheet[i * 4] = 46; sheet[i * 4 + 1] = 38; sheet[i * 4 + 2] = 66; sheet[i * 4 + 3] = 255; }
+  ids.forEach((id, n) => {
+    const png = decodePNG(fs.readFileSync(path.join(OUT, 'sprites', id + '.png')));
+    [0, 4, 14].forEach((frame, row) => { for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const i = (y * png.w + frame * 32 + x) * 4; if (png.rgba[i + 3] < 128) continue; for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) { const o = ((row * cell + y * k + dy) * W + n * cell + x * k + dx) * 4; sheet[o] = png.rgba[i]; sheet[o + 1] = png.rgba[i + 1]; sheet[o + 2] = png.rgba[i + 2]; } } });
+  });
+  savePNG(path.join(PREVIEW, 'cast.png'), W, H, sheet);
+}
+// and their heads close up, in the same order: eight to a row
+{
+  const ids = ['hero', ...CAST.map((c) => c[0])], k = 14, cw = 18, ch = 16, per = 8, W = per * cw * k, H = Math.ceil(ids.length / per) * ch * k, sheet = new Uint8Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) { sheet[i * 4] = 46; sheet[i * 4 + 1] = 38; sheet[i * 4 + 2] = 66; sheet[i * 4 + 3] = 255; }
+  ids.forEach((id, n) => {
+    const png = decodePNG(fs.readFileSync(path.join(OUT, 'sprites', id + '.png'))), ox = (n % per) * cw * k, oy = Math.floor(n / per) * ch * k;
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const i = ((y + 1) * png.w + x + 5) * 4; if (png.rgba[i + 3] < 128) continue; for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) { const o = ((oy + y * k + dy) * W + ox + x * k + dx) * 4; sheet[o] = png.rgba[i]; sheet[o + 1] = png.rgba[i + 1]; sheet[o + 2] = png.rgba[i + 2]; } }
+  });
+  savePNG(path.join(PREVIEW, 'faces.png'), W, H, sheet);
+}
 makeCreatures();
 makeKeeper();
 makeAreaOne();

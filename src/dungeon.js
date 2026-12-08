@@ -10,7 +10,7 @@ import { getLevel } from './levels.js';
 import { webDesk } from './webdesk.js';
 import { DungeonRun, TICK, MOBS } from './sim/run.js';
 import { CREATURE } from './sim/gear.js';
-import { moraleChange } from './game/state.js';
+import { moraleChange, LOOKS } from './game/state.js';
 import { buildWorld } from './world.js';
 import { loadSprites } from './sprite.js';
 import { RunView } from './view.js';
@@ -48,7 +48,7 @@ let game = desk ? await desk.state() : null;
 let record = desk && params.has('run') ? (await desk.run(Number(params.get('run'))) || {}).rec || null : null;
 const levelId = record ? record.levelId : Number(params.get('dungeon') || 1);
 const level = getLevel(levelId);
-await loadSprites(['hero', 'hero2', 'hero3', 'hero4', 'hero5', 'hero6', 'slime', 'slimelet', 'bat', 'spider', 'boss', 'beetle', 'sporeling', 'bossBeetle', 'bossBat', 'bossSpider', 'bossSpore',
+await loadSprites([...Array.from({ length: LOOKS }, (_, i) => (i ? 'hero' + (i + 1) : 'hero')), 'slime', 'slimelet', 'bat', 'spider', 'boss', 'beetle', 'sporeling', 'bossBeetle', 'bossBat', 'bossSpider', 'bossSpore',
   'chest', 'cocoon', 'spring', 'slash', 'glowcap', 'vein', 'fire']);
 const lens = new Lens(renderer);
 const hud = new Hud(document.getElementById('hud'));
@@ -56,11 +56,11 @@ const sparks = new Sparks(scene);
 const view = new RunView(scene, sparks, hud);
 
 // The scenery is built one floor at a time, and rebuilt when the adventurer goes down a ladder.
-let world = buildWorld(level.floors[0], { seed: level.id * 100, daylight: true }), shownFloor = -1, needFloor = false, veil = 0;
+let world = buildWorld(level.floors[0], { seed: level.id * 100, daylight: true, theme: level.theme }), shownFloor = -1, needFloor = false, veil = 0;
 scene.add(world.group);
 function showFloor() {
   world.dispose();
-  world = buildWorld(run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0 });
+  world = buildWorld(run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0, theme: level.theme });
   scene.add(world.group);
   view.setFloor(world, run);
   shownFloor = run.floorIndex; needFloor = false; veil = 1;

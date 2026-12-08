@@ -22,10 +22,11 @@ export const CREATURES = {
 };
 const MARK = {        // colours on the maps
   rock: '#1d1833', air: '#5d568a', step: '#8f88b8', ladder: '#c79a5a', crack: '#ff8a3a',
-  start: '#ffffff', creature: '#ff5a6e', boss: '#ff3ad0', chest: '#ffcb52', treasure: '#fff2a8', gather: '#2dffc8', fountain: '#49c8ff', rest: '#ff9a40', cocoon: '#e8e2f6', exit: '#9a5cff', secret: '#ffb060',
+  start: '#ffffff', creature: '#ff5a6e', boss: '#ff3ad0', chest: '#ffcb52', treasure: '#fff2a8', gather: '#2dffc8', fountain: '#49c8ff', rest: '#ff9a40', cocoon: '#e8e2f6', exit: '#9a5cff', secret: '#ffb060', web: '#b9b1c8',
 };
+const SHAPE = { zigzag: 'halls joined by ladders', stair: 'long stairs and drops', shaft: 'a shaft with ledges', ring: 'a loop round a middle room' };
 const KEY = [['air', 'open cave'], ['step', 'half step (stairs)'], ['ladder', 'ladder'], ['creature', 'creature'], ['boss', 'boss'], ['gather', 'something to gather'], ['chest', 'small chest'], ['treasure', 'the treasure'],
-  ['fountain', 'spring (full heal)'], ['rest', 'campfire (rest)'], ['cocoon', 'trapped moth'], ['crack', 'cracked wall'], ['secret', 'secret chest'], ['exit', 'way down'], ['start', 'way in']];
+  ['fountain', 'spring (full heal)'], ['rest', 'campfire (rest)'], ['cocoon', 'trapped moth'], ['web', 'curtain of web'], ['crack', 'cracked wall'], ['secret', 'secret chest'], ['exit', 'way down'], ['start', 'way in']];
 
 function drawFloor(f, cell = 7) {
   const g = f.grid, c = el('canvas'); c.width = g.w * cell; c.height = g.h * cell;
@@ -43,7 +44,7 @@ function drawFloor(f, cell = 7) {
     else if (ch === '%') put(xx, yy, MARK.crack);
   }
   put(f.start.x, f.start.y, MARK.start, 5, 'dot');
-  for (const s of f.stops) put(s.x - 0.5, Math.floor(s.type === 'exit' ? 0 : s.y), MARK[s.type] || '#fff', s.type === 'treasure' ? cell + 2 : 5, s.type === 'gather' ? 'dot' : undefined);
+  for (const s of f.stops) if (s.type !== 'prowl') put(s.x - 0.5, Math.floor(s.type === 'exit' ? 0 : s.y), MARK[s.type] || '#fff', s.type === 'treasure' ? cell + 2 : 5, s.type === 'gather' ? 'dot' : undefined);
   if (f.secret) put(f.secret.chest.x - 0.5, f.secret.chest.y, MARK.secret, 5);
   for (const m of f.mobs) { const boss = MOBS[m.kind].rank === 'boss'; put(m.x - 0.5, Math.floor(m.y), boss ? MARK.boss : MARK.creature, boss ? cell + 4 : 5, 'dot'); }
   return c;
@@ -58,7 +59,8 @@ for (const d of Object.values(DUNGEONS)) {
   for (const f of L.floors) { for (const m of f.mobs) counts[m.kind] = (counts[m.kind] || 0) + 1; stops += f.stops.filter((s) => s.type === 'gather' || s.type === 'chest').length; if (f.secret) secrets++; }
   out.append(el('h2', '', `${d.id}. ${d.name}`));
   const who = Object.entries(counts).map(([k, n]) => (MOBS[k].rank === 'boss' ? `the boss, ${CREATURES[k][0]}` : `${n} ${CREATURES[k][0].toLowerCase()}${n > 1 ? 's' : ''}`)).join(', ');
-  out.append(el('p', '', `Level ${d.level} &middot; ${L.floors.length} floor${L.floors.length > 1 ? 's' : ''} &middot; about ${clock(d.par)} &middot; ${stops} things to gather or open &middot; ${secrets} secret room${secrets === 1 ? '' : 's'}<br>${who}.<br><em>${d.blurb}</em>`));
+  const shapes = [...new Set(L.floors.map((f) => SHAPE[f.shape] || 'laid out by hand'))].join(', ');
+  out.append(el('p', '', `Level ${d.level} &middot; <b>rated power ${d.power[0]} to ${d.power[1]}</b> &middot; ${L.floors.length} floor${L.floors.length > 1 ? 's' : ''} &middot; about ${clock(d.par)} &middot; ${stops} things to gather or open &middot; ${secrets} secret room${secrets === 1 ? '' : 's'}<br>Shape: ${shapes}. Creatures here have ${d.tough} times their usual health and attack.<br>${who}.<br><em>${d.blurb}</em>`));
   const row = el('div', 'floors');
   L.floors.forEach((f, i) => { const box = el('div', 'floor'); box.append(el('h3', '', L.floors.length > 1 ? `Floor ${i + 1}` + (i === L.floors.length - 1 ? ' (boss)' : '') : 'Single floor')); box.append(drawFloor(f)); row.append(box); });
   out.append(row);
@@ -66,7 +68,7 @@ for (const d of Object.values(DUNGEONS)) {
 
 // ── creatures ──
 out.append(el('h2', '', 'Creatures'));
-out.append(el('p', '', 'Health and attack are for level 1. A weakness means half again as much damage from that kind of blow; a resistance means half. The first adventurer carries a slashing sword.'));
+out.append(el('p', '', 'Health and attack are the plain figures; each dungeon multiplies them (see above). A weakness means half again as much damage from that kind of blow; a resistance means half. A sword slashes, a club bashes, a spear stabs. An adventurer only uses this once they know the creature: three beaten, or one meeting with a boss.'));
 const table = el('table');
 table.append(el('tr', '', '<th></th><th>Name</th><th>Health</th><th>Attack</th><th>Blows</th><th>Gives</th><th>What it does</th><th>Found in</th>'));
 for (const [kind, d] of Object.entries(MOBS)) {
