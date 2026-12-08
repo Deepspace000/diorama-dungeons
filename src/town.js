@@ -7,6 +7,7 @@ import { pixelTex, softTex, PX } from './assets.js';
 import { rng } from './sim/rng.js';
 import { bevelBoxTris, takesBakedLight } from './world.js';
 import { PixelSprite } from './sprite.js';
+import { BUILDINGS, PLOTS } from './game/buildings.js';
 
 export const YAW = Math.PI / 4;              // the camera looks along the diagonal of the island
 const TEX_UNITS = 4, px = (n) => n / PX;
@@ -95,7 +96,7 @@ export function buildTown() {
   const mine = { x: 30, z: 4 };                // the boarded mine: the block its door is in, facing south
   const field = [                              // four more ways underground, each a mound with a mouth facing south
     { dungeon: 2, name: 'Mossback Burrow', x: 54, z: 5, rx: 2.6, rz: 2.3, high: 2.6, glow: '#ffa23a' },
-    { dungeon: 3, name: 'Dusk Gallery', x: 69, z: 19, rx: 2.4, rz: 2.4, high: 4.2, glow: '#9a5cff' },
+    { dungeon: 3, name: 'Dusk Depths', x: 69, z: 19, rx: 2.4, rz: 2.4, high: 4.2, glow: '#9a5cff' },
     { dungeon: 4, name: "Spinner's Deep", x: 58, z: 36, rx: 2.8, rz: 2.2, high: 3.0, glow: '#ff4fa3' },
     { dungeon: 5, name: 'Sporefall', x: 16, z: 36, rx: 2.8, rz: 2.4, high: 3.4, glow: '#93cf6e' },
   ];
@@ -138,11 +139,11 @@ export function buildTown() {
   const mounds = [[hollow.x - 1.5, hollow.z, 4.6], [mine.x + 0.5, mine.z, 3.6], ...field.map((f) => [f.x + 0.5, f.z + 0.5, 4.4])];
   // empty plots for buildings to come, staked out round the clearing wherever no trail runs
   const plots = [];
-  for (let a = 0; a < 40 && plots.length < 4; a++) {
-    const ang = a * 2.4, dist = 7 + (a % 5) * 1.6, x = Math.round(hub[0] + Math.cos(ang) * dist * 1.25 - 1.5), z = Math.round(hub[1] - 2 + Math.sin(ang) * dist - 1.5);
+  for (let a = 0; a < 80 && plots.length < PLOTS.length; a++) {
+    const ang = a * 2.4, dist = 7 + (a % 7) * 1.5, x = Math.round(hub[0] + Math.cos(ang) * dist * 1.25 - 1.5), z = Math.round(hub[1] - 2 + Math.sin(ang) * dist - 1.5);
     let ok = !inTavern(x + 1.5, z + 1.5, 3.2) && Math.hypot(x + 1.5 - fire.x, z + 1.5 - fire.z) > 4.5 && !plots.some((p) => Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5);
     for (let dz = -1; dz <= 3 && ok; dz++) for (let dx = -1; dx <= 3; dx++) if (pathCells.has(key(x + dx, z + dz))) ok = false;
-    if (ok) plots.push({ id: 'plot' + (plots.length + 1), name: ['Blacksmith', 'Armourer', 'Adventure centre', 'Magic shop'][plots.length], x, z });
+    if (ok) plots.push({ id: 'plot:' + PLOTS[plots.length], building: PLOTS[plots.length], name: BUILDINGS[PLOTS[plots.length]].name, x, z });
   }
   const inPlot = (x, z, pad = 0) => plots.some((p) => x >= p.x - pad && x < p.x + 3 + pad && z >= p.z - pad && z < p.z + 3 + pad);
   // ponds and hills, scattered through the woods clear of everything else (a hill may sit across a trail, which then cuts through it)
@@ -261,12 +262,6 @@ export function buildTown() {
   const signpost = (x, z) => { B.add(wood2, x, 0.5, z, 0.12, 1.0, 0.12, o); B.add('planks', x, 0.95, z + 0.02, 0.9, 0.5, 0.08, { gap: 0, bevel: 0.02 }); };
   signpost(hx + 2.3, hz + 2.0); signpost(mx - 0.8, mz + 1.6); signpost(roadOut[roadOut.length - 1][0] + 1.3, D - 2.2);
   for (const f of field) signpost(f.x + 1.7, f.z + 2.6);
-  for (const p of plots) {
-    for (const [cx, cz] of [[p.x + 0.1, p.z + 0.1], [p.x + 2.9, p.z + 0.1], [p.x + 0.1, p.z + 2.9], [p.x + 2.9, p.z + 2.9]]) B.add(wood2, cx, 0.3, cz, 0.12, 0.6, 0.12, o);
-    B.add('#c9b98a', p.x + 1.5, 0.45, p.z + 0.1, 2.8, 0.04, 0.04, o); B.add('#c9b98a', p.x + 0.1, 0.45, p.z + 1.5, 0.04, 0.04, 2.8, o);
-    B.add('#c9b98a', p.x + 1.5, 0.45, p.z + 2.9, 2.8, 0.04, 0.04, o); B.add('#c9b98a', p.x + 2.9, 0.45, p.z + 1.5, 0.04, 0.04, 2.8, o);
-    signpost(p.x + 1.5, p.z + 3.25);
-  }
   // notice board by the door, logs round the fire, lamp posts where trails part
   B.add(wood2, tx + 4.1, 0.6, tz + 5.55, 0.12, 1.2, 0.12, o); B.add(wood2, tx + 5.3, 0.6, tz + 5.55, 0.12, 1.2, 0.12, o); B.add('planks', tx + 4.7, 0.95, tz + 5.57, 1.3, 0.8, 0.08, { gap: 0, bevel: 0.02 });
   B.add('#f1e8cf', tx + 4.45, 1.02, tz + 5.63, 0.3, 0.38, 0.02, o); B.add('#e8dcba', tx + 4.95, 0.9, tz + 5.63, 0.28, 0.34, 0.02, o);
@@ -367,6 +362,52 @@ export function buildTown() {
   lamp(0x7a5cff, -4, 9, D / 2, 150, 60); lamp(0xff4f9a, W + 4, 9, D / 2 - 4, 140, 60); lamp(0x22e0c8, W * 0.3, 8, D + 6, 120, 56); lamp(0x49a8ff, W * 0.72, 8, D + 6, 110, 56);
   for (const f of field) { lamp(f.glow, f.x + 0.5, 0.9, f.z + 2.5, 11, 7); halo(f.glow, f.x + 0.5, 1.0, f.z + 2.4, 3.6); }
   B.build(group, glow);
+  // ── the plots: staked out and empty, or with their building standing ──
+  const FORGE = '#ff9a40', GLASS = '#9fe8d8', flat = { gap: 0, bevel: 0.02 };
+  glow[FORGE] = { emissive: new THREE.Color(0xff7a20), emissiveIntensity: 2.6 }; glow[GLASS] = { emissive: new THREE.Color(0x2dffc8), emissiveIntensity: 0.5 };
+  const walls = (P, x, z, w, d, high, mat, tint) => { for (let i = 0; i < w; i++) for (let k = 0; k < d; k++) { if (i > 0 && i < w - 1 && k > 0 && k < d - 1) continue; for (let y = 0; y < high; y++) P.add(mat, x + i + 0.5, y + 0.5, z + k + 0.5, 1, 1, 1, { tint: tint || shade(0.86) }); } };
+  const roof = (P, x, z, w, d, y, tint) => { for (let k = 0; k < 3; k++) P.add('shingles', x + w / 2, y + 0.22 + k * 0.42, z + d / 2, w + 0.7, 0.42, d + 0.8 - k * 1.1, { tint, gap: 0.01 }); };
+  const MODELS = {
+    // a stone forge with a glowing mouth, a chimney, an anvil outside
+    smith(P, x, z) { walls(P, x, z, 3, 2, 2, 'rock'); roof(P, x, z, 3, 2, 2, [0.55, 0.55, 0.66]); P.add('rock', x + 2.5, 3.4, z + 0.6, 0.7, 1.6, 0.7, { tint: shade(0.7) });
+      P.add(FORGE, x + 1.0, 0.7, z + 2.03, 0.9, 0.8, 0.08, flat); P.add('#2a2a34', x + 2.3, 0.22, z + 2.6, 0.5, 0.44, 0.4, o); P.add('#3a3a46', x + 2.3, 0.52, z + 2.6, 0.9, 0.18, 0.36, o); },
+    // plaster and timber, a shield on the wall, a suit of armour on a stand
+    armourer(P, x, z) { walls(P, x, z, 3, 2, 2, 'plaster', [0.93, 0.93, 0.93]); roof(P, x, z, 3, 2, 2, [0.75, 0.9, 1.0]);
+      for (const cx of [x, x + 3]) P.add(beam, cx, 1.0, z + 2, 0.2, 2.0, 0.2, o); P.add('#3f6fb0', x + 0.9, 1.2, z + 2.06, 0.6, 0.7, 0.08, flat); P.add('#ffd27a', x + 0.9, 1.2, z + 2.11, 0.2, 0.24, 0.04, flat);
+      P.add(wood2, x + 2.3, 0.5, z + 2.6, 0.1, 1.0, 0.1, o); P.add('#9c9aa6', x + 2.3, 0.85, z + 2.6, 0.5, 0.55, 0.3, flat); P.add('#d6d4dc', x + 2.3, 1.28, z + 2.6, 0.3, 0.3, 0.3, flat); },
+    // an open stall: striped awning, a counter, crates and wares
+    trader(P, x, z) { for (const [cx, cz] of [[x + 0.2, z + 0.4], [x + 2.8, z + 0.4], [x + 0.2, z + 2.2], [x + 2.8, z + 2.2]]) P.add(wood2, cx, 1.1, cz, 0.14, 2.2, 0.14, o);
+      for (let i = 0; i < 6; i++) P.add(i % 2 ? '#f6efd8' : '#c8402f', x + 0.25 + i * 0.5, 2.25 - i * 0 , z + 1.3, 0.5, 0.12, 2.4, flat);
+      P.add('planks', x + 1.5, 0.45, z + 2.0, 2.6, 0.9, 0.6, { bevel: 0.04 }); for (const [dx, c] of [[0.5, '#ff4fa3'], [1.1, '#49c8ff'], [1.7, '#ffd27a'], [2.3, '#9a5cff']]) P.add(c, x + dx, 1.0, z + 2.0, 0.26, 0.2, 0.26, flat);
+      P.add('planks', x + 0.6, 0.3, z + 0.8, 0.7, 0.6, 0.7, { bevel: 0.06 }); P.add('planks', x + 2.2, 0.35, z + 0.9, 0.8, 0.7, 0.8, { bevel: 0.06 }); },
+    // tall and narrow, two storeys of lit windows under a blue roof
+    library(P, x, z) { walls(P, x + 0.5, z, 2, 2, 4, 'plaster', [0.9, 0.92, 1.0]); roof(P, x + 0.5, z, 2, 2, 4, [0.5, 0.62, 1.0]);
+      for (const y of [1.2, 3.0]) for (const dx of [1.0, 2.0]) P.add('#ffd27a', x + dx, y, z + 2.04, 0.4, 0.6, 0.06, flat); P.add(beam, x + 1.5, 2.05, z + 2.03, 2.1, 0.16, 0.1, o); P.add(wood2, x + 1.5, 0.5, z + 2.05, 0.5, 1.0, 0.06, o); },
+    // a glasshouse on a low wall, pots of green, glowing caps
+    herbs(P, x, z) { walls(P, x, z, 3, 2, 1, 'rock'); for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) P.add(GLASS, x + i + 0.5, 1.5, z + k + 0.5, 0.94, 0.96, 0.94, flat);
+      P.add(GLASS, x + 1.5, 2.2, z + 1, 2.2, 0.5, 1.3, flat); for (const [dx, c] of [[0.5, TEAL], [1.5, '#5aa84e'], [2.5, VIOLET]]) { P.add('#8a5c38', x + dx, 0.15, z + 2.6, 0.34, 0.3, 0.34, flat); P.add(c, x + dx, 0.45, z + 2.6, 0.3, 0.3, 0.3, flat); } },
+    // a fenced garden: a bench, a tree, flowers, and the cat
+    park(P, x, z) { for (let i = 0; i <= 3; i++) for (const [cx, cz] of [[x + i, z], [x + i, z + 3], [x, z + i], [x + 3, z + i]]) if (!(cz === z + 3 && i === 1) && !(cz === z + 3 && i === 2)) P.add('#f6efd8', cx, 0.3, cz, 0.1, 0.6, 0.1, o);
+      P.add('#f6efd8', x + 1.5, 0.42, z, 3, 0.07, 0.07, o); P.add('#f6efd8', x, 0.42, z + 1.5, 0.07, 0.07, 3, o); P.add('#f6efd8', x + 3, 0.42, z + 1.5, 0.07, 0.07, 3, o);
+      P.add('bark', x + 0.8, 0.7, z + 0.8, 0.3, 1.4, 0.3, { bevel: 0.06 }); P.add('leaves', x + 0.8, 1.9, z + 0.8, 1.6, 1.1, 1.6, { bevel: 0.14, tint: shade(0.85) });
+      P.add(wood, x + 2.0, 0.3, z + 1.2, 1.1, 0.1, 0.4, o); P.add(wood2, x + 2.0, 0.5, z + 1.02, 1.1, 0.4, 0.08, o); P.add('#2a2433', x + 2.2, 0.45, z + 1.2, 0.3, 0.2, 0.2, flat); P.add('#2a2433', x + 2.34, 0.6, z + 1.2, 0.14, 0.16, 0.16, flat);
+      for (const [dx, dz, c] of [[0.5, 2.3, PINK], [1.0, 2.6, '#ffd27a'], [2.5, 2.4, PINK], [2.2, 0.4, CYAN], [1.4, 1.9, '#ffd27a']]) P.add(c, x + dx, 0.12, z + dz, 0.16, 0.24, 0.16, flat); },
+    // a wooden deck with an easel, stools and a jar of brushes
+    green(P, x, z) { P.add('planks', x + 1.5, 0.06, z + 1.5, 2.8, 0.12, 2.8, { bevel: 0.03 });
+      for (const dx of [-0.25, 0.25]) P.add(wood2, x + 1.2 + dx, 0.75, z + 1.0, 0.06, 1.4, 0.06, o); P.add('#f6efd8', x + 1.2, 1.0, z + 1.06, 0.7, 0.8, 0.05, flat); P.add(PINK, x + 1.1, 1.1, z + 1.1, 0.2, 0.2, 0.02, flat); P.add(CYAN, x + 1.35, 0.9, z + 1.1, 0.24, 0.16, 0.02, flat);
+      P.add(wood2, x + 1.2, 0.3, z + 1.8, 0.4, 0.36, 0.4, o); P.add(wood2, x + 2.3, 0.3, z + 1.6, 0.4, 0.36, 0.4, o); P.add('#49c8ff', x + 2.3, 0.56, z + 1.6, 0.14, 0.18, 0.14, flat); },
+  };
+  const plotViews = plots.map((p) => {
+    const staked = new THREE.Group(), built = new THREE.Group(), S = new Bricks(rand), H = new Bricks(rand);
+    for (const P of [S, H]) { P.glows = B.glows; P.near = B.near; P.far = B.far; }       // lit by the same stored lamps
+    for (const [cx, cz] of [[p.x + 0.1, p.z + 0.1], [p.x + 2.9, p.z + 0.1], [p.x + 0.1, p.z + 2.9], [p.x + 2.9, p.z + 2.9]]) S.add(wood2, cx, 0.3, cz, 0.12, 0.6, 0.12, o);
+    S.add('#c9b98a', p.x + 1.5, 0.45, p.z + 0.1, 2.8, 0.04, 0.04, o); S.add('#c9b98a', p.x + 0.1, 0.45, p.z + 1.5, 0.04, 0.04, 2.8, o);
+    S.add('#c9b98a', p.x + 1.5, 0.45, p.z + 2.9, 2.8, 0.04, 0.04, o); S.add('#c9b98a', p.x + 2.9, 0.45, p.z + 1.5, 0.04, 0.04, 2.8, o);
+    S.add(wood2, p.x + 1.5, 0.5, p.z + 3.25, 0.12, 1.0, 0.12, o); S.add('planks', p.x + 1.5, 0.95, p.z + 3.27, 0.9, 0.5, 0.08, { gap: 0, bevel: 0.02 });
+    MODELS[p.building](H, p.x, p.z);
+    S.build(staked, glow); H.build(built, glow); built.visible = false; group.add(staked, built);
+    return { building: p.building, staked, built };
+  });
   // sprites take the same stored light, softened as the lantern's is in the dungeons
   const spriteLight = (x, y, z, out) => { B.lightAt(x, y, z, 0, 0, 1, out, true); const k = 0.7 / (1 + 0.3 * Math.max(out[0], out[1], out[2])); out[0] *= k; out[1] *= k; out[2] *= k; return out; };
   for (const s of fittings) s.setLight(spriteLight(s.group.position.x, s.group.position.y + 0.6, s.group.position.z, [0, 0, 0]));
@@ -394,11 +435,14 @@ export function buildTown() {
       { id: 'boarded', name: 'Boarded-up mine', at: new THREE.Vector3(mx + 0.5, 1.0, mz + 1.2), reach: 1.8 },
       { id: 'road', name: 'The road out', at: new THREE.Vector3(roadOut[roadOut.length - 1][0], 0.6, D - 1.6), reach: 1.7 },
       ...field.map((f) => ({ id: 'cave' + f.dungeon, name: f.name, at: new THREE.Vector3(f.x + 0.5, 1.4, f.z + 2.2), reach: 2.0, level: 1, dungeon: f.dungeon })),
-      ...plots.map((p) => ({ id: p.id, name: p.name, at: new THREE.Vector3(p.x + 1.5, 0.5, p.z + 1.5), reach: 1.9, plot: true })),
+      ...plots.map((p) => ({ id: p.id, name: p.name, at: new THREE.Vector3(p.x + 1.5, 0.5, p.z + 1.5), reach: 1.9, plot: true, building: p.building })),
     ],
     // where adventurers stand about, the way to each dungeon's mouth by dungeon number, and the way in from the road
     spots: [[fire.x - 1.1, fire.z - 0.9], [fire.x + 1.2, fire.z - 1.0], [fire.x - 0.9, fire.z + 1.2], [fire.x + 1.4, fire.z + 0.8], [hub[0] + 0.3, hub[1] - 1.2]],
     wayToCave: ways[1], ways, roadIn: roadOut.slice().reverse(), spriteLight,
+    // where someone stands when they are at a building, and which buildings are standing
+    places: Object.fromEntries(plots.map((p) => [p.building, [p.x + 1.5 + (p.building === 'park' || p.building === 'green' ? 0 : 0), p.building === 'park' || p.building === 'green' ? p.z + 1.9 : p.z + 3.5]])),
+    setBuilt(built = {}) { let changed = false; for (const v of plotViews) { const up = !!built[v.building]; if (v.built.visible !== up) { v.built.visible = up; v.staked.visible = !up; changed = true; } } if (changed) sun.shadow.needsUpdate = true; },
     update(t, dt, viewHeightPx, fovDeg) {
       flame.update(dt);
       fireLight.intensity = 11 * (1 + 0.08 * Math.sin(t * 12.1) + 0.06 * Math.sin(t * 19.3 + 1) + 0.05 * Math.sin(t * 5.3));

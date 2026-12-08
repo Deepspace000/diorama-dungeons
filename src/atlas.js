@@ -16,7 +16,7 @@ export const CREATURES = {
   sporeling: ['Sporeling', 'Shuffles close and breathes out a cloud of spores that hurts to stand in. Puffs once more when it dies.'],
   boss: ['Old Shardback', 'Boss of Glowcap Hollow. Leaps and slams the ground; sheds two slimelets at half health.'],
   bossBeetle: ['Old Ironshell', 'Boss of Mossback Burrow. A heavier charge, and a shell that shrugs off blades.'],
-  bossBat: ['The Dusk Mother', 'Boss of Dusk Gallery. Swoops hard; calls two bats at half health.'],
+  bossBat: ['The Dusk Mother', 'Boss of Dusk Depths. Swoops hard; calls two bats at half health.'],
   bossSpider: ['The Broodweaver', "Boss of Spinner's Deep. Keeps spinning fresh web; calls two spiders at half health."],
   bossSpore: ['The Bloom', 'Boss of Sporefall. Wide spore clouds; calls two sporelings at half health.'],
 };

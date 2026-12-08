@@ -16,7 +16,8 @@ import { ASSETS } from './assets.js';
 import { webDesk } from './webdesk.js';
 import { VOICE_LINES, tongue } from './sim/barks.js';
 import { sfx, setMuted, isMuted } from './audio.js';
-import { Game, moodOf, moodWord, shopList, PLANS, planIndex, MORALE, LOOKS, HEALTH, TREATS, isDrunk } from './game/state.js';
+import { Game, moodOf, moodWord, shopList, plansFor, planIndex, MORALE, LOOKS, HEALTH, isDrunk } from './game/state.js';
+import { BUILDINGS, ACTIVITIES, BREW, describe, findsWorth } from './game/buildings.js';
 import { heroStats, heroPower, MOBS } from './sim/run.js';
 import { WEAPONS, PACKS, KNOW_AT, CREATURE, STYLES, KIN } from './sim/gear.js';
 
@@ -31,7 +32,7 @@ const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).p
 const sample = {
   now: Date.now(), gold: 125, gems: 1, fame: 8, materials: { glowcap: 3 }, runs: [], away: [], watching: [],
   heroes: [Game.fit({ id: 1, name: 'Wren', look: 1, voice: 'chatty', traits: ['Kind', 'Curious'], level: 1, xp: 18, runId: null, repeat: null, doing: null, kit: { atk: 1 }, owned: ['sword', 'club'], weapons: ['sword', 'club'], knows: { slime: 4, bat: 1 }, morale: 52 }, Date.now())],
-  clears: { 1: { best: { letter: 'A', total: 86 }, count: 1, lastTime: 69 } }, settings: { nudges: true, notify: false, muted: true }, hire: { cost: 80, beds: 2, ok: true, why: '' },
+  built: { tavern: true, smith: true, park: true }, clears: { 1: { best: { letter: 'A', total: 86 }, count: 1, lastTime: 69 } }, settings: { nudges: true, notify: false, muted: true }, hire: { cost: 80, beds: 2, ok: true, why: '' },
 };
 const nothing = async () => null;
 const desk = params.has('sample') ? { state: async () => sample, onChange() {}, send: nothing, watch: nothing, hire: nothing, repeat: nothing, setting: nothing, awaySeen: nothing, act: nothing } : (window.desk || webDesk());
@@ -67,7 +68,7 @@ if (state.settings.muted || params.has('mute')) setMuted(true);
 
 let chosen = null, hover = null;
 const powerOf = (h) => heroPower({ ...h, mood: moodOf(h) }) - (isDrunk(h, Date.now()) ? 1 : 0);        // their power as it stands: morale, drink and all
-const free = (h, now) => !h.runId && !(h.doing && h.doing.until > now && (h.doing.what === 'drink' || h.doing.why === 'patch')) && h.morale >= MORALE.spent && (h.health ?? 1) >= HEALTH.least;
+const free = (h, now) => !h.runId && !(h.doing && h.doing.until > now && (h.doing.what !== 'rest' || h.doing.why === 'patch')) && h.morale >= MORALE.spent && (h.health ?? 1) >= HEALTH.least;
 
 // ── adventurers standing about, leaving and coming home ──
 const TAVERN_TALK = ['Good stew tonight.', 'My boots are finally dry.', 'Any work going?', 'Best fire for miles.', 'I could sleep for a week.', 'Who snores? Somebody snores.'];
@@ -120,7 +121,7 @@ function moveActors(dt) {
       s.play('walk');
     } else {
       s.play('idle');
-      if (a.mode === 'home') {                                               // now and then, wander or say something
+      if (a.mode === 'home' && !a.post) {                                    // now and then, wander or say something
         a.wait -= dt;
         if (a.wait <= 0) {
           a.wait = 7 + Math.random() * 10;
@@ -131,9 +132,13 @@ function moveActors(dt) {
     }
     // indoors you see whoever is at home, each at their usual place by the fire or a table
     const home = a.mode === 'home' || (a.mode === 'walking' && !a.hidden), who = state.heroes.find((h) => h.id === a.id), n = Math.max(0, state.heroes.indexOf(who));
-    const d = who && who.doing && who.doing.until > Date.now() ? who.doing : null, abed = !!d && d.what === 'rest' && home, atBar = !!d && d.what === 'drink' && home, indoors = place === 'inside';
+    const d = who && who.doing && who.doing.until > Date.now() ? who.doing : null, at = d && ACTIVITIES[d.what] ? ACTIVITIES[d.what].at : null, out = at && at !== 'tavern' && town.places[at] ? at : null;
+    // off to a building for their time off, and back again after
+    if (out && a.post !== out && a.mode === 'home') { a.post = out; a.way = [town.places[out].slice()]; a.mode = 'walking'; }
+    else if (!out && a.post && a.mode === 'home') { a.post = null; a.spot = freeSpot(a); a.way = [town.spots[a.spot]]; a.mode = 'walking'; }
+    const abed = !!d && d.what === 'rest' && home, atBar = !!d && d.what === 'drink' && home, indoors = place === 'inside';
     const [ix, iz] = abed ? inside.beds[n % inside.beds.length] : atBar ? inside.bar[n % inside.bar.length] : inside.spots[a.spot % inside.spots.length];
-    a.sx = indoors ? ix : a.x; a.sz = indoors ? iz : a.z; a.shown = indoors ? home : !a.hidden && !abed && !atBar;       // someone in bed or at the bar is not out in the yard
+    a.sx = indoors ? ix : a.x; a.sz = indoors ? iz : a.z; a.shown = indoors ? home && !a.post : !a.hidden && !abed && !atBar;       // someone in bed or at the bar is not out in the yard
     if (indoors && home) s.play(abed ? 'hurt' : 'idle');
     const lying = indoors && abed;                           // flat on the bed, head to the pillow
     if (lying) { s.group.rotation.set(-1.15, 0, 0, 'YXZ'); s.mesh.rotation.z = Math.PI / 2; } else { s.group.rotation.set(-0.3, YAW, 0, 'YXZ'); s.mesh.rotation.z = 0; }
@@ -179,7 +184,7 @@ class TownHud extends Hud {
 
     // name tags on places: the two that matter always, the rest when pointed at or chosen
     for (const site of sitesNow()) {
-      if (!(site.id === 'tavern' || site.dungeon || site.id === 'board' || site.id === 'door' || site === view.hover || site === view.chosen)) continue;
+      if (!(site.id === 'tavern' || site.dungeon || site.id === 'board' || site.id === 'door' || (site.building && (s.built || {})[site.building]) || site === view.hover || site === view.chosen)) continue;
       const [sx, sy] = at(site.at.x, site.at.y + (site.id === 'tavern' ? 4.2 : site.plot || place === 'inside' ? 1.4 : 2.2), site.at.z);
       const rated = site.dungeon && DUNGEONS[site.dungeon].power;
       this.tag(rated ? `${site.name}  ${rated[0]}-${rated[1]}` : site.name, sx, sy, site === view.chosen ? '#fff2a8' : site === view.hover ? '#ffffff' : '#cfc8e8');
@@ -217,7 +222,7 @@ class TownHud extends Hud {
       this.moraleBar(10, y + 33, h);
       let status = 'At the tavern', color = '#9fe8d8';
       if (runRec) { const t = Math.max(0, (now - runRec.startedAt) / 1000); status = t > 0 ? `${DUNGEONS[runRec.levelId].name}  ${runRec.status && runRec.status.floors > 1 ? `${runRec.status.floor}/${runRec.status.floors}  ` : ''}${clock(t)}` : 'Getting ready'; color = '#ffcb52'; }
-      else if (d) { status = `${d.what === 'drink' ? 'Having a drink' : d.why === 'patch' ? 'Being patched up' : d.why === 'mend' ? 'Recuperating' : 'In bed'}  ${clock((d.until - now) / 1000)}`; color = '#c98bff'; }
+      else if (d) { status = `${d.why === 'patch' ? 'Being patched up' : d.why === 'mend' ? 'Recuperating' : (ACTIVITIES[d.what] || ACTIVITIES.rest).doing}  ${clock((d.until - now) / 1000)}`; color = '#c98bff'; }
       else if (h.morale < MORALE.spent) { status = 'Worn out'; color = '#ff8a8a'; }
       else if (mending) { status = (h.health ?? 1) < HEALTH.least ? 'Recuperating: too hurt to go' : 'Recuperating'; color = '#7dffb0'; }
       if (!runRec && isDrunk(h, now)) status += `  drunk ${clock((h.drunkUntil - now) / 1000)}`;
@@ -271,7 +276,7 @@ class TownHud extends Hud {
   }
   // "Where to?" for one adventurer: every dungeon they could set off for, and how its rating sits with their power
   chooser(site, s, now, W, H) {
-    const c = this.ctx, hero = s.heroes.find((h) => h.id === site.heroId), list = Object.values(DUNGEONS).filter((d) => !d.needs || s.clears[d.needs]);
+    const c = this.ctx, hero = s.heroes.find((h) => h.id === site.heroId), list = Object.values(DUNGEONS);       // anyone may be sent anywhere; the ratings say how wise it is
     if (!hero) return;
     const w = Math.min(310, W - 12), h = 43 + list.length * 24, x = Math.round((W - w) / 2), y = Math.max(4, H - h - 10), mine = powerOf(hero);
     this.panel(x, y, w, h);
@@ -296,7 +301,8 @@ class TownHud extends Hud {
     const c = this.ctx, hero = s.heroes.find((h) => h.id === site.heroId); if (!hero) return;
     const ink = '#3d2c22', faint = '#8a744e', good = '#3d7a3a', bad = '#a8322a', dark = { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' };
     const mood = moodOf(hero), st = heroStats(hero.level, hero.traits, hero.kit, mood), pack = PACKS[hero.pack], away = !!hero.runId, style = STYLES[hero.style] || STYLES.steady;
-    const items = shopList(hero, s.gold), w = Math.min(344, W - 8), two = w >= 330, colW = two ? 164 : w - 20;
+    const built = s.built || { tavern: true }, plans = plansFor(built), plan = plans[planIndex(hero, built)];
+    const items = shopList(hero, s.gold, built), w = Math.min(344, W - 8), two = w >= 330, colW = two ? 164 : w - 20;
     const need = (k) => KNOW_AT[MOBS[k].rank === 'boss' ? 'boss' : 'normal'], kinds = Object.keys(hero.knows).filter((k) => MOBS[k] && CREATURE[k]);
     const known = kinds.filter((k) => hero.knows[k] >= need(k)).map((k) => CREATURE[k]), learning = kinds.filter((k) => hero.knows[k] < need(k)).map((k) => `${CREATURE[k]} ${hero.knows[k]}/${need(k)}`);
     const lore = [...wrapText('Knows what hurts: ' + (known.join(', ') || 'nothing yet'), colW - 4).map((t) => [t, ink]), ...(learning.length ? wrapText('Learning: ' + learning.join(', '), colW - 4).map((t) => [t, faint]) : [])].slice(0, two ? 4 : 3);
@@ -337,6 +343,7 @@ class TownHud extends Hud {
       if (away) { if (inHand) drawText(c, 'in hand', bx - textWidth('in hand'), ly, faint, 1, false); }
       else if (!carried) put(`carry:${hero.id}:${id}`, 'Take');
       else { if (hero.weapons.length > 1) put(`carry:${hero.id}:${id}`, 'Leave'); if (inHand) drawText(c, 'in hand', bx - textWidth('in hand') - 2, ly, faint, 1, false); else put(`favour:${hero.id}:${id}`, 'Hand'); }
+      if (!away && built.smith && hero.owned.length > 1 && !inHand) put(`sell:${hero.id}:${id}`, 'Sell');
       ly += 14;
     }
     if (hero.potions) { drawIcon(c, 'potion', x + 10, ly - 1); drawText(c, `${hero.potions} healing draught${hero.potions > 1 ? 's' : ''}`, x + 23, ly, ink, 1, false); ly += 13; }
@@ -345,7 +352,7 @@ class TownHud extends Hud {
     // the shop
     let ry = two ? y + 44 : ly + 8; const rx = two ? x + 180 : x + 10, right = x + w - 10;
     if (!two) { c.fillStyle = '#b9a67e'; c.fillRect(x + 8, ry - 5, w - 16, 1); }
-    drawText(c, "The innkeeper's shelf", rx, ry, ink, 1, false);
+    drawText(c, Object.keys(built).length > 1 ? 'To buy' : "The innkeeper's shelf", rx, ry, ink, 1, false);
     const purse = `you have ● ${s.gold}`; drawText(c, purse, two ? rx : right - textWidth(purse), two ? ry + items.length * 19 + 14 : ry, faint, 1, false);
     ry += 13;
     for (const item of items) {
@@ -355,6 +362,11 @@ class TownHud extends Hud {
       else { const text = blocked ? item.why : price; drawText(c, text, right - textWidth(text), ry + 4, blocked ? bad : faint, 1, false); }
       ry += 19;
     }
+    if (built.herbs && !away) {                              // a draught brewed from what they gathered
+      const have = s.materials[BREW.item] || 0, can = have >= BREW.amount && hero.weapons.length + hero.potions < pack.slots;
+      drawText(c, 'Brew a draught', rx, ry, ink, 1, false); drawText(c, `${BREW.amount} ${BREW.item} (you have ${have})`, rx, ry + 9, faint, 1, false);
+      if (can) this.button(`brew:${hero.id}`, 'Brew', right - textWidth('Brew') - 8, ry + 2, dark);
+    }
     c.restore();
 
     // below: the standing instructions
@@ -362,25 +374,37 @@ class TownHud extends Hud {
     const ask = two ? 'If a run goes badly:' : 'After a fall:';
     drawText(c, ask, x + 10, by + 3, ink, 1, false);
     let bx = x + 10 + textWidth(ask) + 5;
-    this.button(`plan:${hero.id}`, PLANS[planIndex(hero)].label, bx, by, dark);
+    this.button(`plan:${hero.id}`, plan.label, bx, by, dark);
     const auto = hero.auto ? 'Pack: they manage it' : 'Pack: by your hand';
     this.button(`auto:${hero.id}`, auto, two ? right - textWidth(auto) - 8 : x + 10, two ? by : by + 15, dark);
-    if (two) drawText(c, PLANS[planIndex(hero)].hint, x + 10, by + 17, faint, 1, false);
+    if (two) drawText(c, plan.hint, x + 10, by + 17, faint, 1, false);
     let tx = two ? x + 10 : x + 10 + textWidth(auto) + 12;
-    if (!away && two) { tx += this.button(`ask:${hero.id}:drink`, `Buy a drink  ${MORALE.drinkCost} ●`, tx, y + h - 18, dark) + 4; this.button(`ask:${hero.id}:rest`, 'Send to bed', tx, y + h - 18, dark); }
-    else if (!away) { let qx = x + 10; qx += this.button(`ask:${hero.id}:drink`, `Drink ${MORALE.drinkCost} ●`, qx, y + h - 18, dark) + 4; this.button(`ask:${hero.id}:rest`, 'To bed', qx, y + h - 18, dark); }
+    if (!away) this.button(`ask:${hero.id}:list`, 'Time off...', x + 10, y + h - 18, dark);
     this.button('closecard', 'Done', x + w - 10 - textWidth('Done') - 8, y + h - 18, dark);
-    // a drink or a bed was picked: say what it does before it is done
-    const treat = TREATS[site.ask];
-    if (treat && !away) {
+    // time off: first the list of what the town offers, then what the chosen thing does
+    const todo = Object.entries(ACTIVITIES).filter(([, A]) => built[A.at]), about = site.ask && site.ask !== 'list' ? describe(site.ask, hero) : null;
+    if (site.ask && !away) {
       this.buttons = this.buttons.filter((b) => b.id === 'mute' || b.id === 'menu');
       c.fillStyle = 'rgba(8,4,16,0.45)'; c.fillRect(x, y, w, h);
-      const pw = Math.min(236, w - 16), lines = treat.lines.flatMap((l) => wrapText(l, pw - 30).map((t, i) => [i ? '  ' + t : t, i === 0])), ph = 34 + lines.length * 10 + 24, px2 = Math.round(x + (w - pw) / 2), py = Math.round(y + (h - ph) / 2);
-      this.panel(px2, py, pw, ph);
-      drawText(c, treat.title, px2 + Math.round((pw - textWidth(treat.title)) / 2), py + 10, ink, 1, false);
-      lines.forEach(([t, first], i) => { if (first) { c.fillStyle = faint; c.fillRect(px2 + 12, py + 31 + i * 10, 3, 3); } drawText(c, t, px2 + 20, py + 28 + i * 10, /drunk|Costs/.test(t) || !first && /wide|slower|slurred/.test(t) ? '#7a5a3a' : ink, 1, false); });
-      const yes = treat.yes, total = textWidth(yes) + textWidth('Not now') + 16 + 8; let bx2 = px2 + Math.round((pw - total) / 2);
-      bx2 += this.button(`treat:${hero.id}:${site.ask}`, yes, bx2, py + ph - 19, dark) + 8; this.button('asknot', 'Not now', bx2, py + ph - 19, dark);
+      const pw = Math.min(240, w - 16), px2 = Math.round(x + (w - pw) / 2);
+      if (!about) {
+        const ph = 34 + todo.length * 15 + 24, py = Math.max(y + 2, Math.round(y + (h - ph) / 2));
+        this.panel(px2, py, pw, ph);
+        drawText(c, `Time off for ${hero.name}`, px2 + Math.round((pw - textWidth(`Time off for ${hero.name}`)) / 2), py + 10, ink, 1, false);
+        todo.forEach(([id, A], i) => {
+          const ry2 = py + 28 + i * 15, price = A.cost ? `${A.cost} ●` : 'free';
+          this.button(`ask:${hero.id}:${id}`, A.name, px2 + 10, ry2 - 3, dark);
+          drawText(c, `${BUILDINGS[A.at].name === 'The tavern' ? 'tavern' : BUILDINGS[A.at].name.toLowerCase()}, ${price}`, px2 + pw - 10 - textWidth(`${BUILDINGS[A.at].name === 'The tavern' ? 'tavern' : BUILDINGS[A.at].name.toLowerCase()}, ${price}`), ry2, faint, 1, false);
+        });
+        this.button('asknot', 'Back', px2 + Math.round((pw - textWidth('Back') - 8) / 2), py + ph - 19, dark);
+      } else {
+        const lines = about.lines.flatMap((l) => wrapText(l, pw - 30).map((t, i) => [i ? '  ' + t : t, i === 0])), ph = 34 + lines.length * 10 + 24, py = Math.max(y + 2, Math.round(y + (h - ph) / 2));
+        this.panel(px2, py, pw, ph);
+        drawText(c, about.title, px2 + Math.round((pw - textWidth(about.title)) / 2), py + 10, ink, 1, false);
+        lines.forEach(([t, first], i) => { if (first) { c.fillStyle = faint; c.fillRect(px2 + 12, py + 31 + i * 10, 3, 3); } drawText(c, t, px2 + 20, py + 28 + i * 10, ink, 1, false); });
+        const total = textWidth(about.yes) + textWidth('Not now') + 16 + 8; let bx2 = px2 + Math.round((pw - total) / 2);
+        bx2 += this.button(`treat:${hero.id}:${site.ask}`, about.yes, bx2, py + ph - 19, dark) + 8; this.button(`ask:${hero.id}:list`, 'Not now', bx2, py + ph - 19, dark);
+      }
     }
     this.buttons.push({ id: 'nothing', x, y, w, h });
   }
@@ -454,10 +478,20 @@ class TownHud extends Hud {
       if (!buttons.length) lines.push('Nobody is free to go.');
     } else if (site.id === 'keeper') {
       lines.push(...wrapText('"A bed, a bowl and a fair share. That is the deal for anyone you take on. The posters are on the board."', w - 20));
-    } else if (site.id === 'beds') {
-      lines.push(...wrapText(`Two beds, so room for two adventurers. ${s.heroes.length} taken. A bigger inn would sleep more.`, w - 20));
     } else if (site.id === 'boarded') lines.push(...wrapText('Nailed shut, and for good reason. Whatever is down there is beyond your adventurers for now.', w - 20));
     else if (site.id === 'road') lines.push(...wrapText('The road leads out to more caves fit for a beginner. It is not open yet.', w - 20));
+    else if (site.building || site.id === 'beds') {
+      const id = site.building || 'loft', B = BUILDINGS[id], up = !!(s.built || {})[id];
+      if (site.id === 'beds') lines.push(...wrapText(`${s.hire.beds} beds, ${s.heroes.length} taken.`, w - 20));
+      lines.push(...wrapText(B.blurb, w - 20));
+      if (!up) { lines.push(`Costs ${B.cost} gold. You have ${s.gold}.`); if (s.gold >= B.cost) buttons.push([`build:${id}`, site.id === 'beds' ? 'Build the loft' : `Build the ${B.name.toLowerCase()}`]); }
+      else {
+        const does = Object.values(ACTIVITIES).filter((A) => A.at === id).map((A) => A.name.toLowerCase());
+        if (does.length) lines.push(...wrapText(`Time off here: ${does.join(', ')}. Open an adventurer's Kit to send them.`, w - 20));
+        if (id === 'trader') { const worth = findsWorth(s.materials); lines.push(worth ? `Your finds would fetch ${worth} gold.` : 'You have no finds to sell.'); if (worth) buttons.push(['sellfinds', 'Sell all finds']); }
+        if (id === 'smith' || id === 'armourer' || id === 'herbs' || id === 'trader') lines.push(...wrapText("Its goods are in each adventurer's Kit.", w - 20));
+      }
+    }
     else lines.push(...wrapText(`An empty plot, staked out for a ${site.name.toLowerCase()}. Nothing can be built yet.`, w - 20));
     const h = 26 + lines.length * 10 + (buttons.length ? 20 : 4), x = Math.round((W - w) / 2), y = H - h - 10;
     this.panel(x, y, w, h);
@@ -491,11 +525,14 @@ window.addEventListener('pointerdown', async (e) => {
   const parts = hit.split(':'), [what, a, b] = parts;
   if (what === 'sheet') chosen = { id: 'sheet', name: 'Kit', heroId: Number(a), at: town.sites[0].at };
   else if (what === 'buy') { if (await desk.act('buy', Number(a), parts.slice(2).join(':'))) sfx('coin'); }
-  else if (what === 'carry' || what === 'favour') desk.act(what, Number(a), b);
+  else if (what === 'carry' || what === 'favour' || what === 'sell') { if (await desk.act(what, Number(a), b) && what === 'sell') sfx('coin'); }
+  else if (what === 'brew') { if (await desk.act('brew', Number(a))) sfx('heal'); }
+  else if (what === 'build') { if (await desk.act('build', a)) { sfx('chime'); chosen = null; } }
+  else if (what === 'sellfinds') { if (await desk.act('sellfinds')) sfx('coin'); }
   else if (what === 'ask') { if (chosen) chosen.ask = b; }                    // a drink or a bed: show what it does first
   else if (what === 'asknot') { if (chosen) chosen.ask = null; }
-  else if (what === 'treat') { if (await desk.act('treat', Number(a), b)) sfx(b === 'drink' ? 'coin' : 'thud'); if (chosen) chosen.ask = null; }
-  else if (what === 'plan') { const h = state.heroes.find((q) => q.id === Number(a)); desk.act('plan', Number(a), (planIndex(h) + 1) % PLANS.length); }
+  else if (what === 'treat') { if (await desk.act('treat', Number(a), b)) { sfx(ACTIVITIES[b] && ACTIVITIES[b].cost ? 'coin' : 'thud'); if (chosen) chosen.ask = null; } else if (chosen) chosen.ask = 'list'; }
+  else if (what === 'plan') { const h = state.heroes.find((q) => q.id === Number(a)); desk.act('plan', Number(a), (planIndex(h, state.built) + 1) % plansFor(state.built).length); }
   else if (what === 'auto') desk.act('auto', Number(a));
   else if (what === 'send') { await desk.send(Number(a), Number(b), true); chosen = null; }
   else if (what === 'watch') desk.watch(Number(a));
@@ -562,8 +599,8 @@ window.__frameRun = (el, rec) => {
 };
 if (desk.setViewer) desk.setViewer(openFrame);
 
-desk.onChange((s) => { state = s; sync(false); });
-sync(true);
+desk.onChange((s) => { state = s; town.setBuilt(state.built); sync(false); });
+town.setBuilt(state.built); sync(true);
 
 let last = performance.now(), t = 0, smoke = 0;
 let turn = 0;

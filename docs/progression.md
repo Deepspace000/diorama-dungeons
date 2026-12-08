@@ -83,7 +83,7 @@ Each **dungeon is rated** with two numbers. Under the first, an adventurer will 
 |---|---|---|---|---|---|
 | Glowcap Hollow | 5-7 | x1.9 | laid out by hand | about 3 in 10 | nearly always |
 | Mossback Burrow | 6-8 | x1.75 | long level halls | 1 or 2 in 10 | nearly always |
-| Dusk Gallery | 7-9 | x2.0 | a shaft with ledges | 2 in 10 | nearly always |
+| Dusk Depths | 7-9 | x2.0 | a shaft with ledges | 2 in 10 | nearly always |
 | Spinner's Deep | 8-10 | x1.9 | loops round a middle room | 1 to 5 in 10 | 9 in 10 |
 | Sporefall | 8-11 | x2.45 | long stairs and drops | up to 3 in 10 | 8 in 10 |
 
@@ -125,7 +125,7 @@ Under 45 they are shaken: 12% weaker until back up to 60. Under 20 they are worn
 ## What is built so far
 
 - The level curve and the health and attack growth above (`src/sim/run.js`).
-- The five dungeons of level 1: Glowcap Hollow (about 1 minute), Mossback Burrow (2), Dusk Gallery (5), Spinner's Deep (10) and Sporefall (15), each with its own shape, look and rating.
+- The five dungeons of level 1: Glowcap Hollow (about 1 minute), Mossback Burrow (2), Dusk Depths (5), Spinner's Deep (10) and Sporefall (15), each with its own shape, look and rating.
 - Power, kit, weapons, packs, knowledge of creatures, working styles, morale and plans, as described above.
 - A level and gauge in the dungeon window and in the town's roster, and fireworks on a new level.
 - Not yet: dungeons for level 2 and up, buildings on the empty plots, the map of the continent.

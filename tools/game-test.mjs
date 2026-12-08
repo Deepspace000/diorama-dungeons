@@ -1,7 +1,8 @@
 // Checks the game outside a run, with no windows: hiring, sending, nudges, runs finishing while
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
-import { Game, AWAY_CAP, MORALE, PLANS, shopList, moodOf } from '../src/game/state.js';
+import { Game, AWAY_CAP, MORALE, PLANS, shopList, moodOf, plansFor } from '../src/game/state.js';
+import { BUILDINGS, ACTIVITIES } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, MOBS } from '../src/sim/run.js';
 import { DUNGEONS, getLevel } from '../src/levels.js';
 import { makeFloor } from '../src/sim/gen.js';
@@ -22,7 +23,7 @@ check('cannot send someone who is out', g.send(wren.id, 1, T0) === null);
 check('nothing finished after 30 s', g.advance(sec(30)).length === 0 && g.runs[0].status.t > 29);
 const done = g.advance(sec(200));
 check('run finished by 200 s', done.length === 1 && done[0].kind === 'won', JSON.stringify(done[0]));
-check('other dungeons open after the first', g.canSend(wren, 3, sec(201)).ok && !new Game(null, T0).canSend({ runId: null, morale: 70 }, 3, T0).ok);
+check('anyone may be sent to any dungeon from the start', g.canSend(wren, 3, sec(201)).ok && new Game(null, T0).canSend({ runId: null, morale: 70, health: 1 }, 5, T0).ok);
 check('rewards arrived', g.gold >= 40 && g.fame > 0 && g.clears[1].count === 1 && wren.runId === null, `gold ${g.gold} fame ${g.fame} last ${g.clears[1].lastTime}s`);
 check('level 1 for a while', wren.level === 1 && wren.xp > 5 && wren.xp < 60, `xp ${wren.xp}`);
 check('a win lifts morale', wren.morale > MORALE.start, `morale ${wren.morale}`);
@@ -73,7 +74,9 @@ check('low morale weakens, high morale helps', heroPower({ ...kitted, mood: -0.2
 
 // ── the shop ──
 g = new Game(null, T0); const pim = g.addHero('Pim'); g.gold = 1000;
-const price = (id) => shopList(pim, g.gold).find((i) => i.id === id);
+const price = (id) => shopList(pim, g.gold, g.built).find((i) => i.id === id);
+check('the innkeeper sells only the first step and no weapons', /blacksmith/.test(shopList({ ...pim, kit: { atk: 1 } }, 999, g.built).find((i) => i.id === 'kit:atk').why) && /blacksmith/.test(price('weapon:club').why) && !g.act('buy', [pim.id, 'weapon:club'], T0) && price('kit:hp').ok);
+g.built.smith = g.built.armourer = g.built.trader = true;
 check('kit can be bought up to the cap for their level', g.act('buy', [pim.id, 'kit:atk'], T0) && g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'kit:atk'], T0) && pim.kit.atk === 2 && /level 2/.test(price('kit:atk').why), price('kit:atk').why);
 check('buying costs gold', g.gold === 1000 - 30 - 55, `gold ${g.gold}`);
 check('a new weapon goes in the pack if there is room', g.act('buy', [pim.id, 'weapon:club'], T0) && pim.weapons.join() === 'sword,club' && g.power(pim) > 6);
@@ -137,10 +140,10 @@ check('they come home as hurt as they ended', h.health > 0.05 && h.health < 1, `
 const hurt = h.health; g.advance(back + 60000);
 check('health comes back at the tavern', h.health > hurt + 0.15, `${Math.round(hurt * 100)}% then ${Math.round(h.health * 100)}%`);
 h.health = 0.2; check('too hurt to be sent', !g.canSend(h, 1, back + 60000).ok);
-h.health = 0.5; g.gold = 50; const m0 = h.morale;
+h.health = 0.3; g.gold = 50; const m0 = h.morale;
 check('a drink costs gold, and makes them drunk', g.act('treat', [h.id, 'drink'], back + 60000) && g.gold === 44 && h.drunkUntil > back + 60000 && h.heard === true);
 g.advance(back + 60000 + 125000);
-check('a drink lifts morale a bit and health a little', h.morale > m0 + 10 && h.health > 0.6 && h.health < 0.75 && h.drunkUntil > back + 185000, `morale ${Math.round(m0)} to ${Math.round(h.morale)}, health ${Math.round(h.health * 100)}%`);
+check('a drink lifts morale a bit and health a little', h.morale > m0 + 10 && h.health > 0.5 && h.health < 0.8 && h.drunkUntil > back + 185000, `morale ${Math.round(m0)} to ${Math.round(h.morale)}, health ${Math.round(h.health * 100)}%`);
 const tipsy = g.send(h.id, 1, back + 190000);
 check('sent out drunk and hurt, the run starts that way', tipsy && tipsy.hero.drunk > 200 && tipsy.hero.health < 0.8);
 const sober = play(getLevel(1), kitted, 21), soused = play(getLevel(1), { ...kitted, drunk: 400 }, 21);
@@ -152,6 +155,28 @@ g.send(h.id, 1, T0); let home = null; for (let t = T0; t < T0 + 400000 && !home;
 check('on a standing order they recuperate before going again', home && home.kind === 'won' && h.doing && h.doing.why === 'mend' && h.runId === null, h.doing && `resting ${Math.round((h.doing.until - home.at) / 1000)} s`);
 g.advance(home.at + 200000);
 check('and then they go', h.runId !== null || g.clears[1].count > 1);
+
+// ── buildings, and what there is to do at them ──
+g = new Game(null, T0); h = g.addHero('Isolde'); const mate = g.addHero('Alban'); g.gold = 100;
+check('a building costs quite a bit', !g.act('build', ['park'], T0) && (g.gold = 2000, g.act('build', ['park'], T0)) && g.gold === 2000 - BUILDINGS.park.cost && g.built.park && !g.act('build', ['park'], T0));
+check('no pastime without its building', !g.act('treat', [h.id, 'read'], T0) && !g.act('treat', [h.id, 'shop'], T0) && g.act('treat', [h.id, 'walk'], T0) && h.doing.what === 'walk' && !g.canSend(h, 1, sec(5)).ok);
+h.morale = 50; h.moraleAt = T0; g.advance(sec(250));
+check('a walk in the park lifts morale', !h.doing && h.morale > 62, `morale ${Math.round(h.morale)}`);
+g.gold = 5000; for (const id of ['library', 'green', 'trader', 'smith', 'herbs', 'loft']) g.act('build', [id], sec(250));
+check('the loft adds two beds', g.beds() === 4 && g.canHire().ok);
+g.act('treat', [h.id, 'read'], sec(260)); g.advance(sec(600));
+check('reading teaches about a creature', h.read && h.knows[h.read] >= 2, `${h.read} ${h.knows[h.read]}`);
+g.act('treat', [h.id, 'sketch'], sec(610)); g.advance(sec(950));
+check('a restful skill grows with practice', h.craft === 1 && g.act('treat', [h.id, 'exercise'], sec(960)) && (g.advance(sec(1300)), h.limberUntil > sec(1300)));
+const purse = g.gold; g.act('treat', [h.id, 'shop'], sec(1310));
+check('retail therapy costs', g.gold === purse - ACTIVITIES.shop.cost && h.doing.what === 'shop');
+check('talk needs company, and they have it', g.act('treat', [mate.id, 'chat'], sec(1310)) && mate.heard);
+g.advance(sec(1600)); g.materials = { glowcap: 7, 'spider silk': 2 }; const before2 = g.gold;
+check('the herbatorium brews from glowcaps', g.act('brew', [h.id], sec(1600)) && h.potions === 1 && g.materials.glowcap === 4 && shopList(h, g.gold, g.built).find((i) => i.id === 'potion').cost === 12);
+check('the trader buys finds', g.act('sellfinds', [], sec(1600)) === 4 * 4 + 2 * 12 && g.gold === before2 + 40 && Object.keys(g.materials).length === 0);
+g.act('buy', [h.id, 'weapon:club'], sec(1600)); const purse2 = g.gold;
+check('the blacksmith buys weapons back', g.act('sell', [h.id, 'club'], sec(1600)) && g.gold === purse2 + 27 && h.owned.join() === 'sword' && !g.act('sell', [h.id, 'sword'], sec(1600)));
+check('new buildings give new plans', plansFor(g.built).length > PLANS.length && plansFor(g.built).some((p) => p.activity === 'walk') && g.act('plan', [h.id, plansFor(g.built).findIndex((p) => p.activity === 'walk')], sec(1600)) && h.plan.activity === 'walk');
 
 // ── the shapes of dungeons ──
 const shapes = new Set(); let builtAll = true;

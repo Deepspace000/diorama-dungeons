@@ -73,6 +73,7 @@ export class DungeonRun {
     };
     if (heroSave.health !== undefined && heroSave.health < 1) this.hero.hp = Math.max(1, Math.round(s.hpMax * heroSave.health));      // they set out as hurt as they were
     this.drunkFor = heroSave.drunk || 0;    // seconds of the run they will still be feeling their last drink
+    if (heroSave.limber) { this.hero.atk = Math.round(this.hero.atk * 1.05 * 10) / 10; this.hero.speed *= 1.06; }      // fresh from exercise
     if (opts.weak) { this.hero.hp = this.hero.hpMax = 9; this.hero.atk = 2; }      // testing aid: an underpowered hero
     this.startHp = this.hero.hpMax;
 
