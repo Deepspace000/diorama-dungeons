@@ -21,16 +21,24 @@ export const BARKS = {
     bat: ['Bats. Keep your head down.', 'Wings in the dark...', 'Eyes on the ceiling.'],
     spider: ['Spider! Above me!', 'Urgh. Legs. So many legs.'],
     boss: ['That is a very large slime.', 'So you are the one in charge.', 'Those crystals look sharp.'],
+    beetle: ['A beetle. Look at the shell on it.', 'Something armoured, coming this way.'],
+    sporeling: ['A walking mushroom. Of course.', 'That toadstool has legs.'],
+    bossBeetle: ['A beetle the size of a cart.', 'That shell could stop a ballista.'],
+    bossBat: ['That is no ordinary bat.', 'The roof just unfolded its wings.'],
+    bossSpider: ['So that is what spun all this.', 'The mother of every spider down here.'],
+    bossSpore: ['The whole cave is one mushroom...', 'It is breathing. The room is breathing.'],
     any: ['Something moved.', 'Not alone down here.'],
   },
   seeAgain: {
-    slime: ['Another slime.', 'More jelly.'], bat: ['More bats.', 'Flapping again.'], spider: ['Not another one.'],
+    slime: ['Another slime.', 'More jelly.'], bat: ['More bats.', 'Flapping again.'], spider: ['Not another one.'], beetle: ['Another shell to crack.'], sporeling: ['More mushrooms on the move.'],
     any: ['Here comes another.', 'Again?'],
   },
   kill: {
     slime: ['Sticky.', 'I will be scraping that off for days.'], slimelet: ['Pop.', 'Squish.'],
     bat: ['Got you.', 'Back to roost. For good.'], spider: ['Never liked spiders.', 'Eight legs, no luck.'],
     boss: ['It is done. It is really done!', 'Old Shardback, shattered.'],
+    beetle: ['Cracked it.', 'Like opening a walnut.'], sporeling: ['Chopped.', 'Hold your breath...'],
+    bossBeetle: ['The shell gave in the end.'], bossBat: ['The roof is quiet now.'], bossSpider: ['No more spinning.'], bossSpore: ['It has stopped breathing. Good.'],
     any: ['That is that.', 'One less.', 'Down you go.', 'Next.'],
   },
   weakHit: ['It felt that!', 'Right where it is soft.', 'That is the way.'],
@@ -58,6 +66,10 @@ export const BARKS = {
   tooHard: ['This looks too hard for me.', 'I do not like my chances here.', 'That thing could flatten me.'],
   retreat: ['Right. Back to the tavern.', 'Understood. Pulling out.', 'Discretion it is.'],
   noReach: ['I cannot get back there now.'],
+  deeper: ['Deeper we go.', 'Down again.', 'How far does this go?', 'Another ladder. Naturally.', 'The air is thicker down here.'],
+  gather: ['These will sell.', 'Into the pack.', 'Somebody will want these.', 'Careful with the roots.'],
+  rest: ['A moment by the fire.', 'Just to catch my breath.'],
+  spores: ['Cough! Spores!', 'Do not breathe it in.', 'My eyes!'],
   idle: ['Quiet down here.', 'Should have packed more bread.', 'I wonder who lit these mushrooms.', 'Drip. Drip. Drip.', 'The tavern feels far away.', 'My lantern likes it here.'],
   fall: ['Too... much...'],
 };
@@ -75,6 +87,7 @@ const RULES = {
   secretOpen: { urgent: true }, secretLoot: {}, cocoon: { urgent: true }, treasure: { urgent: true },
   levelUp: { urgent: true }, tooHard: { urgent: true, wait: 12 }, retreat: { urgent: true }, noReach: { urgent: true },
   idle: { chance: 1, wait: 17 }, fall: { urgent: true },
+  deeper: { chance: 0.7, wait: 20 }, gather: { chance: 0.5, wait: 25 }, rest: { urgent: true }, spores: { chance: 0.6, wait: 10 },
 };
 const PAUSE = 3.4;        // seconds of quiet after any line before an ordinary one may follow
 

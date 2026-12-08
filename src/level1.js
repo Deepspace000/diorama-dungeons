@@ -1,4 +1,4 @@
-// Dungeon level 1: Glowcap Hollow. A fixed, hand-made layout.
+// Glowcap Hollow, the first dungeon: one floor, laid out by hand. Returns its list of floors.
 // The way through: down the ladder, along the mushroom gallery, through a hole into the bat
 // cavern, down two flights of zigzag stairs, along the lower hall, into the boss chamber.
 import { Grid } from './sim/grid.js';
@@ -28,11 +28,8 @@ export function level1() {
 
   for (let y = 16; y <= 24; y++) g.set(6, y, 'H');                          // rope ladder
 
-  return {
-    id: 1,
-    name: 'Glowcap Hollow',
-    blurb: 'A cave mouth that breathes cool, damp air. Pale lights drift somewhere inside.',
-    par: 70,                            // seconds a tidy run takes; the speed grade is measured against it
+  // one floor, with everything in it listed by hand
+  return [{
     grid: g,
     start: { x: 6, y: 24 },
     mobs: [
@@ -41,10 +38,13 @@ export function level1() {
       { kind: 'spider', x: 27.5, y: 5.8 },
       { kind: 'boss', x: 8.5, y: 3, name: 'Old Shardback' },
     ],
-    secret: { wall: [[23, 12], [23, 13]], standAt: [24, 12], chest: { x: 20.5, y: 12 }, chestStandAt: [21, 12], gold: 25, gems: 1, lostAfterX: 36.6 },
-    cocoon: { x: 25.5, y: 5.2, standAt: [25, 3] },
-    fountain: { x: 21.5, y: 3, standAt: [22, 3] },
-    treasure: { x: 4.5, y: 3, standAt: [5, 3], gold: 60, materials: { glowcap: 3, 'crystal shard': 2 } },
+    secret: { wall: [[23, 12], [23, 13]], standAt: [24, 12], noticeAt: [26, 12], chest: { x: 20.5, y: 12 }, chestStandAt: [21, 12], gold: 25, gems: 1 },
+    // what the adventurer stops for, in the order they come to it
+    stops: [
+      { type: 'cocoon', x: 25.5, y: 5.2, standAt: [25, 3] },
+      { type: 'fountain', x: 21.5, y: 3, standAt: [22, 3] },
+      { type: 'treasure', x: 4.5, y: 3, standAt: [5, 3], gold: 60, materials: { glowcap: 3, 'crystal shard': 2 } },
+    ],
 
     // Glowing plants and crystals. Each cluster is also a light. z: -1 against the back wall, 1 at the front.
     decor: [
@@ -71,5 +71,5 @@ export function level1() {
       { kind: 'crystals', color: 'cyan', x: 3.4, y: 3, z: -1.0, count: 5, size: 1.1, light: 4.0 },
       { kind: 'mushrooms', color: 'teal', x: 10.8, y: 3, z: 1.15, count: 3, size: 0.8, light: 1.4 },
     ],
-  };
+  }];
 }

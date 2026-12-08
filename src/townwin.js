@@ -9,7 +9,10 @@ import { softTex } from './assets.js';
 import { Sparks } from './fx.js';
 import { Lens } from './post.js';
 import { Hud, drawText, textWidth, wrapText } from './hud.js';
-import { LEVELS, sizeFeel } from './levels.js';
+import { DUNGEONS, sizeFeel } from './levels.js';
+import { PITCHES, POSTER_STYLE, STRENGTHS } from './game/posters.js';
+import { ASSETS } from './assets.js';
+import { webDesk } from './webdesk.js';
 import { VOICE_LINES } from './sim/barks.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
@@ -27,7 +30,7 @@ const sample = {
   clears: { 1: { best: { letter: 'A', total: 86 }, count: 1, lastTime: 69 } }, settings: { nudges: true, notify: false, muted: true }, hire: { cost: 80, beds: 2, ok: true, why: '' },
 };
 const nothing = async () => null;
-const desk = window.desk || { state: async () => sample, onChange() {}, send: nothing, watch: nothing, hire: nothing, repeat: nothing, setting: nothing, awaySeen: nothing };
+const desk = params.has('sample') ? { state: async () => sample, onChange() {}, send: nothing, watch: nothing, hire: nothing, repeat: nothing, setting: nothing, awaySeen: nothing } : (window.desk || webDesk());
 
 // ── the picture ──
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: false, powerPreference: 'high-performance' });
@@ -41,7 +44,10 @@ scene.background = new THREE.Color(0x0a0818);
 const FOV = 20, PITCH = rad(36);
 const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 5, 400);
 
-await loadSprites(['hero', 'hero2', 'hero3', 'door', 'window', 'sign', 'fire', 'keeper']);
+await loadSprites(['hero', 'hero2', 'hero3', 'hero4', 'hero5', 'hero6', 'door', 'window', 'sign', 'fire', 'keeper']);
+const spriteOf = (look) => (look > 1 ? 'hero' + look : 'hero');
+const portraits = {};                 // the same sprite sheets as flat pictures, for the posters
+for (let look = 1; look <= 6; look++) { const img = new Image(); img.src = `${ASSETS}sprites/${spriteOf(look)}.png`; portraits[look] = img; }
 const town = buildTown();
 const inside = buildTavernInside();
 scene.add(town.group, inside.group);
@@ -68,13 +74,13 @@ function freeSpot(but) {
   return open.length ? open[Math.floor(Math.random() * open.length)] : 0;
 }
 function makeActor(hero, arriving) {
-  const sprite = new PixelSprite(['hero', 'hero', 'hero2', 'hero3'][hero.look] || 'hero', { glow: 3 });
+  const sprite = new PixelSprite(spriteOf(hero.look), { glow: 3 });
   sprite.group.rotation.set(-0.3, YAW, 0, 'YXZ');                          // faces the camera, leaning back a little
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.8), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.5 }));
   shadow.rotation.x = -Math.PI / 2;
   const a = { id: hero.id, sprite, shadow, x: 0, z: 0, way: [], mode: 'home', spot: undefined, wait: 4 + Math.random() * 8, line: null, hidden: false };
   a.spot = freeSpot(a);
-  if (hero.runId) { a.mode = 'away'; a.hidden = true; [a.x, a.z] = town.wayToCave[3]; }
+  if (hero.runId) { a.mode = 'away'; a.hidden = true; [a.x, a.z] = town.wayToCave[3]; const r = state.runs.find((q) => q.id === hero.runId); a.dungeon = r ? r.levelId : 1; }
   else if (arriving) { [a.x, a.z] = [16.5, 18.6]; a.way = [[16.5, 12.5], town.spots[a.spot]]; a.mode = 'walking'; }
   else [a.x, a.z] = town.spots[a.spot];
   scene.add(sprite.group, shadow); actors.set(hero.id, a);
@@ -85,10 +91,12 @@ function sync(first) {
   for (const hero of state.heroes) {
     const a = actors.get(hero.id) || makeActor(hero, !first);
     if (hero.runId && (a.mode === 'home' || a.mode === 'walking')) {            // setting off
-      a.mode = 'leaving'; a.way = town.wayToCave.map((p) => p.slice());
-    } else if (!hero.runId && (a.mode === 'away' || a.mode === 'leaving')) {    // home again
-      a.hidden = false; a.mode = 'walking'; [a.x, a.z] = town.wayToCave[3];
-      a.spot = freeSpot(a); a.way = [...town.wayToCave.slice(0, 3).reverse().map((p) => p.slice()), town.spots[a.spot]];
+      const r = state.runs.find((q) => q.id === hero.runId); a.dungeon = r ? r.levelId : 1;
+      a.mode = 'leaving'; a.way = (town.ways[a.dungeon] || town.wayToCave).map((p) => p.slice());
+    } else if (!hero.runId && (a.mode === 'away' || a.mode === 'leaving')) {    // home again, from whichever mouth they went in by
+      const way = town.ways[a.dungeon] || town.wayToCave;
+      a.hidden = false; a.mode = 'walking'; [a.x, a.z] = way[way.length - 1];
+      a.spot = freeSpot(a); a.way = [...way.slice(0, -1).reverse().map((p) => p.slice()), town.spots[a.spot]];
       const pool = HOME_AGAIN[(hero.last && hero.last.kind) || 'won']; say(a, pool[Math.floor(Math.random() * pool.length)]);
     }
   }
@@ -129,7 +137,7 @@ const pan = new THREE.Vector3(), v3 = new THREE.Vector3(), mouse = { x: 0, y: 0,
 function placeCamera(t) {
   zoom += (zoomTo - zoom) * 0.12;
   const indoors = place === 'inside', centre = indoors ? inside.centre : town.centre;
-  const viewH = (indoors ? Math.max(10.5, 15.5 / camera.aspect) : Math.max(24, 37 / camera.aspect)) / zoom, dist = viewH / (2 * Math.tan(rad(FOV / 2)));
+  const viewH = (indoors ? Math.max(10.5, 15.5 / camera.aspect) : Math.max(26, 47 / camera.aspect)) / zoom, dist = viewH / (2 * Math.tan(rad(FOV / 2)));
   const tx = centre.x + (indoors ? 0 : pan.x) + mouse.x * 0.4, tz = centre.z + (indoors ? 0 : pan.z) - mouse.y * 0.4;
   camera.position.set(tx + Math.sin(YAW) * Math.cos(PITCH) * dist, Math.sin(PITCH) * dist + Math.sin(t * 0.2) * 0.1, tz + Math.cos(YAW) * Math.cos(PITCH) * dist);
   camera.lookAt(tx, 0.6, tz); camera.updateMatrixWorld();
@@ -155,9 +163,9 @@ class TownHud extends Hud {
 
     // name tags on places: the two that matter always, the rest when pointed at or chosen
     for (const site of sitesNow()) {
-      if (!(site.id === 'tavern' || site.id === 'cave' || site.id === 'board' || site.id === 'door' || site === view.hover || site === view.chosen)) continue;
+      if (!(site.id === 'tavern' || site.dungeon || site.id === 'board' || site.id === 'door' || site === view.hover || site === view.chosen)) continue;
       const [sx, sy] = at(site.at.x, site.at.y + (site.id === 'tavern' ? 4.2 : site.plot || place === 'inside' ? 1.4 : 2.2), site.at.z);
-      this.tag(site.level ? `${site.name}  Lv ${site.level}` : site.name, sx, sy, site === view.chosen ? '#fff2a8' : site === view.hover ? '#ffffff' : '#cfc8e8');
+      this.tag(site.name, sx, sy, site === view.chosen ? '#fff2a8' : site === view.hover ? '#ffffff' : '#cfc8e8');
     }
     // what people are saying
     for (const a of actors.values()) {
@@ -181,21 +189,23 @@ class TownHud extends Hud {
     for (const h of s.heroes) {
       const runRec = s.runs.find((r) => r.id === h.runId), resting = h.restUntil > now;
       c.fillStyle = 'rgba(12,8,26,0.62)'; c.fillRect(6, y - 3, 172, 49);
-      drawText(c, h.name, 10, y, '#ffffff'); drawText(c, h.voice, 10 + textWidth(h.name) + 7, y, '#8f88aa');
+      drawText(c, h.name, 10, y, '#ffffff'); if (h.last || h === s.heroes[0]) drawText(c, h.voice, 10 + textWidth(h.name) + 7, y, '#8f88aa');      // you learn what kind of talker they are by hearing them
       this.levelGauge(10, y + 11, { level: h.level, xp: h.xp, xpFrom: xpFrom(h.level), xpNext: xpFrom(h.level + 1) }, 0);
       let status = 'At the tavern', color = '#9fe8d8';
-      if (runRec) { const t = Math.max(0, (now - runRec.startedAt) / 1000); status = t > 0 ? `In ${LEVELS[runRec.levelId]().name}  ${clock(t)}` : 'Getting ready'; color = '#ffcb52'; }
+      if (runRec) { const t = Math.max(0, (now - runRec.startedAt) / 1000); status = t > 0 ? `${DUNGEONS[runRec.levelId].name}  ${runRec.status && runRec.status.floors > 1 ? `${runRec.status.floor}/${runRec.status.floors}  ` : ''}${clock(t)}` : 'Getting ready'; color = '#ffcb52'; }
       else if (resting) { status = `Resting  ${clock((h.restUntil - now) / 1000)}`; color = '#c98bff'; }
       drawText(c, status, 10, y + 23, color);
       let bx = 10;
       if (runRec) bx += this.button(`watch:${runRec.id}`, 'Watch', bx, y + 33) + 3;
-      else if (!resting) bx += this.button(`send:${h.id}:1`, 'Send', bx, y + 33) + 3;
+      else if (!resting) bx += this.button(`pick:${h.id}`, 'Send', bx, y + 33) + 3;
       if (s.clears[1]) this.button(`repeat:${h.id}`, h.repeat ? 'Repeat on' : 'Repeat off', bx, y + 33, h.repeat ? { fill: 'rgba(40,90,60,0.9)', edge: '#7fd857', color: '#eaffdc' } : undefined);
       y += 54;
     }
 
     // the card for whatever is chosen
-    if (view.chosen) this.card(view.chosen, s, now, W, H);
+    if (view.chosen && view.chosen.id === 'board') this.posters(s, W, H);
+    else if (view.chosen && view.chosen.id === 'where') this.chooser(view.chosen, s, now, W, H);
+    else if (view.chosen) this.card(view.chosen, s, now, W, H);
     // news from while the game was closed
     if (s.away.length) {
       const w = 230, h = 44 + s.away.length * 22, x = Math.round((W - w) / 2), yy = Math.round((H - h) / 2) - 10;
@@ -207,7 +217,7 @@ class TownHud extends Hud {
         drawText(c, `+${a.gold} ●   +${a.fame} ★` + (a.levelUp ? `   now level ${a.level}!` : '') + (a.failed ? '   limped home' : ''), x + 12, yy + 36 + i * 22, '#7a5a3a', 1, false);
       });
       this.button('awayok', 'Good', x + Math.round((w - 32) / 2), yy + h - 17, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
-    } else if (s.settings.notify === null && s.heroes.length && window.desk) {
+    } else if (s.settings.notify === null && s.heroes.length && window.desk && window.desk.state) {
       const w = 222, x = W - w - 8, yy = 26;
       this.panel(x, yy, w, 42);
       drawText(c, 'Tell you when adventurers come home?', x + 8, yy + 8, '#3d2c22', 1, false);
@@ -218,17 +228,87 @@ class TownHud extends Hud {
     if (place === 'inside') this.button('outside', 'Step outside', Math.round((W - textWidth('Step outside') - 8) / 2), 5);
     if (fade > 0) { c.fillStyle = `rgba(4,2,10,${Math.min(1, fade)})`; c.fillRect(0, 0, W, H); }
   }
+  // "Where to?" for one adventurer: every dungeon they could set off for
+  chooser(site, s, now, W, H) {
+    const c = this.ctx, hero = s.heroes.find((h) => h.id === site.heroId), list = Object.values(DUNGEONS).filter((d) => !d.needs || s.clears[d.needs]);
+    if (!hero) return;
+    const w = Math.min(300, W - 12), h = 26 + list.length * 24, x = Math.round((W - w) / 2), y = Math.max(4, H - h - 10);
+    this.panel(x, y, w, h);
+    drawText(c, `Where should ${hero.name} go?`, x + 10, y + 8, '#3d2c22', 1, false);
+    list.forEach((d, i) => {
+      const yy = y + 24 + i * 24, cl = s.clears[d.id];
+      drawText(c, d.name, x + 10, yy, '#3d2c22', 1, false);
+      drawText(c, cl ? `took ${clock(cl.lastTime)}, best grade ${cl.best ? cl.best.letter : '-'}` : sizeFeel(d.par), x + 10, yy + 10, '#8a744e', 1, false);
+      this.button(`send:${hero.id}:${d.id}`, 'Send', x + w - 40, yy + 2, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
+    });
+  }
+  // The notice board: a poster for each adventurer looking for work.
+  posters(s, W, H) {
+    const c = this.ctx, pw = 104, ph = 168, per = Math.max(1, Math.min(3, Math.floor((W - 16) / (pw + 6)))), offers = s.offers || [];
+    this.posterAt = Math.max(0, Math.min(this.posterAt || 0, Math.max(0, offers.length - per)));
+    const shown = offers.slice(this.posterAt, this.posterAt + per), total = shown.length * (pw + 6) - 6, x0 = Math.round((W - total) / 2), y0 = Math.max(18, Math.round((H - ph - 20) / 2));
+    c.fillStyle = 'rgba(8,4,16,0.55)'; c.fillRect(0, 0, W, H);
+    shown.forEach((o, i) => this.poster(o, x0 + i * (pw + 6), y0, pw, ph, s));
+    if (offers.length > per) {
+      if (this.posterAt > 0) this.button('poster:-1', '<', x0 - 16 < 2 ? 2 : x0 - 16, y0 + 70);
+      if (this.posterAt + per < offers.length) this.button('poster:1', '>', Math.min(W - 16, x0 + total + 4), y0 + 70);
+    }
+    const note = s.heroes.length >= s.hire.beds ? `No free bed: the tavern sleeps ${s.hire.beds}.` : 'Read them closely. A poster says a lot about its owner.';
+    drawText(c, note, Math.round((W - textWidth(note)) / 2), y0 - 12, '#f4f0ff');
+    this.button('closecard', 'Back', Math.round((W - 34) / 2), y0 + ph + 22);
+  }
+  poster(o, x, y, w, h, s) {
+    const c = this.ctx, st = POSTER_STYLE[o.voice] || POSTER_STYLE.quiet, pitch = (PITCHES[o.voice] || PITCHES.quiet)[o.pitch % 2];
+    const shy = o.voice === 'scared' || o.voice === 'depressed', loud = o.voice === 'angry' || o.voice === 'chatty';
+    c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x + 3, y + 4, w, h);
+    c.fillStyle = st.paper; c.fillRect(x, y, w, h);
+    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(x, y + h - 2, w, 2); c.fillRect(x + w - 2, y, 2, h);
+    c.fillStyle = '#d9c9a0'; c.fillRect(x + w / 2 - 9, y - 3, 18, 7);                                     // a strip of tape
+    // the picture: the adventurer striking a pose in front of a sunburst
+    const bx = x + 8, by = y + 9, bw = w - 16, bh = 54;
+    c.save(); c.beginPath(); c.rect(bx, by, bw, bh); c.clip();
+    c.fillStyle = st.rays[1]; c.fillRect(bx, by, bw, bh);
+    c.fillStyle = st.rays[0];
+    for (let k = 0; k < 12; k += 2) { const a0 = k / 12 * Math.PI * 2 + this.time * 0.25, a1 = (k + 1) / 12 * Math.PI * 2 + this.time * 0.25, cx = bx + bw / 2, cy = by + bh * 0.62; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a0) * 90, cy + Math.sin(a0) * 90); c.lineTo(cx + Math.cos(a1) * 90, cy + Math.sin(a1) * 90); c.fill(); }
+    const img = portraits[o.look]; c.imageSmoothingEnabled = false;
+    if (img && img.complete) c.drawImage(img, 14 * 32, 0, 32, 32, bx + Math.round((bw - 64) / 2) - 4, by + bh - 62, 64, 64);      // the "sword held high" frame, at double size
+    c.restore();
+    c.fillStyle = st.ink; c.fillRect(bx - 1, by - 1, bw + 2, 1); c.fillRect(bx - 1, by + bh, bw + 2, 1); c.fillRect(bx - 1, by, 1, bh); c.fillRect(bx + bw, by, 1, bh);
+    if (st.frills === 'stars') for (const [dx, dy] of [[3, 3], [bw - 10, 6], [6, bh - 12]]) drawText(c, '✦', bx + dx, by + dy, '#ffffff', 1, false);
+    if (st.frills === 'hearts') for (const [dx, dy] of [[3, 3], [bw - 10, 5], [bw - 12, bh - 12], [5, bh - 14]]) drawText(c, '♥', bx + dx, by + dy, '#ff5a8e', 1, false);
+    if (st.frills === 'slashes') { c.fillStyle = '#c8201a'; for (let k = 0; k < 3; k++) for (let q = 0; q < 14; q++) c.fillRect(bx + bw - 8 - k * 5 - q, by + 3 + q, 2, 1); }
+    // the name on a ribbon
+    c.fillStyle = shy ? '#8a8690' : '#b8322a'; c.fillRect(x + 4, by + bh + 3, w - 8, 12);
+    drawText(c, o.name, x + Math.round((w - textWidth(o.name)) / 2), by + bh + 5, '#fff6e6', 1, false);
+    // the words, in their own voice
+    let ty = by + bh + 20;
+    const heads = wrapText(pitch.head, w - 12);
+    for (const l of heads) { const hx = shy ? x + 8 : x + Math.round((w - textWidth(l)) / 2); drawText(c, l, hx, ty, st.head, 1, false); if (loud) drawText(c, l, hx + 1, ty, st.head, 1, false); ty += 10; }
+    ty += 2;
+    const bodyEnd = y + h - 38, lines = wrapText(pitch.body, w - 12);
+    c.save(); c.beginPath(); c.rect(x + 2, ty - 1, w - 4, bodyEnd - ty + 1); c.clip();                   // too many words simply run off the page
+    lines.forEach((l, i) => drawText(c, l, x + 6, ty + i * 9, st.ink, 1, false));
+    c.restore();
+    if (st.frills === 'rules') { c.fillStyle = st.ink; c.fillRect(x + 5, bodyEnd + 1, w - 10, 1); }
+    // what they are good at, and the price
+    o.traits.forEach((t, i) => drawText(c, STRENGTHS[t] || t, x + 6, bodyEnd + 4 + i * 9, st.ink, 1, false));
+    const price = `${o.cost} ●`;
+    c.fillStyle = shy ? st.paper : '#ffcb52'; c.fillRect(x + w - textWidth(price) - 12, y + h - 15, textWidth(price) + 8, 12);
+    drawText(c, price, x + w - textWidth(price) - 8, y + h - 13, '#3d2c22', 1, false);
+    const can = s.heroes.length < s.hire.beds && s.gold >= o.cost;
+    if (can) this.button(`hire:${o.id}`, 'Hire', x + 4, y + h + 4, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
+    else drawText(c, s.heroes.length >= s.hire.beds ? 'no bed' : 'too dear', x + 6, y + h + 7, '#b9b0d6');
+  }
   card(site, s, now, W, H) {
     const c = this.ctx, w = 270, lines = [], buttons = [];
-    if (site.id === 'cave') {
-      const L = LEVELS[site.level](), cl = s.clears[site.level];
+    if (site.dungeon) {
+      const L = DUNGEONS[site.dungeon], cl = s.clears[site.dungeon];
       lines.push(...wrapText(L.blurb, w - 20));
       lines.push(...wrapText(cl ? `Last trip took ${clock(cl.lastTime)}. Best grade ${cl.best ? cl.best.letter : '-'}. Cleared ${cl.count} time${cl.count === 1 ? '' : 's'}; going back pays and teaches less.` : sizeFeel(L.par), w - 20));
-      for (const h of s.heroes) if (!h.runId && !(h.restUntil > now)) buttons.push([`send:${h.id}:${site.level}`, `Send ${h.name}`]);
+      for (const h of s.heroes) if (!h.runId && !(h.restUntil > now)) buttons.push([`send:${h.id}:${site.dungeon}`, `Send ${h.name}`]);
       if (!buttons.length) lines.push('Nobody is free to go.');
-    } else if (site.id === 'board' || site.id === 'keeper') {
-      lines.push(...wrapText(site.id === 'board' ? 'Notes from adventurers looking for work, pinned three deep.' : '"A bed, a bowl and a fair share. That is the deal for anyone you take on."', w - 20));
-      if (s.hire.ok) buttons.push(['hire', `Hire an adventurer  ${s.hire.cost} ●`]); else lines.push(...wrapText(s.hire.why, w - 20));
+    } else if (site.id === 'keeper') {
+      lines.push(...wrapText('"A bed, a bowl and a fair share. That is the deal for anyone you take on. The posters are on the board."', w - 20));
     } else if (site.id === 'beds') {
       lines.push(...wrapText(`Two beds, so room for two adventurers. ${s.heroes.length} taken. A bigger inn would sleep more.`, w - 20));
     } else if (site.id === 'boarded') lines.push(...wrapText('Nailed shut, and for good reason. Whatever is down there is beyond your adventurers for now.', w - 20));
@@ -250,8 +330,8 @@ window.addEventListener('wheel', (e) => { zoomTo = clamp(zoomTo - e.deltaY * 0.0
 window.addEventListener('pointermove', (e) => {
   mouse.x = e.clientX / window.innerWidth * 2 - 1; mouse.y = e.clientY / window.innerHeight * 2 - 1; mouse.cx = e.clientX; mouse.cy = e.clientY;
   if (drag) {
-    const k = (Math.max(24, 37 / camera.aspect) / zoom) / window.innerHeight, dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k / Math.sin(PITCH);
-    pan.x = clamp(drag.px - dx * right.x - dy * Math.sin(YAW), -12, 12); pan.z = clamp(drag.pz - dx * right.z - dy * Math.cos(YAW), -10, 10);
+    const k = (Math.max(26, 47 / camera.aspect) / zoom) / window.innerHeight, dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k / Math.sin(PITCH);
+    pan.x = clamp(drag.px - dx * right.x - dy * Math.sin(YAW), -18, 18); pan.z = clamp(drag.pz - dx * right.z - dy * Math.cos(YAW), -10, 10);
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
   }
   const overButton = hud.hover(e.clientX, e.clientY);
@@ -265,8 +345,11 @@ window.addEventListener('pointerdown', async (e) => {
   const [what, a, b] = hit.split(':');
   if (what === 'send') { await desk.send(Number(a), Number(b), true); chosen = null; }
   else if (what === 'watch') desk.watch(Number(a));
-  else if (what === 'hire') { const h = await desk.hire(); if (h) sfx('chime'); }
-  else if (what === 'repeat') { const h = state.heroes.find((q) => q.id === Number(a)); desk.repeat(Number(a), h.repeat ? null : 1); }
+  else if (what === 'hire') { const h = await desk.hire(Number(a)); if (h) { sfx('chime'); chosen = null; } }
+  else if (what === 'pick') chosen = { id: 'where', name: 'Where to?', heroId: Number(a), at: town.sites[0].at };
+  else if (what === 'poster') hud.posterAt = (hud.posterAt || 0) + Number(a);
+  else if (what === 'closecard') chosen = null;
+  else if (what === 'repeat') { const h = state.heroes.find((q) => q.id === Number(a)); desk.repeat(Number(a), h.repeat ? null : (h.last ? h.last.levelId : 1)); }
   else if (what === 'awayok') desk.awaySeen();
   else if (what === 'notify') desk.setting('notify', a === 'yes');
   else if (what === 'mute') { setMuted(!isMuted()); desk.setting('muted', isMuted()); }

@@ -6,7 +6,8 @@
 // and then keeps pace with the clock, so it can be opened, closed and reopened at any point.
 // Opened on its own (in a browser, or with ?solo=1) it plays a self-contained run instead.
 import * as THREE from 'three';
-import { LEVELS } from './levels.js';
+import { getLevel } from './levels.js';
+import { webDesk } from './webdesk.js';
 import { DungeonRun, TICK } from './sim/run.js';
 import { buildWorld } from './world.js';
 import { loadSprites } from './sprite.js';
@@ -23,7 +24,7 @@ const params = new URLSearchParams(location.search);
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const rad = THREE.MathUtils.degToRad;
-const desk = window.desk && !params.has('solo') ? window.desk : null;        // null when playing on its own
+const desk = params.has('solo') ? null : (window.desk || webDesk());        // the desktop app, or the browser's own copy of the game; null for a stand-alone test run
 
 // ── the picture ──
 const canvas = document.getElementById('gl');
@@ -42,15 +43,32 @@ const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.inner
 // which run is this window for?
 let game = desk ? await desk.state() : null;
 let record = desk && params.has('run') ? (await desk.run(Number(params.get('run'))) || {}).rec || null : null;
-const levelId = record ? record.levelId : 1;
-const level = LEVELS[levelId]();
-const world = buildWorld(level);
-scene.add(world.group);
-await loadSprites(['hero', 'hero2', 'hero3', 'slime', 'slimelet', 'bat', 'spider', 'boss', 'chest', 'cocoon', 'spring', 'slash']);
+const levelId = record ? record.levelId : Number(params.get('dungeon') || 1);
+const level = getLevel(levelId);
+await loadSprites(['hero', 'hero2', 'hero3', 'hero4', 'hero5', 'hero6', 'slime', 'slimelet', 'bat', 'spider', 'boss', 'beetle', 'sporeling', 'bossBeetle', 'bossBat', 'bossSpider', 'bossSpore',
+  'chest', 'cocoon', 'spring', 'slash', 'glowcap', 'vein', 'fire']);
 const lens = new Lens(renderer);
 const hud = new Hud(document.getElementById('hud'));
 const sparks = new Sparks(scene);
-const view = new RunView(scene, world, level, sparks, hud);
+const view = new RunView(scene, sparks, hud);
+
+// The scenery is built one floor at a time, and rebuilt when the adventurer goes down a ladder.
+let world = buildWorld(level.floors[0], { seed: level.id * 100, daylight: true }), shownFloor = -1, needFloor = false, veil = 0;
+scene.add(world.group);
+function showFloor() {
+  world.dispose();
+  world = buildWorld(run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0 });
+  scene.add(world.group);
+  view.setFloor(world, run);
+  shownFloor = run.floorIndex; needFloor = false; veil = 1;
+  follow.set(run.floor.start.x + 0.5, world.size.h - 2, 0);
+}
+// Pass an event from the run on to the picture. A change of floor swaps the scenery first.
+function show(e, quiet) {
+  if (e.type === 'floor') { if (e.index !== shownFloor) { if (quiet) needFloor = true; else showFloor(); } return; }
+  view.handle(e, run, quiet || needFloor);
+  if (e.type === 'done') finishRun(e.result);
+}
 
 // ── saved progress when playing on its own ──
 const blank = { name: '', level: 1, xp: 0, gold: 0, gems: 0, materials: {}, runs: 0, clears: {}, nudges: true };
@@ -69,16 +87,16 @@ let zoom = clamp(Number(params.get('zoom') ?? 0.05), 0, 1), zoomTo = zoom;
 
 // ── starting a run ──
 function begin(theRun) {
-  run = theRun; acc = 0; step = 0; mode = 'run';
-  view.begin(run); hud.startRun();
+  run = theRun; acc = 0; step = 0; mode = 'run'; shownFloor = -1;
+  view.begin(run); hud.startRun(); showFloor();
   if (!params.has('zoom')) { zoom = 0.05; zoomTo = 0.72; }
 }
 // In the game: follow the run the desktop app holds, catching up on whatever has already happened.
 function attach(rec) {
   record = rec;
-  begin(new DungeonRun(LEVELS[rec.levelId](), rec.hero, rec.seed, { nudges, repeat: rec.repeat }));
+  begin(new DungeonRun(getLevel(rec.levelId), rec.hero, rec.seed, { nudges, repeat: rec.repeat }));
+  run.drain();
   keepPace(true);
-  for (const e of run.drain()) view.handle(e, run);
 }
 function keepPace(catchingUp) {
   const elapsed = (Date.now() - record.startedAt) / 1000;
@@ -87,24 +105,26 @@ function keepPace(catchingUp) {
     for (const n of record.nudges) if (n.step === step && !n.mine) run.nudge(n.kind);
     run.tick(); step++;
     const quiet = catchingUp && run.t < elapsed - 1.5;
-    for (const e of run.drain()) { view.handle(e, run, quiet); if (e.type === 'done') finishRun(e.result); }
+    for (const e of run.drain()) show(e, quiet);
   }
+  if (needFloor) showFloor();
   return clamp((elapsed - step * TICK) / TICK, 0, 1);
 }
 // On its own: a local run, with a few testing aids in the address.
 function startSolo() {
   const seed = Number(params.get('seed') || 0) || (save.runs * 7919 + Math.floor(Math.random() * 100000) + 1);
   const hero = { name: save.name, level: save.level, xp: params.has('xp') ? Number(params.get('xp')) : save.xp, voice: params.get('voice'), look: Number(params.get('look') || 1) };
-  begin(new DungeonRun(LEVELS[levelId](), hero, seed, { nudges, repeat: !!save.clears[levelId] || params.has('repeat'), weak: params.has('weak') }));
-  for (const e of run.drain()) view.handle(e, run);
+  begin(new DungeonRun(getLevel(levelId), hero, seed, { nudges, repeat: !!save.clears[levelId] || params.has('repeat'), weak: params.has('weak') }));
+  run.drain();
   const skip = Number(params.get('ff') || 0);                     // jump ahead this many seconds
   for (let i = 0; i < skip / TICK && !run.finished; i++) {
     run.tick();
     if (params.get('nudge') === 'secret' && Math.abs(run.t - 24) < TICK / 2) run.nudge('secret');
     if (params.has('callback') && Math.abs(run.t - Number(params.get('callback'))) < TICK / 2) run.nudge('retreat');
     const quiet = run.t < skip - 1.5;
-    for (const e of run.drain()) { view.handle(e, run, quiet); if (e.type === 'done') finishRun(e.result); }
+    for (const e of run.drain()) show(e, quiet);
   }
+  if (needFloor) showFloor();
 }
 function nudge(kind) {
   if (!run || mode !== 'run') return false;
@@ -136,7 +156,7 @@ async function again() {
 }
 
 let aside = 0;
-const mouse = { x: 0, y: 0 }, follow = new THREE.Vector3(level.start.x + 0.5, world.size.h - 2, 0), focusPoint = new THREE.Vector3(), v3 = new THREE.Vector3();
+const mouse = { x: 0, y: 0 }, follow = new THREE.Vector3(level.floors[0].start.x + 0.5, level.floors[0].grid.h - 2, 0), focusPoint = new THREE.Vector3(), v3 = new THREE.Vector3();
 function placeCamera(t, dt) {
   zoom += (zoomTo - zoom) * Math.min(1, dt * 2.2);
   const h = run ? run.hero : null;
@@ -159,7 +179,7 @@ const project = (x, y, z = 0) => { v3.set(x, y, z).project(camera); return [(v3.
 function overSecretWall(cx, cy) {
   if (!run || run.secret.state !== 'hidden' || !nudges || mode !== 'run') return false;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const [wx, wy] of level.secret.wall) for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+  for (const [wx, wy] of run.floor.secret.wall) for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
     const p = project(wx + ox, wy + oy, 1.5); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
   }
   return cx > x0 - 8 && cx < x1 + 8 && cy > y0 - 8 && cy < y1 + 8;
@@ -174,12 +194,12 @@ window.addEventListener('pointerdown', (e) => {
   if (hit) sfx('click');
   if (hit === 'again') again();
   else if (hit === 'town') desk.town(params.has('intro'));
-  else if (hit === 'close') window.close();
+  else if (hit === 'close') { if (window.desk) window.close(); else desk.town(); }
   else if (hit === 'retreat') nudge('retreat');
   else if (hit === 'nudges') { nudges = !nudges; if (run) run.allowNudges = nudges; if (desk) desk.setting('nudges', nudges); else { save.nudges = nudges; storeSave(); } }
   else if (hit === 'speed') speed = speed >= 4 ? 1 : speed * 2;
   else if (hit === 'mute') { setMuted(!isMuted()); if (desk) desk.setting('muted', isMuted()); }
-  else if (!hit && overSecretWall(e.clientX, e.clientY) && nudge('secret')) { sfx('click'); sparks.burst(level.secret.wall[0][0] + 0.5, level.secret.wall[0][1] + 1, 1.6, [2.2, 2.0, 1.2], { count: 12, speed: 1.6, life: 0.6 }); }
+  else if (!hit && overSecretWall(e.clientX, e.clientY) && nudge('secret')) { sfx('click'); sparks.burst(run.floor.secret.wall[0][0] + 0.5, run.floor.secret.wall[0][1] + 1, 1.6, [2.2, 2.0, 1.2], { count: 12, speed: 1.6, life: 0.6 }); }
 });
 window.addEventListener('keydown', async (e) => {
   if (mode === 'naming') {
@@ -221,7 +241,7 @@ function frame(now) {
       acc += dt * speed;
       while (acc >= TICK && !run.finished) {
         run.tick(); acc -= TICK; step++;
-        for (const e of run.drain()) { view.handle(e, run); if (e.type === 'done') finishRun(e.result); }
+        for (const e of run.drain()) show(e, false);
       }
       alpha = clamp(acc / TICK, 0, 1);
     }
@@ -229,7 +249,7 @@ function frame(now) {
   if (run) view.frame(run, mode === 'run' ? alpha : 1, dt, t);
   // a glint on the cracked wall now and then, so a watchful player may think to click it
   if (mode === 'run' && nudges && run.secret.state === 'hidden' && Math.random() < dt * 1.4) {
-    const [wx, wy] = level.secret.wall[Math.floor(Math.random() * level.secret.wall.length)];
+    const wall = run.floor.secret.wall, [wx, wy] = wall[Math.floor(Math.random() * wall.length)];
     sparks.burst(wx + 0.5, wy + 0.5, 1.6, [2.4, 2.2, 1.4], { count: 1, speed: 0.3, up: 0.2, gravity: 0, life: 0.7, spread: 0.8 });
   }
   sparks.update(dt);
@@ -237,7 +257,9 @@ function frame(now) {
   world.update(t, renderer.domElement.height, FOV);
   lens.render(scene, camera, focusY, lerp(0.3, 0.17, zoom));
 
-  hud.draw(dt, { project, running: !!run && mode !== 'naming', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted() });
+  veil = Math.max(0, veil - dt * 2.2);
+  hud.draw(dt, { project, running: !!run && mode !== 'naming', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
+    floor: run ? run.floorIndex + 1 : 1, floors: level.floors.length, veil });
   if (hud.bubble && hud.bubble.typed > talked + 2) { talked = hud.bubble.typed; sfx('talk'); } else if (!hud.bubble || hud.bubble.typed < talked) talked = 0;
   if (hud.reportSound) { sfx(hud.reportSound); hud.reportSound = null; }
   window.__frames = (window.__frames || 0) + 1;

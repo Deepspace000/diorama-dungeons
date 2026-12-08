@@ -15,13 +15,15 @@ check('cannot send someone who is out', g.send(wren.id, 1, T0) === null);
 check('nothing finished after 30 s', g.advance(sec(30)).length === 0 && g.runs[0].status.t > 29);
 const done = g.advance(sec(200));
 check('run finished by 200 s', done.length === 1 && done[0].kind === 'won', JSON.stringify(done[0]));
+check('other dungeons open after the first', g.canSend(wren, 3, sec(201)).ok && !new Game(null, T0).canSend({ runId: null, restUntil: 0 }, 3, T0).ok);
 check('rewards arrived', g.gold >= 100 && g.fame > 0 && g.clears[1].count === 1 && wren.runId === null, `gold ${g.gold} fame ${g.fame} last ${g.clears[1].lastTime}s`);
 check('level 1 for a while', wren.level === 1 && wren.xp > 5 && wren.xp < 60, `xp ${wren.xp}`);
 
 // hiring
 check('can hire with enough gold', g.canHire().ok);
-const before = g.gold, second = g.hire(sec(210));
-check('hire costs gold and adds someone new', !!second && g.gold === before - HIRE_COST && second.name !== 'Wren' && second.look !== 1, second && `${second.name}, look ${second.look}, ${second.traits}`);
+const before = g.gold, second = g.hire(sec(210), g.offers[1].id);
+check('three posters are up', g.offers.length === 3 && new Set(g.offers.map((o) => o.voice)).size === 3, g.offers.map((o) => `${o.name} ${o.cost}g ${o.voice}`).join(', '));
+check('hire costs gold and adds someone new', !!second && g.gold < before && g.gold >= before - 110 && second.name !== 'Wren' && second.look !== 1 && g.offers.length === 3, second && `${second.name}, look ${second.look}, ${second.traits}`);
 check('tavern is full at two', !g.canHire().ok, g.canHire().why);
 
 // two out at once, one of them nudged; the same record always plays out the same way

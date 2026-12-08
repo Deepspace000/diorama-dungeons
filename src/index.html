@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Diorama Dungeons: Pocket Quests</title><style>html, body { margin: 0; height: 100%; background: #000; }</style></head>
+<body>
+  <!-- The way in when the game is opened in a browser: to the town if you have an adventurer, else to the first dungeon. -->
+  <script type="module">
+    import { webDesk } from './webdesk.js';
+    const s = await webDesk().state();
+    location.replace(s.heroes.length ? './town.html' : './dungeon.html?intro=1');
+  </script>
+</body>
+</html>

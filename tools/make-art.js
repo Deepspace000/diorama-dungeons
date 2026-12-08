@@ -227,9 +227,11 @@ const PAL = {
   6: '#c9c6d6', 7: '#f2f0f8',                                           // web
   C: '#2f9c9a', Q: '#5fd0c0', l: '#1d6a78', z: '#14485a',               // boss jelly
   8: '#8fe8ff', 9: '#2a9fd8', 0: '#ff8ade', '@': '#c23aa0',             // boss crystals
+  U: '#3f5f8a', V: '#7096c8', v: '#26384f',                             // beetle shell
+  '$': '#c44fa0', '%': '#f08ad0', '^': '#8a2f72',                       // sporeling cap
 };
 const RGB = Object.fromEntries(Object.entries(PAL).map(([k, v]) => [k, hex(v)]));
-const GLOW = { y: 1, Y: 1, f: 1, K: 1, Z: 1, 4: 0.9, 5: 1, 8: 1, 9: 0.9, 0: 1, '@': 0.9 };   // letters that give off light
+const GLOW = { y: 1, Y: 1, f: 1, K: 1, Z: 1, 4: 0.9, 5: 1, 8: 1, 9: 0.9, 0: 1, '@': 0.9, '%': 0.7 };   // letters that give off light
 
 function newFrame(w, h) { return { w, h, rgba: new Uint8Array(w * h * 4), glow: new Uint8Array(w * h * 4) }; }
 let SWAP = null;          // letter → colour, while drawing a recoloured version of a sprite
@@ -457,6 +459,94 @@ function makeCreatures() {
 }
 
 
+
+// ── the level 1 area: beetles, sporelings, things to gather, and four painted bosses ──
+const BEETLE = [
+  ['................', '....vUUUUUv.....', '..vUVVVUUUUUv...', '.vUVVUUUUUUUUvW.', '.vUVUUUUUUUUvvWW', 'vUUUUUUUUUUvvyv.', 'vUUUUUUUUUvvvvv.', '.vvvvvvvvvvvvk..', '..k..k...k..k...', '.k...k...k...k..'],
+  ['................', '....vUUUUUv.....', '..vUVVVUUUUUv...', '.vUVVUUUUUUUUvW.', '.vUVUUUUUUUUvvWW', 'vUUUUUUUUUUvvyv.', 'vUUUUUUUUUvvvvv.', '.vvvvvvvvvvvvk..', '.k..k....k.k....', '..k..k..k...k...'],
+];
+const SPORELING = [
+  ['....^$$$^...', '..^$$%7$$$^.', '.^$%%$$$7$$^', '^$$7$$$$$$$^', '^$$$$$7$$$^^', '.^^^^^^^^^^.', '...6777776..', '...67e7e76..', '...6777776..', '...6677766..', '....66.66...', '...66...66..'],
+  ['............', '....^$$$^...', '..^$$%7$$$^.', '.^$%%$$$7$$^', '^$$7$$$$$$$^', '^^$$$$7$$$^^', '...6777776..', '...67e7e76..', '...6777776..', '...6677766..', '...66..66...', '....66.66...'],
+];
+const GLOWCAP = [
+  ['....aAAa......', '...aALAAa.aAa.', '...caaaac.aLAa', '.aAa.66...caac', 'aALAa66....66.', 'caaac66....66.', '..66.66....66.', '..66.66....66.'],
+  ['..............', '..............', '..............', '..............', '..............', '.....6......6.', '..66.66....66.', '..66.66....66.'],
+];
+const VEIN = [
+  ['....8.......', '...898..8...', '...898.898..', '..2898.898..', '.22398289832', '.2233222233.', '122332223321', '112222222211'],
+  ['............', '............', '............', '............', '.2233222332.', '.2233222233.', '122332223321', '112222222211'],
+];
+
+function line(f, x0, y0, x1, y1, ch, o) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  for (let i = 0; i <= n; i++) px(f, Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), ch, o);
+}
+// A rounded lump, lit from the upper left, in four tones with dithered edges between them.
+function lump(f, cx, cy, rx, ry, tones, o = {}) {
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+    const u = (x + 0.5 - cx) / rx, v = (cy - (y + 0.5)) / ry;
+    if (u * u + v * v > 1 || (o.flat && v < 0)) continue;
+    const n = -u * 0.5 + v * 0.75 + (BAYER[(y & 3) * 4 + (x & 3)] - 0.5) * 0.16;
+    px(f, x, y, n > 0.55 ? tones[0] : n > 0.05 ? tones[1] : n > -0.5 ? tones[2] : tones[3], o);
+  }
+}
+function bossBeetleFrame(step, low) {
+  const f = newFrame(54, 34), base = 30, hy = low ? 4 : 0;
+  for (const [x, d] of [[12, step], [21, 1 - step], [30, step], [38, 1 - step]]) { line(f, x, base - 5, x - 2 + d * 3, base, 'k'); line(f, x + 1, base - 5, x - 1 + d * 3, base, 'k'); }
+  lump(f, 23, base - 4, 19, 15, ['V', 'U', 'U', 'v'], { flat: true });
+  line(f, 23, base - 18, 23, base - 5, 'v'); line(f, 13, base - 14, 11, base - 5, 'v'); line(f, 33, base - 14, 35, base - 5, 'v');       // ridges on the shell
+  lump(f, 43, base - 7 + hy, 7, 6, ['U', 'v', 'v', 'k']);
+  for (let k = 0; k < 9; k++) { px(f, 48 + Math.round(k * 0.5), base - 12 - k + hy, 'W'); px(f, 49 + Math.round(k * 0.5), base - 12 - k + hy, 'w'); }   // the horn
+  px(f, 45, base - 8 + hy, 'y'); px(f, 46, base - 8 + hy, 'Y');
+  outline(f); return f;
+}
+function bossBatFrame(up) {
+  const f = newFrame(64, 34), cx = 32, cy = 16;
+  for (const s of [-1, 1]) for (let k = 0; k < 26; k++) {                  // wings: a fan of struts with skin between
+    const x = cx + s * (5 + k), top = up ? cy - 2 - Math.round(Math.sin(k / 26 * Math.PI) * 13) : cy - 3 + Math.round(k * 0.35);
+    const bottom = up ? cy + 4 - Math.round(k * 0.25) + (k % 6 < 2 ? 3 : 0) : cy + 6 + Math.round(Math.sin(k / 26 * Math.PI) * 9) - (k % 6 < 2 ? 3 : 0);
+    for (let y = Math.min(top, bottom); y <= Math.max(top, bottom); y++) px(f, x, y, y === Math.min(top, bottom) || k % 6 === 0 ? 'G' : 'F');
+  }
+  lump(f, cx, cy + 1, 7, 9, ['F', 'B', 'B', 'D']);
+  for (const s of [-1, 1]) { line(f, cx + s * 4, cy - 8, cx + s * 6, cy - 13, 'D'); line(f, cx + s * 3, cy - 8, cx + s * 5, cy - 12, 'B'); px(f, cx + s * 3, cy - 2, 'K'); px(f, cx + s * 3 - (s > 0 ? 1 : -1), cy - 2, 'K'); px(f, cx + s * 3, cy - 1, 'K'); }
+  px(f, cx - 1, cy + 4, '7'); px(f, cx + 1, cy + 4, '7');                   // fangs
+  outline(f); return f;
+}
+function bossSpiderFrame(step) {
+  const f = newFrame(52, 34), cx = 26, cy = 16;
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const kneeX = cx + s * (12 + i * 3), kneeY = cy - 9 + i * 3 + ((i + step) % 2 ? 1 : -1), footX = cx + s * (18 + i * 2), footY = cy + 10 + ((i + step) % 2 ? 0 : 2);
+    line(f, cx + s * 5, cy + i * 2 - 2, kneeX, kneeY, 'J'); line(f, kneeX, kneeY, footX, footY, 'k'); line(f, kneeX + s, kneeY, footX + s, footY, 'k');
+  }
+  lump(f, cx, cy + 1, 11, 10, ['J', 'J', 'k', 'k']);
+  lump(f, cx, cy + 3, 4, 5, ['0', '@', '@', '@']);                          // the mark on its back
+  lump(f, cx, cy - 9, 5, 4, ['J', 'k', 'k', 'k']);
+  for (const [dx, dy] of [[-3, -10], [-1, -11], [1, -11], [3, -10]]) px(f, cx + dx, cy + dy, 'Z');
+  outline(f); return f;
+}
+function bossSporeFrame(squash) {
+  const f = newFrame(52, 44), cx = 26, base = 41, capY = 16 + squash * 3, rx = 21 + squash * 2, ry = 13 - squash * 2;
+  for (const [x, w] of [[cx - 9, 3], [cx + 7, 3], [cx - 2, 4]]) for (let k = 0; k < w; k++) { px(f, x + k, base, '6'); px(f, x + k, base - 1, '6'); }      // root feet
+  lump(f, cx, base - 10, 9, 13, ['7', '7', '6', '6']);
+  lump(f, cx, capY + ry * 0.2, rx, ry, ['%', '$', '$', '^'], { flat: true });
+  for (let x = cx - rx + 2; x <= cx + rx - 2; x++) px(f, x, Math.round(capY + ry * 0.2), '^');
+  for (const [dx, dy, r] of [[-11, -5, 2], [-3, -9, 2], [7, -6, 3], [13, -2, 1], [-15, -1, 1], [2, -3, 1]]) lump(f, cx + dx, capY + dy * (ry / 13), r, r, ['7', '7', '%', '%']);
+  for (const s of [-1, 1]) { for (let k = 0; k < 3; k++) px(f, cx + s * 4, base - 13 + k, 'e'); px(f, cx + s * 4 - 1, base - 15, 'e'); px(f, cx + s * 4 + s, base - 14, 'e'); }
+  line(f, cx - 3, base - 7, cx + 3, base - 7, 'e'); px(f, cx - 4, base - 6, 'e'); px(f, cx + 4, base - 6, 'e');
+  outline(f); return f;
+}
+function makeAreaOne() {
+  gridSheet('beetle', BEETLE, 18, 12, 1, 1, { anchorX: 9, baseline: 11, anims: { idle: { frames: [0], fps: 1 }, walk: { frames: [0, 1], fps: 7 }, charge: { frames: [0, 1], fps: 16 } } });
+  gridSheet('sporeling', SPORELING, 14, 14, 1, 1, { anchorX: 7, baseline: 13, anims: { idle: { frames: [0], fps: 1 }, walk: { frames: [0, 1], fps: 4 }, puff: { frames: [1], fps: 1 } } });
+  gridSheet('glowcap', GLOWCAP, 16, 10, 1, 1, { anchorX: 8, baseline: 9, anims: { full: { frames: [0], fps: 1 }, picked: { frames: [1], fps: 1 } } }, { glowAll: true });
+  gridSheet('vein', VEIN, 14, 10, 1, 1, { anchorX: 7, baseline: 9, anims: { full: { frames: [0], fps: 1 }, picked: { frames: [1], fps: 1 } } });
+  saveSheet('bossBeetle', [bossBeetleFrame(0, false), bossBeetleFrame(1, false), bossBeetleFrame(0, true)], { anchorX: 26, baseline: 31, anims: { idle: { frames: [0], fps: 1 }, walk: { frames: [0, 1], fps: 5 }, charge: { frames: [2, 2], fps: 12 }, windup: { frames: [2], fps: 1 } } });
+  saveSheet('bossBat', [bossBatFrame(true), bossBatFrame(false)], { anchorX: 32, baseline: 17, anims: { hang: { frames: [1], fps: 1 }, fly: { frames: [0, 1], fps: 6 } } });
+  saveSheet('bossSpider', [bossSpiderFrame(0), bossSpiderFrame(1)], { anchorX: 26, baseline: 17, anims: { idle: { frames: [0, 1], fps: 4 } } });
+  saveSheet('bossSpore', [bossSporeFrame(0), bossSporeFrame(0.5), bossSporeFrame(1)], { anchorX: 26, baseline: 42, anims: { idle: { frames: [0, 1], fps: 2 }, walk: { frames: [0, 1], fps: 3 }, puff: { frames: [2], fps: 1 } } });
+}
+
 // ───────────────────────── town surfaces and fittings ─────────────────────────
 
 function saveSurface(name, col, hgt, bump = 1.4) {
@@ -537,8 +627,12 @@ makeFx();
 makeHero();
 // two more adventurers: the same figure in other colours
 makeHero('hero2', { j: '#15151f', h: '#2b2b3d', H: '#4b4b68', s: '#b9794e', S: '#d09566', d: '#8f5a38', u: '#1f6a68', t: '#2f8f8a', T: '#55c4b2', q: '#a87a18', r: '#e0b030', R: '#f7d560', p: '#5a3a44', P: '#7a5260' });
+makeHero('hero4', { j: '#7a1f14', h: '#c23a22', H: '#ea6a3a', u: '#2f5a2a', t: '#4a8a3a', T: '#74b85a', q: '#3a3a6a', r: '#5a5aa8', R: '#8a8ae0', p: '#3a2e26', P: '#5a4a3e' });
+makeHero('hero5', { j: '#8a8a96', h: '#c9c9d6', H: '#f2f2fa', s: '#c98f66', S: '#e0ab80', d: '#a06c48', u: '#1f3a7a', t: '#2f5ab8', T: '#5a8ae8', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#2a2a3a', P: '#44445a' });
+makeHero('hero6', { j: '#0e0e16', h: '#1e1e2a', H: '#3a3a4c', s: '#8a5a3c', S: '#a87450', d: '#6a4028', u: '#8a3a14', t: '#c85a1e', T: '#f08a3a', q: '#1f6a68', r: '#2fa09a', R: '#6ad8cc', p: '#4a3a52', P: '#6a5674' });
 makeHero('hero3', { j: '#a87424', h: '#d9a53a', H: '#f4d06a', u: '#583690', t: '#7a4fb0', T: '#a07adf', q: '#2a6e40', r: '#3f9a5a', R: '#6fcf7f', p: '#4a4a52', P: '#6a6a76' });
 makeCreatures();
 makeKeeper();
+makeAreaOne();
 makeTown();
 console.log('Art written to', OUT);

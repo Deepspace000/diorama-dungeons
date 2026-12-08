@@ -204,7 +204,7 @@ export class Hud {
       let y = H - 8 - lines.length * 11;
       for (const [text, color] of lines) {
         if (text === 'gauge') this.levelGauge(8, y, h, dt); else drawText(c, text, 8, y, color);
-        if (text === h.name && h.voice) drawText(c, h.voice, 8 + textWidth(h.name) + 7, y, '#8f88aa');      // what kind of talker they are
+        if (text === h.name && h.voice && h.voiceKnown) drawText(c, h.voice, 8 + textWidth(h.name) + 7, y, '#8f88aa');      // what kind of talker they are, once you have heard them out
         y += 11;
       }
       if (this.bannerT > 0) {                                // a big shout across the top, e.g. on a new level
@@ -216,7 +216,7 @@ export class Hud {
       const mm = Math.floor(view.time / 60), ss = String(Math.floor(view.time % 60)).padStart(2, '0');
       if (this.titleT < 5) {
         c.globalAlpha = Math.min(1, 5 - this.titleT);
-        const title = `Level ${L.id}`;
+        const title = `Level ${L.level}`;
         drawText(c, title, Math.round((W - textWidth(title, 2)) / 2), 22, '#f4f0ff', 2);
         drawText(c, L.name, Math.round((W - textWidth(L.name)) / 2), 42, '#9fe8d8');
         c.globalAlpha = 1;
@@ -229,9 +229,10 @@ export class Hud {
       if (!this.report) place('nudges', view.nudges ? 'Nudges on' : 'Nudges off');
       if (view.nudges && !this.report) place('retreat', 'Call back', this.warnT > 0 && Math.floor(this.time * 3) % 2 ? { fill: 'rgba(150,40,50,0.95)', edge: '#ffb0a8', color: '#ffffff' } : undefined);
       // where and when, shortened if the window is too narrow to fit it beside the buttons
-      const long = `Level ${L.id}  ${L.name}  ${mm}:${ss}`;
+      const long = `Level ${L.level}  ${L.name}  ${view.floors > 1 ? `Floor ${view.floor}/${view.floors}  ` : ''}${mm}:${ss}`;
       drawText(c, textWidth(long) < bx - 12 ? long : `${mm}:${ss}`, 8, textWidth(long) < bx - 12 || bx > 40 ? 8 : 22, '#cfc8e8');
     }
+    if (view.veil > 0) { c.fillStyle = `rgba(4,2,10,${Math.min(1, view.veil)})`; c.fillRect(0, 0, W, H); if (view.floors > 1 && view.veil > 0.25) { const text = `Floor ${view.floor}`; drawText(c, text, Math.round((W - textWidth(text, 2)) / 2), Math.round(H / 2) - 8, '#cfc8e8', 2); } }
     if (this.naming) this.drawNaming(dt, W, H);
     if (this.report) this.drawReport(dt, W, H);
   }
@@ -264,7 +265,7 @@ export class Hud {
     this.panel(x, y, w, h);
     const heading = r.kind === 'won' ? 'REPORT CARD' : r.kind === 'failed' ? 'LIMPED HOME' : 'CALLED BACK';
     drawText(c, heading, x + Math.round((w - textWidth(heading, 2)) / 2), y + 11, ink, 2, false);
-    const sub = `${r.hero.name}  -  Level ${r.level.id}: ${r.level.name}`;
+    const sub = `${r.hero.name}  -  Level ${r.level.level}: ${r.level.name}`;
     drawText(c, sub, x + Math.round((w - textWidth(sub)) / 2), y + 31, faint, 1, false);
     // one line appears at a time, each with a stamp
     const step = 0.32, count = Math.min(rows.length, Math.floor((R.age - 0.5) / step));

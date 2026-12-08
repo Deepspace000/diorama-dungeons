@@ -5,10 +5,11 @@
 // adventurer, a seed and any nudges, so anyone can work out where it has got to from the time
 // it started. That is what lets a run carry on with its window closed, or with the game closed.
 import { DungeonRun, TICK } from '../sim/run.js';
-import { LEVELS } from '../levels.js';
+import { DUNGEONS, getLevel } from '../levels.js';
 import { VOICES } from '../sim/barks.js';
 
-export const HIRE_COST = 80;
+export const HIRE_COST = 80;               // a typical price; each poster names its own
+export const LOOKS = 6;                    // how many different-looking adventurers there are sprites for
 export const BEDS = 2;                       // a tiny tavern sleeps two
 export const AWAY_CAP = 8 * 3600;            // runs make at most this many seconds of progress while the game is closed
 const REST_AFTER_FAILING = 90;
@@ -19,7 +20,7 @@ const REST_BETWEEN_REPEATS = 8;              // seconds at the tavern before goi
 const VOICE_NAMES = Object.keys(VOICES);
 const nameNumber = (name) => [...name].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) >>> 0;
 
-export function levelName(id) { return LEVELS[id] ? LEVELS[id]().name : 'somewhere'; }
+export function levelName(id) { return DUNGEONS[id] ? DUNGEONS[id].name : 'somewhere'; }
 // Several returns boiled down to one line per adventurer, for the "while you were away" notice.
 export function summarise(done) {
   const by = new Map();
@@ -40,6 +41,8 @@ export class Game {
     this.sims = new Map();                   // run id → the worked-out run so far (not saved)
     for (const h of this.heroes) if (!VOICES[h.voice]) h.voice = VOICE_NAMES[nameNumber(h.name) % VOICE_NAMES.length];
     // time away from the game counts, but only up to a limit
+    if (!this.offers) this.offers = [];
+    this.fillOffers(now);
     const gone = (now - this.lastSeen) / 1000;
     if (gone > AWAY_CAP) for (const r of this.runs) r.startedAt += (gone - AWAY_CAP) * 1000;
     this.lastSeen = now;
@@ -64,27 +67,41 @@ export class Game {
     const hero = { id: this.nextId++, name, look: opts.look || 1, traits: opts.traits || ['Kind', 'Curious'], voice: opts.voice || VOICE_NAMES[nameNumber(name) % VOICE_NAMES.length], level: 1, xp: 0, runId: null, restUntil: 0, repeat: null, last: null };
     this.heroes.push(hero); return hero;
   }
-  canHire() {
+  // Three adventurers looking for work, each with a poster on the tavern's notice board.
+  // What kind of talker each one is stays unsaid; the wording of the poster gives it away.
+  fillOffers(now) {
+    let k = (Math.floor(now) % 9973) + this.offers.length * 131 + this.nextId * 17;
+    const pick = (list) => list[(k = (k * 31 + 7) % 9973) % list.length];
+    const taken = (key) => [...this.heroes, ...this.offers].map((p) => p[key]);
+    for (let guard = 0; this.offers.length < 3 && guard < 50; guard++) {
+      const names = NAMES.filter((n) => !taken('name').includes(n)), voices = VOICE_NAMES.filter((v) => !taken('voice').includes(v));
+      const looks = Array.from({ length: LOOKS }, (_, i) => i + 1).filter((l) => !taken('look').includes(l));
+      const a = pick(TRAITS); let b = pick(TRAITS); while (b === a) b = pick(TRAITS);
+      const cost = 60 + ([a, b].includes('Sturdy') ? 15 : 0) + ([a, b].includes('Hasty') ? 15 : 0) + pick([0, 5, 10, 15]);
+      this.offers.push({ id: this.nextId++, name: pick(names.length ? names : NAMES), look: pick(looks.length ? looks : [2, 3, 4, 5, 6]), traits: [a, b], voice: pick(voices.length ? voices : VOICE_NAMES), cost, pitch: pick([0, 1]) });
+    }
+  }
+  canHire(offerId) {
+    const offer = this.offers.find((o) => o.id === offerId) || this.offers[0];
     if (this.heroes.length >= BEDS) return { ok: false, why: `The tavern only has ${BEDS} beds.` };
-    if (this.gold < HIRE_COST) return { ok: false, why: `Hiring costs ${HIRE_COST} gold.` };
+    if (!offer) return { ok: false, why: 'Nobody is looking for work today.' };
+    if (this.gold < offer.cost) return { ok: false, why: `${offer.name} wants ${offer.cost} gold.` };
     return { ok: true, why: '' };
   }
-  hire(now) {
-    if (!this.canHire().ok) return null;
-    this.gold -= HIRE_COST;
-    // picked from the clock, so it differs each time but needs no stored random state
-    let k = Math.floor(now) % 9973;
-    const pick = (list) => list[(k = (k * 31 + 7) % 9973) % list.length];
-    let name = pick(NAMES); while (this.heroes.some((h) => h.name === name)) name = pick(NAMES);
-    const a = pick(TRAITS); let b = pick(TRAITS); while (b === a) b = pick(TRAITS);
-    const looks = [2, 3].filter((l) => !this.heroes.some((h) => h.look === l));
-    const voices = VOICE_NAMES.filter((v) => !this.heroes.some((h) => h.voice === v));      // a different kind of talker from those already here
-    return this.addHero(name, { look: looks.length ? pick(looks) : 2, traits: [a, b], voice: pick(voices) });
+  hire(now, offerId) {
+    const offer = this.offers.find((o) => o.id === offerId) || this.offers[0];
+    if (!this.canHire(offer && offer.id).ok) return null;
+    this.gold -= offer.cost;
+    this.offers = this.offers.filter((o) => o !== offer);
+    const hero = this.addHero(offer.name, { look: offer.look, traits: offer.traits, voice: offer.voice });
+    this.fillOffers(now);                    // a new poster goes up in the gap
+    return hero;
   }
 
   // ── sending someone out ──
   canSend(hero, levelId, now) {
-    if (!hero || !LEVELS[levelId]) return { ok: false, why: 'No such place.' };
+    if (!hero || !DUNGEONS[levelId]) return { ok: false, why: 'No such place.' };
+    if (DUNGEONS[levelId].needs && !this.clears[DUNGEONS[levelId].needs]) return { ok: false, why: 'Nobody knows the way there yet.' };
     if (hero.runId) return { ok: false, why: `${hero.name} is already out.` };
     if (hero.restUntil > now) return { ok: false, why: `${hero.name} is resting.` };
     return { ok: true, why: '' };
@@ -94,7 +111,7 @@ export class Game {
     if (!this.canSend(hero, levelId, now).ok) return null;
     const rec = {
       id: this.nextId++, heroId, levelId, seed: (Math.floor(now) % 1000003) + heroId * 7919, startedAt: now, nudges: [],
-      repeat: !!this.clears[levelId], hero: { name: hero.name, level: hero.level, xp: hero.xp, traits: hero.traits, look: hero.look, voice: hero.voice },
+      repeat: !!this.clears[levelId], hero: { name: hero.name, level: hero.level, xp: hero.xp, traits: hero.traits, look: hero.look, voice: hero.voice, voiceKnown: !!hero.last || hero.id === this.heroes[0].id },
     };
     this.runs.push(rec); hero.runId = rec.id;
     return rec;
@@ -109,7 +126,7 @@ export class Game {
 
   // ── working out where a run has got to ──
   static play(rec, seconds, from) {
-    const sim = from || { run: new DungeonRun(LEVELS[rec.levelId](), rec.hero, rec.seed, { repeat: rec.repeat }), step: 0 };
+    const sim = from || { run: new DungeonRun(getLevel(rec.levelId), rec.hero, rec.seed, { repeat: rec.repeat }), step: 0 };
     while (!sim.run.finished && (sim.step + 1) * TICK <= seconds) {
       for (const n of rec.nudges) if (n.step === sim.step) sim.run.nudge(n.kind);
       sim.run.tick(); sim.step++; sim.run.drain();
@@ -124,7 +141,7 @@ export class Game {
       for (const rec of [...this.runs]) {
         const sim = Game.play(rec, (now - rec.startedAt) / 1000, this.sims.get(rec.id));
         this.sims.set(rec.id, sim);
-        rec.status = { t: sim.run.t, hp: sim.run.hero.hp, hpMax: sim.run.hero.hpMax, state: sim.run.hero.state };
+        rec.status = { t: sim.run.t, hp: sim.run.hero.hp, hpMax: sim.run.hero.hpMax, state: sim.run.hero.state, floor: sim.run.floorIndex + 1, floors: sim.run.level.floors.length };
         if (sim.run.finished) { done.push(this.finish(rec, sim.run.result, rec.startedAt + sim.run.t * 1000)); again = true; }
       }
     }

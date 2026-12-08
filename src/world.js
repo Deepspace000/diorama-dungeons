@@ -71,8 +71,9 @@ export function pixelBox(w, h, d, texPx, rand) {
   return g;
 }
 
-export function buildWorld(level) {
-  const G = level.grid, W = G.w, H = G.h, group = new THREE.Group(), rand = rng(level.id * 1000 + 7);
+// floor: one floor of a dungeon (src/sim/gen.js or src/level1.js). daylight: the top floor has the sky above its ladder.
+export function buildWorld(floor, { seed: floorSeed = 1, daylight = true } = {}) {
+  const level = floor, G = level.grid, W = G.w, H = G.h, group = new THREE.Group(), rand = rng(floorSeed * 1000 + 7);
   const space = (x, y) => x >= 0 && x < W && y >= 0 && y < H && G.get(x, y) !== '#';     // a room, a step, a ladder, the secret wall
   const rock = (x, y) => y < H && !space(x, y);                                          // above the top row is open sky
   const near = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (space(x + dx, y + dy)) return true; return false; };
@@ -85,15 +86,21 @@ export function buildWorld(level) {
     addLight(d.color, d.x, d.y + up * d.size, d.z + 0.3, d.light * 1.8, 7 + d.light);
     halos.push({ color: d.color, x: d.x, y: d.y + up * d.size, z: d.z + 0.3, size: 1.8 + d.size * 1.6 });
   }
-  addLight('cyan', level.fountain.x, level.fountain.y + 0.8, 0.5, 5, 7);
-  halos.push({ color: 'cyan', x: level.fountain.x, y: level.fountain.y + 0.7, z: 0.2, size: 2.2 });
-  addLight('gold', level.treasure.x, level.treasure.y + 0.6, 0.6, 3.2, 5);
-  addLight('gold', level.secret.chest.x, level.secret.chest.y + 0.6, 0.6, 2.6, 4.5);
+  // the things an adventurer stops at give off light too
+  for (const s of level.stops) {
+    if (s.type === 'fountain') { addLight('cyan', s.x, s.y + 0.8, 0.5, 5, 7); halos.push({ color: 'cyan', x: s.x, y: s.y + 0.7, z: 0.2, size: 2.2 }); }
+    else if (s.type === 'treasure') addLight('gold', s.x, s.y + 0.6, 0.6, 3.2, 5);
+    else if (s.type === 'chest') addLight('gold', s.x, s.y + 0.6, 0.6, 1.8, 4);
+    else if (s.type === 'gather') addLight(s.item === 'glowcap' ? 'teal' : 'cyan', s.x, s.y + 0.5, 0.3, 2.4, 4.5);
+    else if (s.type === 'rest') { addLight('gold', s.x, s.y + 0.7, 0.4, 7, 7); halos.push({ color: 'gold', x: s.x, y: s.y + 0.6, z: 0.2, size: 2.6 }); }
+  }
+  if (level.secret) addLight('gold', level.secret.chest.x, level.secret.chest.y + 0.6, 0.6, 2.6, 4.5);
   // coloured washes from out in front, so the cut face of the rock is never plain black
   const washes = [0x7a5cff, 0xff4f9a, 0x22e0c8, 0x49a8ff];
   let n = 0;
   for (let y = 5; y < H; y += 11) for (let x = 2; x < W + 4; x += 9) addLight(new THREE.Color(washes[(n++ + (y > 10 ? 2 : 0)) % 4]), x + (y > 10 ? 4 : 0), y, 6.5, 8, 25, true);
-  addLight(new THREE.Color(0xbcd6ff), level.start.x + 1, H + 5, 5, 36, 22, true);       // daylight spilling over the top
+  if (daylight) addLight(new THREE.Color(0xbcd6ff), level.start.x + 1, H + 5, 5, 36, 22, true);       // daylight spilling over the top
+  else addLight(new THREE.Color(0x6a8cff), level.start.x + 0.5, H - 2, 0.6, 7, 9);                     // deeper down, only a cold glow from the shaft above
 
   const seenFrom = (L, cx, cy) => {
     if (L.wash) return 1;
@@ -272,14 +279,14 @@ export function buildWorld(level) {
     haloSprites.push({ s, phase: rand() * 6.28, speed: 0.5 + rand() * 0.5 });
   }
   const sx = level.start.x + 1;
-  const sun = new THREE.SpotLight(0xbcd6ff, 320, 0, 0.2, 0.85, 2);
+  const sun = new THREE.SpotLight(0xbcd6ff, daylight ? 320 : 0, 0, 0.2, 0.85, 2);
   sun.position.set(sx, H + 6, 0.6); sun.target.position.set(sx + 0.2, H - 9, 0);
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002;
+  sun.castShadow = daylight; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.002;
   group.add(sun, sun.target);
   const rayTex = softTex('fx/ray.png'), rays = [];
   for (const [dx, dz, w, o] of [[0, 0.3, 1.9, 0.3], [0.25, -0.5, 1.5, 0.22], [-0.2, 0.9, 1.3, 0.16]]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 11), new THREE.MeshBasicMaterial({ map: rayTex, color: new THREE.Color(0.55, 0.75, 1.0), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: o, side: THREE.DoubleSide }));
-    m.position.set(sx + dx, H - 4.5, dz); group.add(m); rays.push({ m, o });
+    m.position.set(sx + dx, H - 4.5, dz); m.visible = daylight; group.add(m); rays.push({ m, o });
   }
   group.add(new THREE.AmbientLight(0x4a3f8a, 0.3));
   const fill = new THREE.DirectionalLight(0x6a64c8, 0.28); fill.position.set(-4, 8, 12); group.add(fill);
@@ -313,6 +320,8 @@ export function buildWorld(level) {
   return {
     group, size: { w: W, h: H }, centre: new THREE.Vector3(W / 2, H / 2 + 0.5, 0), secretWall,
     // light for a flat sprite standing at a point
+    // throw the whole floor away when the adventurer goes down to the next
+    dispose() { group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); }); if (group.parent) group.parent.remove(group); },
     spriteLight(x, y, out) {
       lightAt(x, y, 0.05, 0, 0, 1, out, true);
       const k = 0.7 / (1 + 0.3 * Math.max(out[0], out[1], out[2]));       // strong glows are softened, as the lantern is

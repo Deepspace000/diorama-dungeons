@@ -95,7 +95,7 @@ function openRun(id) {
 function snapshot() {
   return {
     now: Date.now(), gold: game.gold, gems: game.gems, fame: game.fame, materials: game.materials, heroes: game.heroes, runs: game.runs,
-    clears: game.clears, settings: game.settings, away: game.away, hire: { cost: stateModule.HIRE_COST, beds: stateModule.BEDS, ...game.canHire() },
+    clears: game.clears, settings: game.settings, away: game.away, hire: { cost: stateModule.HIRE_COST, beds: stateModule.BEDS, ...game.canHire() }, offers: game.offers,
     watching: [...runWins.keys()],
   };
 }
@@ -132,7 +132,7 @@ function wire() {
   });
   ipcMain.handle('game:watch', (e, id) => { if (game.run(id)) { openRun(id); changed(false); } return true; });
   ipcMain.handle('game:nudge', (e, id, step, kind) => { const ok = game.nudge(id, step, kind); if (ok) writeSave(); return ok; });
-  ipcMain.handle('game:hire', () => { const h = game.hire(Date.now()); if (h) changed(); return h; });
+  ipcMain.handle('game:hire', (e, offerId) => { const h = game.hire(Date.now(), offerId); if (h) changed(); return h; });
   ipcMain.handle('game:repeat', (e, heroId, levelId) => { const h = game.hero(heroId); if (h) { h.repeat = levelId || null; changed(); } return true; });
   ipcMain.handle('game:setting', (e, key, value) => { game.settings[key] = value; changed(); return true; });
   ipcMain.handle('game:awaySeen', () => { game.away = []; changed(); return true; });
@@ -155,7 +155,8 @@ async function boot() {
     changed(done.length > 0);
   }, 500);
 
-  if (shotPath && flag('solo')) runWins.set('solo', openWindow('src/dungeon.html?solo=1' + (query ? '&' + query : ''), { width: 1280, height: 720, title: 'Diorama Dungeons', tag: 'solo' }));
+  if (shotPath && arg('page')) runWins.set('page', openWindow(arg('page') + (query ? '?' + query : ''), { width: Number(arg('width') || 1280), height: Number(arg('height') || 720), title: 'Diorama Dungeons', tag: 'page' }));      // any page, for a picture of it
+  else if (shotPath && flag('solo')) runWins.set('solo', openWindow('src/dungeon.html?solo=1' + (query ? '&' + query : ''), { width: 1280, height: 720, title: 'Diorama Dungeons', tag: 'solo' }));
   else if (!game.heroes.length) openRun('intro');
   else openTown();
 
@@ -189,6 +190,7 @@ async function test() {
     if (what === 'wait') await sleep(Number(a));
     changed(); await sleep(400); await settle();
   }
+  if (arg('scroll')) for (const w of allWindows()) await w.webContents.executeJavaScript(`window.scrollTo(0, ${Number(arg('scroll'))})`);
   await sleep(shotDelay);
   for (const w of allWindows()) {
     const tag = w === townWin ? 'town' : 'run' + [...runWins].find(([, v]) => v === w)[0];

@@ -101,6 +101,13 @@ export class Nav {
     for (;;) { const e = this.edges(hi).find((q) => q.kind === 'walk' && q.to.x > hi.x); if (!e) break; hi = e.to; }
     return [lo.x + 0.5, hi.x + 0.5];
   }
+  // Height of the ground under a point, for something walking along it (slopes included).
+  groundAt(x, y) {
+    const near = (cx) => { let best = null; for (const yy of [Math.floor(y), Math.floor(y) - 1, Math.floor(y) + 1]) { const n = this.node(cx, yy); if (n && n.floor && (best === null || Math.abs(n.h - y) < Math.abs(best - y))) best = n.h; } return best; };
+    const c0 = Math.floor(x - 0.5), h0 = near(c0), h1 = near(c0 + 1), f = x - 0.5 - c0;
+    if (h0 === null) return h1 === null ? y : h1;
+    return h1 === null ? h0 : h0 + (h1 - h0) * f;
+  }
   nearestFloor(x, y) {
     let best = null, bd = Infinity;
     for (const n of this.nodes.values()) { if (!n.floor) continue; const d = Math.abs(n.x + 0.5 - x) + Math.abs(n.h - y) * 2; if (d < bd) { bd = d; best = n; } }

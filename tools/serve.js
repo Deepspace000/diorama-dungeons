@@ -11,7 +11,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 http.createServer((req, res) => {
   const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (rel === '/') { res.writeHead(302, { Location: '/src/dungeon.html' }); res.end(); return; }
+  if (rel === '/') { res.writeHead(302, { Location: '/src/index.html' }); res.end(); return; }
   const file = path.normalize(path.join(ROOT, rel));
   if (!file.startsWith(ROOT + path.sep)) { res.writeHead(404); res.end(); return; }
   fs.readFile(file, (err, data) => {
