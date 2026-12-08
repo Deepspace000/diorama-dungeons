@@ -20,6 +20,7 @@ const flag = (name) => process.argv.includes(`--${name}`);
 // ── testing aids ──
 //   --shot=<file.png> --solo [--query=a=b&c=d]   one stand-alone dungeon window, pictured, then quit
 //   --shots=<prefix> [--save=<file.json>] [--do=hire;send:1:1]   the whole game; every window pictured
+//       --do steps: hire, send:<hero>:<level>, wait:<ms>, type:<text>, enter, click:<town or run>:<x>:<y>
 //   --shot-delay=<ms>   how long to wait before the pictures
 const shotPath = arg('shot'), shotsPrefix = arg('shots'), testing = !!(shotPath || shotsPrefix);
 const shotDelay = Number(arg('shot-delay') || 1500);
@@ -172,7 +173,17 @@ async function test() {
   };
   await settle();
   for (const step of (arg('do') || '').split(';').filter(Boolean)) {
-    const [what, a, b] = step.split(':');
+    const [what, a, b, c] = step.split(':');
+    // pretend to be the player: type into the first run window, press Enter, or click in a window
+    const target = a === 'town' ? townWin : [...runWins.values()][0];
+    if (what === 'type') for (const ch of a) for (const type of ['keyDown', 'char', 'keyUp']) [...runWins.values()][0].webContents.sendInputEvent({ type, keyCode: ch });
+    if (what === 'enter') for (const type of ['keyDown', 'keyUp']) [...runWins.values()][0].webContents.sendInputEvent({ type, keyCode: 'Enter' });
+    if (what === 'click' && target) {
+      const x = Number(b), y = Number(c);
+      target.webContents.sendInputEvent({ type: 'mouseMove', x, y });
+      target.webContents.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
+      target.webContents.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 });
+    }
     if (what === 'hire') game.hire(Date.now());
     if (what === 'send') { const rec = game.send(Number(a), Number(b || 1), Date.now()); if (rec) openRun(rec.id); }
     if (what === 'wait') await sleep(Number(a));
