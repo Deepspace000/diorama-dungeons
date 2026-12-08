@@ -692,6 +692,23 @@ function makeCreatures() {
 
 
 // ── the level 1 area: beetles, sporelings, things to gather, and four painted bosses ──
+// Goats, put together from a body, four legs and a head that can be held up, lowered to butt or put down to graze.
+// b coat, s its shaded side, d hooves, h horns, e eye, p nose, w beard, q the patch some have on their backs
+const GOAT_BODY = ['b...............', 'bb.bbbqqqbbbbb..', '.bbbbqqqqbbbbbb.', '..bbbbqqbbbbbbb.', '..bbbbbbbbbbbbs.', '..sbsssssssssss.'];
+const GOAT_HEAD = ['.h..h...', 'h..h....', 'hbhb....', 'sbbbbb..', '.bebbbbp', '.bbbbbb.', '..bw....', '...w....'];
+const GOAT_LEGS = [['bb.ss....bb.ss.', 'bb.ss....bb.ss.', 'bb.ss....bb.ss.', 'dd.dd....dd.dd.'], ['bb..ss..bb..ss.', 'bb..ss..bb...ss', 'b...ss.bb....ss', 'd...dd.dd....dd'], ['.bbss.....bbss.', '.bbss.....bbss.', '..bbss...ssbb..', '..dddd...dddd..']];
+const GOATS = { goat1: { b: '#f2eee2', s: '#b8b2a6', d: '#4a4038', h: '#a89468', e: '#1a1420', p: '#f0a8a0', w: '#fffdf4', q: '#f2eee2' }, goat2: { b: '#b4743e', s: '#7a4a26', d: '#2a1c14', h: '#e0d0a0', e: '#1a1010', p: '#e8b090', w: '#f4e6c8', q: '#8a5228' }, goat3: { b: '#5a5468', s: '#3a3548', d: '#1c1824', h: '#d8c898', e: '#ffd870', p: '#c89aa8', w: '#f4f0ff', q: '#f4f0ff' } };
+function goats() {
+  const frame = (legs, hx, hy, by = 0) => { const f = newFrame(30, 24); stamp(f, GOAT_LEGS[legs], 4, 18); stamp(f, GOAT_BODY, 3, 12 + by); stamp(f, GOAT_HEAD, 15 + hx, 5 + hy + by); outline(f); return f; };
+  for (const [id, colours] of Object.entries(GOATS)) {
+    SWAP = Object.fromEntries(Object.entries(colours).map(([k, v]) => [k, hex(v)]));
+    const glow = { ...GLOW }; for (const k of Object.keys(colours)) delete GLOW[k];
+    // 0 standing, 1 and 2 walking, 3 grazing, 4 chewing, 5 head down to butt, 6 the butt, 7 up on its toes
+    const frames = [frame(0, 0, 0), frame(1, 0, 0), frame(2, 0, 1), frame(0, 2, 10), frame(0, 2, 9), frame(1, -1, 5), frame(2, 4, 5), frame(0, 0, -1, -1)];
+    Object.assign(GLOW, glow); SWAP = null;
+    saveSheet(id, frames, { anchorX: 13, baseline: 22, anims: { idle: { frames: [0, 0, 0, 7, 0, 0], fps: 2 }, walk: { frames: [0, 1, 0, 2], fps: 7 }, graze: { frames: [3, 4], fps: 3 }, attack: { frames: [5, 5, 6, 6, 0], fps: 14, once: true }, hurt: { frames: [5], fps: 1 }, fall: { frames: [1], fps: 1 }, climb: { frames: [1, 2], fps: 5 }, cheer: { frames: [0, 7], fps: 6 } } });
+  }
+}
 const BEETLE = [
   ['................', '....vUUUUUv.....', '..vUVVVUUUUUv...', '.vUVVUUUUUUUUvW.', '.vUVUUUUUUUUvvWW', 'vUUUUUUUUUUvvyv.', 'vUUUUUUUUUvvvvv.', '.vvvvvvvvvvvvk..', '..k..k...k..k...', '.k...k...k...k..'],
   ['................', '....vUUUUUv.....', '..vUVVVUUUUUv...', '.vUVVUUUUUUUUvW.', '.vUVUUUUUUUUvvWW', 'vUUUUUUUUUUvvyv.', 'vUUUUUUUUUvvvvv.', '.vvvvvvvvvvvvk..', '.k..k....k.k....', '..k..k..k...k...'],
@@ -768,6 +785,7 @@ function bossSporeFrame(squash) {
   outline(f); return f;
 }
 function makeAreaOne() {
+  goats();
   gridSheet('beetle', BEETLE, 18, 12, 1, 1, { anchorX: 9, baseline: 11, anims: { idle: { frames: [0], fps: 1 }, walk: { frames: [0, 1], fps: 7 }, charge: { frames: [0, 1], fps: 16 } } });
   gridSheet('sporeling', SPORELING, 14, 14, 1, 1, { anchorX: 7, baseline: 13, anims: { idle: { frames: [0], fps: 1 }, walk: { frames: [0, 1], fps: 4 }, puff: { frames: [1], fps: 1 } } });
   gridSheet('glowcap', GLOWCAP, 16, 10, 1, 1, { anchorX: 8, baseline: 9, anims: { full: { frames: [0], fps: 1 }, picked: { frames: [1], fps: 1 } } }, { glowAll: true });

@@ -330,6 +330,22 @@ check('charms do what they say', moraleChange({ voice: 'quiet', worn: { charm: '
 { const { NEWS } = await import('../src/news.js'), fs = await import('node:fs'), now = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
   check("what's new starts with this version", NEWS[0].version === now, `${NEWS[0].version}, and the game is ${now}`); }
 
+// ── goats ──
+{
+  const q = new Game(null, T0), h = q.addHero('Bram'), k = q.addHero('Pim'); h.kit = { ...STRONG }; q.gold = 1000; let feeds = 0;
+  check('an unfed goat follows nobody', !q.act('goatwith', [1, h.id], T0)); while (q.act('feedgoat', [1], T0)) feeds++;
+  check('it takes a lot of food', feeds === 25 && q.gold === 750 && q.goats[0].tame && q.goats[0].fed === 100, `${feeds} feeds`);
+  check('a ready goat takes up with whoever you say', q.act('goatwith', [1, h.id], T0) && q.goats[0].with === h.id);
+  const rec = q.send(h.id, 1, T0), a = Game.play(rec, 900).run, b = Game.play(rec, 900).run, alone = new DungeonRun(getLevel(1), rec.hero, rec.seed, {});
+  check('it goes down with them, and the dungeon is no harder for it', rec.goats.length === 1 && a.many === 1 && a.stats.spawned > 0 && alone.many === a.many && q.send(k.id, 1, T0).goats === undefined);
+  check('it fights, and the run replays identically', a.finished && a.result.goats[0].hits > 0 && JSON.stringify(a.result) === JSON.stringify(b.result), `${a.result.goats[0].hits} butts`);
+  q.advance(sec(900)); check('and comes home hungry', q.goats[0].fed <= 88 && q.goats[0].fed >= 58, `${q.goats[0].fed}%`);
+  q.goats[0].fed = 30; h.health = 1; h.morale = 80; h.haul = null; h.doing = null; const r2 = q.send(h.id, 1, sec(1000)); check('too hungry, it stays at home', r2 && !r2.goats);
+  let ends = 0, won = [0, 0]; for (const d of [2, 4, 7, 9]) for (let s = 1; s <= 5; s++) for (const g of [0, 1]) { const run = new DungeonRun(getLevel(d), { name: 'A', level: d > 5 ? 6 : 2, kit: { ...STRONG }, slots: 12 }, s * 31, { goats: g ? [{ id: 1, name: 'B', coat: 'goat1' }] : [] }); let n = 0; while (!run.finished && n++ < 30 * 3600) { run.tick(); run.drain(); } if (run.finished) ends++; if (run.result && run.result.kind === 'won') won[g]++; }
+  check('runs with goats all come to an end, and they help', ends === 40 && won[1] >= won[0], `won ${won[0]} alone, ${won[1]} with a goat, of 20`);
+  const old = JSON.parse(JSON.stringify(q)); delete old.goats; check('a save from before goats gets some', new Game(old, sec(2000)).goats.length === 3);
+}
+
 // ── other tongues ──
 const said = (kin, name) => play(getLevel(1), { ...kitted, kin, name }, 9).seen.filter((e) => e.type === 'say').map((e) => e.text);
 const orcTalk = said('orc', 'Morg'), gobTalk = said('goblin', 'Snik'), boneTalk = said('skeleton', 'Clatter'), plainTalk = said(null, 'Wren');
