@@ -144,6 +144,8 @@ const smallWords = (lines) => lines.filter((l) => /(^|[^A-Za-z])(the|a|an|is|are
 check('orcs speak in clipped sentences, and say "Me"', orcTalk.length > 5 && smallWords(orcTalk) === 0 && smallWords(plainTalk) > 3 && tongue('orc', 'I cannot take much more.') === 'Me no can take much more.', orcTalk.slice(0, 3).join(' | '));
 check('goblins too, and call themselves by name', gobTalk.length > 5 && smallWords(gobTalk) === 0 && gobTalk.some((l) => l.includes('Snik')), gobTalk.slice(0, 3).join(' | '));
 check('skeletons say everything backwards', boneTalk.length > 5 && tongue('skeleton', 'Down we go.') === 'Og ew nwod.' && tongue('skeleton', tongue('skeleton', 'mind the rungs')) === 'Mind the rungs', boneTalk.slice(0, 2).join(' | '));
+const deadTalk = said('undead', 'Mort');
+check('the restless dead are terribly well spoken', deadTalk.length > 5 && deadTalk.some((l) => /presume|compliments|exquisite|proprietor|forward|vulgar/.test(l)) && tongue('undead', 'Back in one piece.') === 'Back in one piece, I must confess.' && tongue('undead', 'Good stew tonight.').startsWith('Splendid bouillon') && tongue('undead', 'Ow!') === 'Upon my soul! Ow!', deadTalk.slice(0, 3).join(' | '));
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

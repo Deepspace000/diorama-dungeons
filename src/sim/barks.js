@@ -211,8 +211,31 @@ export const VOICE_LINES = {
 // Orcs and goblins speak in clipped, telegraphic sentences: no small words, and never "I".
 // An orc says "Me"; a goblin talks about itself by name. Each has lines of its own for most
 // moments ({me} stands for the speaker); anything else is boiled down by telegraph() below.
-// Skeletons say everything backwards.
+// Skeletons say everything backwards. The restless dead are terribly well spoken: courtly,
+// roundabout, and unbothered by being dead. They too have lines of their own, and fancy() dresses up the rest.
 export const KIN_LINES = {
+  undead: {
+    start: ['Shall we descend? After you. No? Very well.', "Once more into the depths, with one's compliments."], startAgain: ['How delightful. This ladder again.'],
+    arrive: ['What exquisite luminescence.', 'Charming. Quite the grotto.'],
+    see: { slime: ['A gelatinous person approaches. How forward.'], slimelet: ['It has divided. How terribly vulgar.'], bat: ['Chiroptera, I believe. Do mind the hair.'], spider: ['An arachnid of some ambition, I see.'],
+      beetle: ['A beetle in full armour. How formal.'], sporeling: ['A perambulating fungus. One has seen stranger.'], boss: ['Ah. The proprietor, I presume.'], bossBeetle: ['A most distinguished carapace, sir.'],
+      bossBat: ['Madam. Do forgive the intrusion.'], bossSpider: ['The lady of the house, I take it.'], bossSpore: ['My word. The room itself is our host.'], any: ['We have company. Do forgive my appearance.'] },
+    seeAgain: { any: ['Another caller. One is so popular.', 'More guests. How taxing.'] },
+    kill: { any: ['Do give my regards to the hereafter.', 'I do apologise. It had to be done.', 'Rest well. I can recommend it.'] },
+    weakHit: ['Ah, a tender spot. How indelicate of me.'], crit: ['Exquisitely done, if I say so myself.'], hurt: ['I say! That was uncalled for.', 'Mind the waistcoat, if you please.'],
+    lowHealth: ['I fear I am coming apart. Again.', 'One feels positively mortal.'], cleanFight: ['Not a thread out of place.'], web: ['Most adhesive. Most unwelcome.'], dodge: ['A near thing. How bracing.'], slammed: ['Oof. Quite without ceremony.'],
+    bossSplit: ['It multiplies. How very ill-bred.'], bossHalf: ['It flags. Courage, old bones.'],
+    hole: ['A void beckons. One obliges.'], drop: ['A graceless descent. Pray do not mention it.'], stairs: ['Steps. Somebody had standards.'], drink: ['A most restorative vintage.'], springSkip: ['Water. I am quite well, thank you.'],
+    secretNotice: ['That wall has the look of a secret.'], secretNudge: ['As you wish. I shall enquire of the wall.'], secretOpen: ['A concealed chamber! How deliciously gothic.'], secretLoot: ['I shall hold this in trust. Indefinitely.'], cocoon: ['Fly, little one. Do write.'],
+    treasure: ['Remuneration at last. How gratifying.', 'Gold. It does outlast one, you know.'], levelUp: ['I feel quite reinvigorated. Relatively speaking.'],
+    tooHard: ['I must respectfully decline. This is beyond me.', 'With regret, this exceeds my talents.'], retreat: ['A dignified withdrawal. Naturally.'], noReach: ['Alas, that way is closed to me now.'],
+    deeper: ['Deeper still. One feels quite at home.'], gather: ['A specimen for the collection.'], rest: ['A moment by the fire, if I may.'], spores: ['Spores. How fortunate that I seldom breathe.'], potion: ['A tonic. To my health, such as it is.'],
+    unknown: ['I confess I am not acquainted with its kind.'], learned: ['I believe I have the measure of them now.'],
+    equip: { club: ['The cudgel. Crude, but persuasive.'], spear: ['The spear. One does like to keep a distance.'], sword: ['The blade. A classic.'], any: ['The proper instrument, I think.'] }, tryOther: ['Ineffective. Permit me another approach.'],
+    packFull: ['My luggage is quite full. A pity.'], noRoom: ['No room, I fear. One must leave it.'], tipped: ['The botany must go. Coin takes precedence.'], webCut: ['Do excuse me. Coming through.'],
+    think: ['Permit me a moment of reflection.'], muse: ['That reminds me of my own funeral. Lovely day.'], formLow: ['I am not at my best. Rigor, you understand.'], formHigh: ['I feel positively lively today.'],
+    idle: ['Such restful gloom.', 'I had a house like this once. Smaller.', 'One does miss having a pulse.', 'Dreadfully quiet. I approve.'], fall: ['Not again... how tiresome...'],
+  },
   orc: {
     start: ['Me go down.', 'Dark hole. Good.', 'Orc go. Things die.'], startAgain: ['Hole again.', 'Me know hole.'], arrive: ['Shiny rocks.', 'Glow. Pretty. No tell.'],
     see: { slime: ['Jelly. Me cut.'], slimelet: ['Two now! Bah!'], bat: ['Flappers. Bah.'], spider: ['Leg-thing! Smash!'], beetle: ['Shell bug. Crack it.'], sporeling: ['Walking food.'], boss: ['Big jelly. Good fight.'],
@@ -266,8 +289,18 @@ function backwards(text) {
     return tidy.charAt(0).toUpperCase() + tidy.slice(1) + end;
   }).join(' ');
 }
+// A plain line dressed up: grander words where there are any, and a flourish at one end.
+const GRAND = { very: 'most', big: 'considerable', good: 'splendid', great: 'splendid', nice: 'agreeable', bad: 'regrettable', small: 'modest', little: 'modest', hate: 'deplore', love: 'adore',
+  want: 'should like', need: 'require', think: 'rather think', stew: 'bouillon', bed: 'bedchamber', sleep: 'slumber', boots: 'footwear' };
+const AFTER = [', if you please.', ', upon my word.', ', I must confess.', ', quite.'], BEFORE = ['I say! ', 'Dear me. ', 'Good heavens. ', 'Upon my soul! '];
+function fancy(text) {
+  const grand = text.replace(/[A-Za-z']+/g, (w) => { const g = GRAND[w.toLowerCase()]; return !g ? w : w[0] === w[0].toUpperCase() ? g.charAt(0).toUpperCase() + g.slice(1) : g; });
+  const pick = text.length % 4;
+  return grand.endsWith('.') && !grand.endsWith('..') ? grand.slice(0, -1) + AFTER[pick] : BEFORE[pick] + grand;      // a flourish after a plain statement, an exclamation before anything else
+}
 // What a line becomes in the mouth of this kind of speaker.
 export function tongue(kin, text, name = 'Me') {
+  if (kin === 'undead') return fancy(text);
   if (kin === 'skeleton') return backwards(text);
   if (kin === 'orc') return telegraph(text, 'Me');
   if (kin === 'goblin') return telegraph(text, name);
