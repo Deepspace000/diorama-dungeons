@@ -57,7 +57,7 @@ On itch.io (browser and Windows) and on the GitHub play copy.
 
 To test the updater, start the game with `DIORAMA_UPDATE_URL` set to a web server holding a copy of `_site/` with a higher version in `win.json` and `package.json`. The copy in the project folder never updates itself otherwise.
 
-**Not tried yet:** an update from the real play copy, which has no `win.json` until 0.0.4 is put there.
+Tried on release day: a copy marked 0.0.3 updated itself to 0.0.4 from the real play copy.
 
 ## What was checked, and what was not
 
