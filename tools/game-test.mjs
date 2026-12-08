@@ -1,9 +1,10 @@
 // Checks the game outside a run, with no windows: hiring, sending, nudges, runs finishing while
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
-import { Game, AWAY_CAP, MORALE, PLANS, shopList, moodOf, plansFor } from '../src/game/state.js';
+import { Game, AWAY_CAP, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES } from '../src/game/buildings.js';
-import { DungeonRun, heroPower, MOBS } from '../src/sim/run.js';
+import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
+import { SKILLS } from '../src/sim/gear.js';
 import { DUNGEONS, getLevel } from '../src/levels.js';
 import { makeFloor } from '../src/sim/gen.js';
 import { tongue } from '../src/sim/barks.js';
@@ -35,7 +36,10 @@ check('can hire with enough gold', g.canHire().ok);
 const before = g.gold, second = g.hire(sec(210), g.offers[1].id);
 check('three posters are up', g.offers.length === 3 && new Set(g.offers.map((o) => o.voice)).size === 3, g.offers.map((o) => `${o.name} ${o.cost}g ${o.voice}`).join(', '));
 check('hire costs gold and adds someone new', !!second && g.gold < before && g.gold >= before - 110 && second.name !== 'Wren' && second.look !== 1 && g.offers.length === 3, second && `${second.name}, look ${second.look}, ${second.traits}`);
-check('tavern is full at two', !g.canHire().ok, g.canHire().why);
+g.gold = 200; const third = g.hire(sec(211), g.offers[0].id);
+check('the tavern sleeps three', !!third && g.beds() === 3 && !g.canHire().ok, g.canHire().why);
+g.act('dismiss', [third.id], sec(212));
+check('someone can be let go to make room, but not the last one', g.heroes.length === 2 && g.canHire().ok && !new Game(null, T0).act('dismiss', [1], T0));
 second.kit = { ...STRONG };
 
 // ── two out at once, one of them nudged; the same record always plays out the same way ──
@@ -113,17 +117,17 @@ const fallNow = (game, hero, plan, at) => {                        // send them 
 g = new Game(null, T0); let h = g.addHero('Odile');
 let f = fallNow(g, h, { fall: 'rest' }, T0);
 check('a fall knocks morale down and puts them to bed', f && f.d.kind === 'failed' && h.morale < MORALE.start - 10 && h.doing && h.doing.why === 'patch' && h.health < 0.1, `morale ${Math.round(h.morale)}, health ${Math.round(h.health * 100)}%`);
-const after = h.morale; g.advance(f.at + 100000);
+const after = h.morale; g.advance(f.at + 130000);
 check('plan "rest": to bed until their spirits are back', h.doing && h.doing.what === 'rest' && h.doing.why === 'plan' && h.runId === null);
 g.advance(f.at + 3600000);
 check('rest mends morale', h.morale > after + 10 && !h.doing, `morale ${Math.round(h.morale)}`);
 
 g = new Game(null, T0); h = g.addHero('Fenn'); g.gold = 50;
-f = fallNow(g, h, { fall: 'drink' }, T0); g.advance(f.at + 100000);
+f = fallNow(g, h, { fall: 'drink' }, T0); g.advance(f.at + 130000);
 check('plan "drink": to the bar, and it costs', h.doing && h.doing.what === 'drink' && g.gold < 50 + f.d.gold, `gold ${g.gold}`);
 
 g = new Game(null, T0); h = g.addHero('Rook');
-f = fallNow(g, h, { fall: 'retry', minutes: 15 }, T0); g.advance(f.at + 100000);
+f = fallNow(g, h, { fall: 'retry', minutes: 15 }, T0); g.advance(f.at + 130000);
 check('plan "try again": straight back out after patching up', h.runId !== null && g.runs[0].levelId === 5);
 const all = g.advance(f.at + 3 * 3600000);
 check('they stop trying when the time is up, or when worn out', h.runId === null && all.length >= 1 && all.length < 12, `${all.length + 1} tries, morale ${Math.round(h.morale)}`);
@@ -137,11 +141,11 @@ check('plans are listed for the player', PLANS.length >= 4 && g.act('plan', [h.i
 g = new Game(null, T0); h = g.addHero('Brenna'); h.kit = { ...STRONG }; g.clears[1] = { count: 1, best: null, lastTime: 60 };
 g.send(h.id, 1, T0); let back = null; for (let t = T0; t < T0 + 400000 && !back; t += 1000) back = g.advance(t)[0] && t;
 check('they come home as hurt as they ended', h.health > 0.05 && h.health < 1, `health ${Math.round(h.health * 100)}%`);
-const hurt = h.health; g.advance(back + 60000);
+const hurt = h.health; g.advance(back + 90000);
 check('health comes back at the tavern', h.health > hurt + 0.15, `${Math.round(hurt * 100)}% then ${Math.round(h.health * 100)}%`);
-h.health = 0.2; { const g2 = new Game(JSON.parse(JSON.stringify(g)), back + 60000), sent = g2.send(h.id, 1, back + 60000), sim = Game.play(sent, 1);
+h.health = 0.2; { const g2 = new Game(JSON.parse(JSON.stringify(g)), back + 90000), sent = g2.send(h.id, 1, back + 90000), sim = Game.play(sent, 1);
   check('sent out hurt, they go in exactly as hurt: nothing tops them up', sent && Math.abs(sent.hero.health - 0.2) < 0.01 && sim.run.hero.hp <= Math.ceil(sim.run.hero.hpMax * 0.21), `${sim.run.hero.hp}/${sim.run.hero.hpMax}`); }
-h.potions = 1; check('a draught or a meal in town mends them', g.act('quaff', [h.id], back + 60000) && h.health > 0.5 && h.potions === 0 && (g.gold = 20, g.act('treat', [h.id, 'meal'], back + 60000)) && (g.advance(back + 125000), h.health > 0.9));
+h.potions = 1; check('a draught or a meal in town mends them', g.act('quaff', [h.id], back + 90000) && h.health > 0.5 && h.potions === 0 && (g.gold = 20, g.act('treat', [h.id, 'meal'], back + 90000)) && (g.advance(back + 155000), h.health > 0.9));
 g.advance(back + 200000); h.health = 0.3; g.gold = 50; const m0 = h.morale;
 check('a drink costs gold, and makes them drunk', g.act('treat', [h.id, 'drink'], back + 200000) && g.gold === 44 && h.drunkUntil > back + 200000 && h.heard === true);
 g.advance(back + 200000 + 125000);
@@ -165,7 +169,7 @@ check('no pastime without its building', !g.act('treat', [h.id, 'read'], T0) && 
 h.morale = 50; h.moraleAt = T0; g.advance(sec(250));
 check('a walk in the park lifts morale', !h.doing && h.morale > 62, `morale ${Math.round(h.morale)}`);
 g.gold = 5000; for (const id of ['library', 'green', 'trader', 'smith', 'herbs', 'loft']) g.act('build', [id], sec(250));
-check('the loft adds two beds', g.beds() === 4 && g.canHire().ok);
+check('the loft adds two beds: five adventurers at most', g.beds() === 5 && MAX_HEROES === 5 && g.canHire().ok);
 g.act('treat', [h.id, 'read'], sec(260)); g.advance(sec(600));
 check('reading teaches about a creature', h.read && h.knows[h.read] >= 2, `${h.read} ${h.knows[h.read]}`);
 g.act('treat', [h.id, 'sketch'], sec(610)); g.advance(sec(950));
@@ -179,6 +183,60 @@ check('the trader buys finds', g.act('sellfinds', [], sec(1600)) === 4 * 4 + 2 *
 g.act('buy', [h.id, 'weapon:club'], sec(1600)); const purse2 = g.gold;
 check('the blacksmith buys weapons back', g.act('sell', [h.id, 'club'], sec(1600)) && g.gold === purse2 + 27 && h.owned.join() === 'sword' && !g.act('sell', [h.id, 'sword'], sec(1600)));
 check('new buildings give new plans', plansFor(g.built).length > PLANS.length && plansFor(g.built).some((p) => p.activity === 'walk') && g.act('plan', [h.id, plansFor(g.built).findIndex((p) => p.activity === 'walk')], sec(1600)) && h.plan.activity === 'walk');
+
+// ── carrying it home: nothing counts until it is tipped into the pot ──
+g = new Game(null, T0); h = g.addHero('Vesper'); h.kit = { ...STRONG };
+g.send(h.id, 1, T0); let homeAt = null; for (let t = T0; t < T0 + 400000 && !homeAt; t += 1000) if (g.advance(t).length) homeAt = t;
+const carried = h.haul ? h.haul.gold : -1;
+check('what they found is not in the pot the moment the run ends', homeAt && g.gold === 0 && carried > 0 && !g.canSend(h, 1, homeAt).ok && !g.act('treat', [h.id, 'meal'], homeAt), `carrying ${carried}`);
+g.advance(homeAt + 10000);
+check('nor while they are on the trail home', g.gold === 0 && !!h.haul);
+g.advance(homeAt + 30000);
+check('it counts once they have tipped it into the pot', g.gold === carried && !h.haul && g.canSend(h, 1, homeAt + 30000).ok && h.banked && h.banked.gold === carried, `pot ${g.gold}`);
+{ const g2 = new Game(null, T0), v = g2.addHero('Ash'); v.kit = { ...STRONG }; g2.send(v.id, 1, T0); const later2 = new Game(JSON.parse(JSON.stringify(g2)), T0 + 3600000); later2.advance(T0 + 3600000);
+  check('and it is carried in while the game is closed', later2.gold > 0 && !later2.heroes[0].haul); }
+
+// ── the town's score, and who it draws ──
+g = new Game(null, T0); h = g.addHero('Tansy');
+const basic = ['Kind', 'Curious', 'Hasty', 'Sturdy'];
+check('a tavern alone scores one, and draws beginners', g.score() === 1 && g.offers.every((o) => o.level === 1 && o.traits.every((t) => basic.includes(t))), g.offers.map((o) => `${o.name} L${o.level} ${o.traits}`).join(', '));
+const first3 = g.offers.map((o) => o.id); g.gold = 5000; g.act('build', ['park'], sec(10));
+check('a new building raises the score and brings new faces', g.score() === 2 && g.newFaces === 2 && g.offers.length === 3 && g.offers.every((o) => !first3.includes(o.id)));
+check('one of them has a skill nobody had before, and one is a level up', g.offers.some((o) => o.traits.includes('Strong')) && g.offers.some((o) => o.level === 2) && g.act('seenboard', [], sec(11)) && g.newFaces === 0, g.offers.map((o) => `${o.name} L${o.level} ${o.traits} ${o.cost}g`).join(', '));
+const seasoned = g.hire(sec(12), g.offers.find((o) => o.level === 2).id);
+check('a seasoned newcomer starts at their level', seasoned && seasoned.level === 2 && seasoned.xp === xpForLevel(2) && g.power(seasoned) > 5, seasoned && `power ${g.power(seasoned)}`);
+g.gold = 9000; for (const id of ['green', 'trader', 'smith', 'armourer', 'herbs', 'library', 'loft']) g.act('build', [id], sec(20));
+check('a full town scores nine, and draws old hands', g.score() === 9 && g.offers.every((o) => o.level >= 3) && Object.values(SKILLS).every((k) => (k.score || 1) <= 9), g.offers.map((o) => `L${o.level} ${o.traits}`).join(', '));
+const base = heroStats(1, []), reader = g.addHero('Quill', { traits: ['Scholar', 'Packhorse'] });
+check('the new skills do something', heroStats(1, ['Strong']).atk === base.atk + 1 && heroStats(1, ['Veteran']).def === base.def + 1 && reader.knows.slime >= 3 && !reader.knows.boss && slotsOf(reader) === 5 && shopList(reader, 0, g.built).find((i) => i.id === 'potion').ok === false);
+while (g.heroes.length < 5) g.addHero('Extra' + g.heroes.length);
+check('five adventurers, and no more', !g.canHire().ok && g.beds() === 5);
+
+// ── going down together ──
+g = new Game(null, T0); const lead = g.addHero('Bram'), pal = g.addHero('Hester'), third2 = g.addHero('Rook');
+check('two newcomers together are worth about one of power nine', partyPower([lead, pal]) === 9 && partyPower([lead]) === heroPower(lead), `party ${partyPower([lead, pal])}`);
+const duo = g.send(lead.id, 3, T0, false, [pal.id]);
+check('a party shares one run', duo && duo.party.join() === String(pal.id) && lead.runId === duo.id && pal.runId === duo.id && g.runs.length === 1 && !g.canSend(pal, 1, T0).ok && g.send(third2.id, 1, T0, false, [pal.id]) === null);
+const d1 = Game.play(duo, 3600).run, d2 = Game.play(duo, 3600).run;
+check('a party run replays identically', d1.finished && JSON.stringify(d1.result) === JSON.stringify(d2.result), `${d1.result.kind} in ${Math.round(d1.result.time)}s`);
+check('the leader carries for those with room to spare', new DungeonRun(getLevel(3), duo.hero, 1, { mates: duo.mates }).hero.slots === 3 + 2);
+let partyDone = null; for (let t = T0; t < T0 + 900000 && !partyDone; t += 1000) { const d = g.advance(t); if (d.length) partyDone = { at: t, d: d[0] }; }
+const res = d1.result, shareOf = (who) => (who.haul ? who.haul.gold : 0);
+check('both come out of it with experience, and both carry a share to the pot', partyDone && lead.xp > 0 && pal.xp > 0 && shareOf(lead) + shareOf(pal) === res.loot.gold && lead.runId === null && pal.runId === null && partyDone.d.heroName === 'Bram and Hester', `${res.kind}, ${shareOf(lead)} + ${shareOf(pal)} gold, xp ${Math.round(lead.xp)} and ${Math.round(pal.xp)}`);
+g.advance(partyDone.at + 60000);
+check('and the pot has it all once both are back', g.gold === res.loot.gold && !lead.haul && !pal.haul);
+let soloWins = 0, duoWins = 0, dropped = null;
+for (let s = 1; s <= 12; s++) {
+  if (play(getLevel(3), { name: 'A', level: 1 }, s * 17).r.kind === 'won') soloWins++;
+  const run = new DungeonRun(getLevel(3), { name: 'A', level: 1 }, s * 17, { mates: [{ name: 'B', level: 1, health: s % 2 ? 1 : 0.15 }] }); let n = 0; while (!run.finished && n++ < 30 * 1800) { run.tick(); run.drain(); }
+  if (run.result.kind === 'won') duoWins++; if (run.result.mates[0].out) dropped = run.result;
+}
+check('two get through where one cannot', duoWins > soloWins + 3, `alone ${soloWins}/12, together ${duoWins}/12`);
+check('a companion who is hurt too badly drops out, and the rest go on', dropped && dropped.mates[0].hp === 0, dropped ? `run ${dropped.kind}` : 'nobody dropped out');
+{ const g3 = new Game(null, T0), l3 = g3.addHero('Ansel'), m3 = g3.addHero('Pim'); m3.health = 0.05; l3.kit = { ...STRONG }; l3.repeat = 1;
+  const rec3 = g3.send(l3.id, 1, T0, false, [m3.id]); const out3 = Game.play(rec3, 3600).run.result; g3.advance(T0 + 3600000);
+  check('someone who dropped out comes home as if carried; a standing order is for going alone', out3.mates[0].out ? (m3.last.kind === 'failed' && m3.last.morale < 0) : m3.last.kind === out3.kind, `mate out: ${out3.mates[0].out}, last ${m3.last.kind}, leader repeat ${l3.repeat}`);
+  check('a party run does not start a standing order', l3.repeat === null && g3.runs.length === 0); }
 
 // ── the shapes of dungeons ──
 const shapes = new Set(); let builtAll = true;

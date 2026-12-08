@@ -230,12 +230,21 @@ export class Hud {
         ['gauge', ''],
         ['health', ''],
         [`† ${h.atk}  ${WEAPONS[h.wield] ? WEAPONS[h.wield].short.toLowerCase() : h.weapon}`, '#62b0ff'],
-        [`◊ ${h.def}   Power ${h.power}`, '#c98bff'],
+        [`◊ ${h.def}   Power ${h.power}` + (view.power && view.power !== h.power ? `  party ${view.power}` : ''), '#c98bff'],
         [`● ${h.gold}` + (h.gems ? `  ◆ ${h.gems}` : ''), '#ffcb52'],
       ];
       if (h.web > 0) lines.push(['webbed', '#d9d6e6']);
       if (view.drunk) lines.push(['drunk', '#ffcb52']);
       let y = H - 8 - lines.length * 11;
+      // whoever came along: a name and a small bar each, above the leader's own block
+      (view.mates || []).forEach((m, i, all) => {
+        const my = y - 3 - (all.length - i) * 10, hp = Math.max(0, m.hp), bx = 8 + 58, bw = 40;
+        drawText(c, m.name.slice(0, 10), 8, my, m.out ? '#7d7896' : '#cfc8e8');
+        if (m.out) { drawText(c, 'out of it', bx, my, '#ff8a6a'); return; }
+        c.fillStyle = 'rgba(8,4,16,0.85)'; c.fillRect(bx - 1, my, bw + 2, 7); c.fillStyle = '#4a2130'; c.fillRect(bx, my + 1, bw, 5);
+        c.fillStyle = hp / m.hpMax < 0.35 ? '#ff8a3a' : '#ff5a6e'; c.fillRect(bx, my + 1, Math.round(bw * hp / m.hpMax), 5);
+        drawText(c, `${hp}/${m.hpMax}`, bx + bw + 5, my, '#ff9aa8');
+      });
       for (const [text, color] of lines) {
         if (text === 'gauge') this.levelGauge(8, y, h, dt);
         else if (text === 'health') {                          // a bar, with the numbers beside it
@@ -262,7 +271,7 @@ export class Hud {
         const title = `Level ${L.level}`;
         drawText(c, title, Math.round((W - textWidth(title, 2)) / 2), 22, '#f4f0ff', 2);
         drawText(c, L.name, Math.round((W - textWidth(L.name)) / 2), 42, '#9fe8d8');
-        if (L.power) { const rated = `Rated power ${L.power[0]} to ${L.power[1]}. ${h.name} has ${h.power}.`; drawText(c, rated, Math.round((W - textWidth(rated)) / 2), 54, h.power < L.power[0] ? '#ff8a8a' : h.power < L.power[1] ? '#ffcb52' : '#92e56c'); }
+        if (L.power) { const mine = view.power || h.power, rated = `Rated power ${L.power[0]} to ${L.power[1]}. ${(view.mates || []).length ? 'The party' : h.name} has ${mine}.`; drawText(c, rated, Math.round((W - textWidth(rated)) / 2), 54, mine < L.power[0] ? '#ff8a8a' : mine < L.power[1] ? '#ffcb52' : '#92e56c'); }
         c.globalAlpha = 1;
       }
       // buttons, right to left along the top

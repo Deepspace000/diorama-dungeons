@@ -142,6 +142,40 @@ The tavern itself is there from the start: bed (free), a hot meal (8 gold), a dr
 
 What the trader pays for finds: glowcap 4, crystal shard 8, beetle shell 10, bat wing 10, spider silk 12, spore cap 12.
 
+## Town score, and who it draws
+
+The town scores one point for every building standing, the tavern included (so 1 to 9). Each new building clears the notice board and puts up three newcomers. Their levels rise slowly with the score, and one of them always has the skill that score brings.
+
+| Score | Newcomers' levels | Skill that first turns up | What it does |
+|---|---|---|---|
+| 1 | 1, 1, 1 | Gentle soul, Sharp eyes, Fast feet, Tough as oak | frees moths; learns twice as fast and spots cracked walls; walks faster; +4 health |
+| 2 | 1, 1, 2 | Strong arm | +1 attack |
+| 3 | 1, 2, 2 | Born lucky | twice the lucky blows |
+| 4 | 2, 2, 2 | Light on the toes | slips one blow in six |
+| 5 | 2, 2, 3 | Carries plenty | +2 pack slots |
+| 6 | 2, 3, 3 | Knows wounds | twice the mending between floors, for the whole party |
+| 7 | 3, 3, 3 | Well read | already knows the common creatures |
+| 8 | 3, 3, 4 | Old hand | +1 defence |
+| 9 | 3, 4, 4 | | |
+
+A newcomer costs 60 gold, plus 15 for each of the better skills, plus 70 for each level above the first. There are five adventurers at most: the tavern sleeps three and the loft adds two.
+
+## Going down together
+
+Whoever is sent leads; others at a loose end can go along. Companions walk in the leader's steps, strike at whatever the leader is fighting, and each blow from a creature lands on one of the party by chance. A companion at no health drops out and waits at the mouth. If the leader falls, the run is over for everyone.
+
+| | |
+|---|---|
+| Party power | Their health and attack added up, the defence of an average member, on the same scale as the ratings. Two newcomers of power 5 rate 9; three rate about 14 |
+| Experience | Each gets a share of every kill: 70% with two, 60% with three, 55% with four, 52% with five |
+| Pack | The leader carries for everyone: their own slots plus each companion's free ones |
+| Gold | Shared out evenly for the walk to the pot; gems and finds go with the leader |
+| Measured | Pairs of newcomers: 100% in Glowcap Hollow and Mossback Burrow, 95% in Dusk Depths and Spinner's Deep, 30% in Sporefall. Threes: 100% everywhere |
+
+## The walk to the pot
+
+When a run ends, won or lost, nothing is in the pot yet. Each adventurer walks back along the trail (21 to 26 seconds, by dungeon) and tips their share in; that is when it counts. On the trail they cannot be sent or given time off, and nothing mends. It happens whether the game is open or not.
+
 ## What is built so far
 
 - The level curve and the health and attack growth above (`src/sim/run.js`).

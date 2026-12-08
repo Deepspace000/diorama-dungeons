@@ -20,7 +20,7 @@ const flag = (name) => process.argv.includes(`--${name}`);
 // ── testing aids ──
 //   --shot=<file.png> --solo [--query=a=b&c=d]   one stand-alone dungeon window, pictured, then quit
 //   --shots=<prefix> [--save=<file.json>] [--do=hire;send:1:1]   the whole game; every window pictured
-//       --do steps: hire, send:<hero>:<level>, wait:<ms>, type:<text>, enter, click:<town or run>:<x>:<y>
+//       --do steps: hire, send:<hero>:<level>, go:<leader>:<level>:<id,id>, wait:<ms>, type:<text>, enter, click:<town or run>:<x>:<y>
 //   --shot=<file.png> --page=src/town.html [--web] [--js=a.js,b.js]   any page; --web leaves out the desktop app, as in a browser;
 //       --js runs each script file in the page in turn
 //   --title   with --shots: open on the title page, as the game itself does
@@ -44,7 +44,7 @@ function readSave() {
     const data = JSON.parse(fs.readFileSync(fixture ? path.resolve(fixture) : saveFile, 'utf8'));
     if (fixture) {                             // fixtures give ages and seconds left instead of dates
       data.lastSeen = Date.now(); for (const r of data.runs || []) r.startedAt = Date.now() - (r.age || 0) * 1000;
-      for (const h of data.heroes || []) { h.moraleAt = Date.now(); if (h.doing && h.doing.left) h.doing.until = Date.now() + h.doing.left * 1000; if (h.drunkLeft) h.drunkUntil = Date.now() + h.drunkLeft * 1000; }
+      for (const h of data.heroes || []) { h.moraleAt = Date.now(); if (h.doing && h.doing.left) h.doing.until = Date.now() + h.doing.left * 1000; if (h.drunkLeft) h.drunkUntil = Date.now() + h.drunkLeft * 1000; if (h.haul && h.haul.left) { h.haul.since = Date.now() - (h.haul.gone || 0) * 1000; h.haul.until = Date.now() + h.haul.left * 1000; } }
     }
     return data;
   } catch { return null; }
@@ -75,6 +75,7 @@ function openWindow(page, opts) {
   win.webContents.on('console-message', (m) => {
     console.log(`[${opts.tag}:${m.level}] ${m.message} (${path.basename(String(m.sourceId || ''))}:${m.lineNumber})`);
   });
+  if (testing) win.webContents.setAudioMuted(true);       // a test run never makes a sound, whatever the page is told
   win.once('ready-to-show', () => (testing ? win.showInactive() : win.show()));
   win.loadURL('game://app/' + page);
   return win;
@@ -110,7 +111,7 @@ function openRun(id) {
 function snapshot() {
   return {
     now: Date.now(), gold: game.gold, gems: game.gems, fame: game.fame, materials: game.materials, heroes: game.heroes, runs: game.runs,
-    clears: game.clears, settings: game.settings, away: game.away, hire: { cost: stateModule.HIRE_COST, beds: game.beds(), ...game.canHire() }, offers: game.offers, built: game.built,
+    clears: game.clears, settings: game.settings, away: game.away, hire: { cost: stateModule.HIRE_COST, beds: game.beds(), ...game.canHire() }, offers: game.offers, built: game.built, score: game.score(), newFaces: game.newFaces || 0,
     watching: [...runWins.keys()],
   };
 }
@@ -137,8 +138,8 @@ function wire() {
     const win = runWins.get('intro'); if (win) { runWins.delete('intro'); runWins.set(rec.id, win); }
     changed(); return { rec, now: Date.now() };
   });
-  ipcMain.handle('game:send', (e, heroId, levelId, watch) => {
-    const rec = game.send(heroId, levelId, Date.now());
+  ipcMain.handle('game:send', (e, heroId, levelId, watch, withIds) => {
+    const rec = game.send(heroId, levelId, Date.now(), false, withIds || []);
     if (!rec) return null;
     const from = BrowserWindow.fromWebContents(e.sender);
     if (watch === 'here' && from !== townWin) { for (const [k, w] of runWins) if (w === from) runWins.delete(k); runWins.set(rec.id, from); }
@@ -214,6 +215,7 @@ async function test() {
     }
     if (what === 'hire') game.hire(Date.now());
     if (what === 'send') { const rec = game.send(Number(a), Number(b || 1), Date.now()); if (rec) openRun(rec.id); }
+    if (what === 'go') game.send(Number(a), Number(b || 1), Date.now(), false, (c || '').split(',').filter(Boolean).map(Number));       // go:<leader>:<level>:<companions> sends without opening a window
     if (what === 'wait') await sleep(Number(a));
     changed(); await sleep(400); await settle();
   }

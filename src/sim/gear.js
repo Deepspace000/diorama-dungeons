@@ -27,6 +27,22 @@ export const KIT = {
 };
 export const kitCap = (level) => level + 1;
 
+// Skills: what an adventurer is good at. Each has two. The first four can turn up from the
+// start; the rest come to a town once its score has reached the number given (see state.js).
+export const SKILLS = {
+  Kind:      { label: 'Gentle soul', does: 'frees trapped moths' },
+  Curious:   { label: 'Sharp eyes', does: 'learns creatures twice as fast, spots cracked walls' },
+  Hasty:     { label: 'Fast feet', does: 'walks faster' },
+  Sturdy:    { label: 'Tough as oak', does: '+4 health' },
+  Strong:    { label: 'Strong arm', does: '+1 attack', score: 2 },
+  Lucky:     { label: 'Born lucky', does: 'twice the lucky blows', score: 3 },
+  Nimble:    { label: 'Light on the toes', does: 'slips one blow in six', score: 4 },
+  Packhorse: { label: 'Carries plenty', does: '+2 pack slots', score: 5 },
+  Medic:     { label: 'Knows wounds', does: 'twice the mending between floors, for the whole party', score: 6 },
+  Scholar:   { label: 'Well read', does: 'already knows the common creatures', score: 7 },
+  Veteran:   { label: 'Old hand', does: '+1 defence', score: 8 },
+};
+
 // What each creature is called when talking about what an adventurer knows.
 export const CREATURE = {
   slime: 'slimes', bat: 'bats', spider: 'spiders', beetle: 'beetles', sporeling: 'sporelings',

@@ -27,6 +27,10 @@ To play it in a browser instead, run `npm run serve` and open <http://localhost:
 | **Plan** | What they do after a fall with nobody watching: rest, have a drink, or patch up and try again for 15 minutes, an hour or four. |
 | **Style** | Brisk, plodding, fussy, overthinker, reckless, dreamy or steady. It changes how fast they get through a dungeon and what it costs them. |
 | **Kind** | Most are human; there are also an orc, a goblin, a skeleton and one of the restless dead, each with a small quirk. |
+| **Skills** | Each adventurer has two, from a list that grows with the town. |
+| **Together** | Up to five adventurers. Several can be sent into one dungeon: the first leads, the rest follow and fight. |
+| **The pot** | After a run each one walks back and tips what they carry into the gold pot. Only then can it be spent. |
+| **Town score** | A point for every building. Each new one brings better newcomers to the notice board. |
 
 **The town window** is the hub.
 
@@ -51,6 +55,8 @@ To play it in a browser instead, run `npm run serve` and open <http://localhost:
 | **M** | Sound on or off |
 
 The small map in the corner fills in as they explore, with the floors already behind them stacked above it.
+
+`NEXT.md` says where the work stands and what is still to be checked.
 
 Progress is saved in `.diorama-dungeons/save.json` in your home folder. Delete that file to start over.
 
