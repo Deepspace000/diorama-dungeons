@@ -141,7 +141,19 @@ In the repository, not released yet.
 - Companions leave the leader's line to fight, blows sweep through, creatures pick different people, and a count of creatures beaten in a row shows at the top right.
 - Fixed: opening a run already on a later floor could fail if that floor had more hidden rooms than the first.
 
-**Checked:** `npm test`; 110 runs alone are identical to 0.0.6; 480 party runs in the Painted Hills all came to an end; the cards and fights looked at in the real window; no slower with five than with one on this PC. **Not checked:** a real iPad. A party run under way when the game updates will end differently.
+**Checked:** `npm test`; 110 runs alone were identical to 0.0.6 (before the boss change below); 480 party runs in the Painted Hills all came to an end; the cards and fights looked at in the real window; no slower with five than with one on this PC. **Not checked:** a real iPad. A party run under way when the game updates will end differently.
+
+### Bosses that can win
+
+- A boss's blow now swings between a fifth and almost twice its usual strength. About one in five is a **crushing blow**, which also takes 30% to 75% of the victim's whole health. Some days the boss is calmer or angrier for the whole fight.
+- The right armour on head, hands, feet and back halves the share a crushing blow takes. It never stops it. Defence never stops an ordinary blow either: a quarter always gets through, 40% of a boss's.
+- A dungeon's card says which armour its boss calls for and how many of the four pieces each adventurer picked has on.
+- The numbers are `BOSS` and `THROUGH` in `src/sim/run.js`, `crush` and `among` in `MOBS`, and `armour` in `src/levels.js`. `node tools/boss.mjs` shows the risk everywhere. The table is in `docs/progression.md`.
+- `node tools/playthrough.mjs 3 24`: 197 won and 144 lost (306 and 47 before), and everything beaten on Deadly after 10.8 hours (8.0 before).
+- The **Turn hints off** button is gone from the opening box. Hints are turned off in Settings, on the title page.
+- `node tools/dialogue.mjs docs/dialogue/lines.json` writes out every line and who says it; `docs/dialogue/index.html` shows them.
+
+**Checked:** `npm test`; the card, a crushing blow and the opening box in the real window. Runs under way when the game updates will end differently.
 
 ## What was checked, and what was not
 
@@ -186,6 +198,7 @@ Sound was muted in the two copies of the game that were open in Claude's browser
 |---|---|
 | `npm test` | Plays every dungeon without graphics, then about 100 checks of the game outside a run |
 | `node tools/playthrough.mjs 3 24` | Plays a whole game from the start with three adventurers, for 24 hours of the game's clock, and prints when each thing was reached |
+| `node tools/boss.mjs 6 60 0 1` | How often the boss of dungeon 6 wins over 60 runs on setting 0 against one adventurer, with and without the right armour |
 | `node tools/hard.mjs 11 12` | How often each tier of gear gets through dungeon 11 at every setting, over 12 runs |
 | `node tools/calibrate.mjs 0 20 mates=1` | How often a pair gets through each dungeon (`mates=2` for three) |
 | `npx electron . --shots=_shots/x --save=_shots/save7.json` | A picture of a five-adventurer town (the fixtures in `_shots/` are not in the repository) |

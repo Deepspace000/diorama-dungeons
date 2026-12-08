@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Diorama Dungeons Dialogue</title>
+<meta name="claude:search" content="Every line of dialogue in the game Diorama Dungeons, with who says it and when. Pick a character, search the words, sort by character or by moment, mark lines to change and copy them. A dark dungeon page with pixel portraits and parchment. Also: script, barks list, voice lines.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE a working script for the game's author, in the game's own colours
+   IDEA the cast standing in the dungeon, and their lines on the tavern's parchment
+   PICTURE the cast itself: real sprites and hiring-poster papers, which are the picker
+   COLOUR night indigo ground, parchment, lantern orange for what is chosen
+   TYPE Pixelify Sans, Atkinson Hyperlegible
+   LAYOUT title, cast, tools, then parchment; on a phone each row of the cast scrolls sideways */
+:root{color-scheme:dark;--bg:#14102a;--deep:#0d0a1e;--ink:#efe9ff;--soft:#b9b0d8;--line:#3a3160;--paper:#eadfc4;--edge:#b9a67e;--brown:#33241b;--mid:#6b4d30;--hot:#ffab45}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:150px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Pixelify Sans","Courier New",monospace;font-variant-ligatures:none}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+header{background:var(--deep);padding-top:26px;padding-bottom:18px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:700}
+header p{margin:0 0 16px;color:var(--soft);max-width:68ch}
+.cast{display:grid;gap:10px}
+.grp{display:grid;grid-template-columns:118px minmax(0,1fr);gap:10px;align-items:center}
+.grp>b{font-weight:400;color:var(--soft);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.who{display:flex;align-items:center;gap:7px;min-height:44px;padding:3px 11px 3px 5px;background:#221b42;border:2px solid var(--line);border-radius:3px;text-align:left;line-height:1.15}
+.who:hover{border-color:#7a6cb4}
+.who[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#231405}
+.who small{font-size:13px;opacity:.8;font-variant-numeric:tabular-nums}
+.face{flex:none;width:34px;height:34px;background:url(faces.png) no-repeat;background-size:1280px 64px;image-rendering:pixelated}
+.card{flex:none;width:24px;height:30px;margin:2px 4px;border:2px solid #0006;display:grid;place-items:center;font:700 16px/1 "Pixelify Sans",monospace}
+.tools{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:2px solid var(--line);padding-top:10px;padding-bottom:10px}
+.tools .in{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools input{flex:1 1 220px;min-height:44px;padding:6px 12px;font-size:16px;background:var(--deep);border:2px solid var(--line);border-radius:3px}
+.tools button,.tools select{min-height:44px;padding:6px 14px;background:#221b42;border:2px solid var(--line);border-radius:3px;font-size:16px}
+.tools button:hover{border-color:#7a6cb4}
+.tools button:disabled{opacity:.45;cursor:default}
+#say{flex-basis:100%;color:var(--soft);font-size:14px}
+main{padding-top:20px;padding-bottom:60px}
+.sheet{background:var(--paper);color:var(--brown);border:3px solid #3d2c22;box-shadow:inset 0 0 0 4px var(--paper),inset 0 0 0 5px var(--edge);padding:18px clamp(14px,2.4vw,28px) 22px;margin-bottom:22px}
+.sheet h2{font-size:27px;line-height:1.1;margin:0 0 2px}
+.note{margin:0 0 8px;color:var(--mid);max-width:72ch}
+.mo{display:grid;grid-template-columns:230px minmax(0,1fr);gap:4px 22px;border-top:1px solid var(--edge);padding:10px 0;content-visibility:auto;contain-intrinsic-size:auto 160px}
+.mo h3{font-size:18px;line-height:1.2;margin:4px 0;font-weight:500}
+.mo ul{list-style:none;margin:0;padding:0;columns:2;column-gap:20px}
+.mo li{break-inside:avoid}
+.ab{font-size:14px;color:var(--mid);margin:7px 0 0;break-after:avoid;font-weight:700}
+.ln{display:block;width:100%;text-align:left;background:none;border:0;border-radius:2px;padding:4px 7px;line-height:1.35}
+.ln:hover{background:#d9caa5}
+.ln[aria-pressed=true]{background:#8e2a1c;color:#fff6e6}
+.ln i{font-style:normal;color:var(--mid);font-size:14px}
+.ln[aria-pressed=true] i{color:#f3cdb9}
+.none{padding:30px 0;color:var(--soft)}
+@media(max-width:820px){.mo{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.grp{grid-template-columns:minmax(0,1fr);gap:3px}.row{flex-wrap:nowrap;overflow-x:auto;padding:3px 0 6px}.who{flex:none}.mo ul{columns:1}.ln{padding-block:8px}.tools input{flex-basis:100%}.tools button{flex:1;padding-inline:8px}html{scroll-padding-top:200px}}
+</style></head><body>
+<header class="band"><div class="in">
+<h1>Who says what</h1>
+<p>Every line in Diorama Dungeons. Pick a character to see only theirs. Press a line to mark it for changing, then copy the marked ones to send back.</p>
+<div class="cast" id="cast"><p>Loading the lines...</p></div>
+</div></header>
+<div class="tools band"><div class="in">
+<input id="find" type="search" placeholder="Search the words" aria-label="Search the words">
+<select id="sort" aria-label="Sort the lines"><option value="who">By character</option><option value="when">By moment</option></select>
+<button id="copy" disabled>Copy marked</button><button id="clear" disabled>Clear marks</button>
+<div id="say" role="status"></div>
+</div></div>
+<main class="band"><div class="in" id="out"></div></main>
+<script>{
+const $=id=>document.getElementById(id),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const FACES=['Any adventurer','Restless dead','Orc','Goblin','Skeleton','Jory, the postman','Farmer Dill','Hettie, the beekeeper','Agnes, the miller','Orla, the orchard keeper','Brother Moss','Nan Pike','Ivo, who minds the stones','Celeste, the painter','Captain Rusk','Innkeeper','Blacksmith','Armourer','Trader','Herbatorium'];
+const PAPER={Quiet:['#efe6cf','#3d2c22'],Chatty:['#ffd24a','#b8451e'],Funny:['#8fe36a','#1d5a3e'],Dark:['#2a2233','#e0d6f0'],Angry:['#e0402a','#fff0e0'],Scared:['#e9e6dc','#5a5560'],Neurotic:['#c9d6f0','#2f3550'],Optimistic:['#ff9ac8','#7a1f52'],Rigid:['#b9bcc6','#22262e'],Depressed:['#8f8b95','#1f1d22'],Hints:['#eadfc4','#33241b'],'Report card':['#eadfc4','#a8322a']};
+const ABOUT={'Any adventurer':'Everyone can say these, except that a quiet one keeps to their own lines wherever they have some.',
+Orc:'These are only for orcs. They also say everybody else\'s lines, with the small words left out. They call themselves by name: Thokk stands in here.',Goblin:'These are only for goblins. They also say everybody else\'s lines, with the small words left out. They call themselves by name: Snik stands in here.',
+'Restless dead':'These are only for the restless dead. They also say everybody else\'s lines, in grander words.',Skeleton:'Skeletons have no lines of their own. They say everybody else\'s backwards.',
+Hints:'Told to a new player, unless hints are turned off in Settings.','Report card':'A report is put together from two parts, such as: Bram muddled through, but jumped at every shadow.'};
+const groupNote={Personalities:'On top of the lines for any adventurer. Their own come up about two and a half times as often.'};
+let rows=[],who='',marks=new Set();const KEY='dd-dialogue-marks';
+try{marks=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch(e){}
+const id=r=>r.who+'|'+r.when+'|'+r.about+'|'+r.text;
+const pic=n=>{const i=FACES.indexOf(n);if(i>=0)return `<span class="face" style="background-position:${-i*64-15}px ${i<5?-2:0}px"></span>`;const p=PAPER[n]||['#eadfc4','#33241b'];return `<span class="card" style="background:${p[0]};color:${p[1]}">${esc(n[0])}</span>`};
+function cast(){const g=new Map();for(const r of rows){if(!g.has(r.group))g.set(r.group,new Map());const m=g.get(r.group);m.set(r.who,(m.get(r.who)||0)+1)}
+ const chip=(n,l,c,p)=>`<button class="who" data-who="${esc(n)}" aria-pressed="${who===n}">${p}<span>${esc(l)}<br><small>${c.toLocaleString('en-AU')}</small></span></button>`;
+ $('cast').innerHTML=[...g].map(([k,m],i)=>`<div class="grp"><b>${esc(k)}</b><div class="row">${i?'':chip('','Everyone',rows.length,'<span class="card" style="background:#ffab45;color:#231405">*</span>')}${[...m].map(([n,c])=>chip(n,n,c,pic(n))).join('')}</div></div>`).join('')}
+const line=(r,tag)=>`<li><button class="ln" data-i="${r.i}" aria-pressed="${marks.has(id(r))}">${esc(r.text)}${tag?` <i>${esc(tag)}</i>`:''}</button></li>`;
+const split=(list,key)=>{const m=new Map();for(const r of list){const k=r[key];if(!m.has(k))m.set(k,[]);m.get(k).push(r)}return m};
+function draw(){const q=$('find').value.trim().toLowerCase(),by=$('sort').value;
+ const list=rows.filter(r=>(!who||r.who===who)&&(!q||(r.text+' '+r.about).toLowerCase().includes(q)));
+ const block=(title,l,key)=>`<section class="mo"><h3>${esc(title)}</h3><ul>${[...split(l,key)].map(([a,x])=>(a?`<li class="ab">${esc(a)}</li>`:'')+x.map(r=>line(r,key==='who'?r.about:'')).join('')).join('')}</ul></section>`;
+ let h='';
+ if(by==='who')for(const [w,l] of split(list,'who')){const n=ABOUT[w]||groupNote[l[0].group]||'';h+=`<article class="sheet"><h2>${esc(w)}</h2>${n?`<p class="note">${esc(n)}</p>`:''}${[...split(l,'when')].map(([t,x])=>block(t,x,'about')).join('')}</article>`}
+ else if(list.length)h=`<article class="sheet"><h2>${who?esc(who)+', by moment':'Moment by moment'}</h2>${[...split(list,'when')].map(([t,x])=>block(t,x,'who')).join('')}</article>`;
+ $('out').innerHTML=h||'<p class="none">No line has those words in it.</p>';
+ count=list.length;status()}
+let count=0;
+function status(t){const n=marks.size;$('say').textContent=t||`${count.toLocaleString('en-AU')} lines shown${n?`, ${n} marked`:''}`;$('copy').disabled=$('clear').disabled=!n;$('copy').textContent=n?`Copy marked (${n})`:'Copy marked'}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify([...marks]))}catch(e){}};
+$('cast').onclick=e=>{const b=e.target.closest('.who');if(!b)return;who=b.dataset.who;for(const x of $('cast').querySelectorAll('.who'))x.setAttribute('aria-pressed',x===b);draw();$('out').scrollIntoView({block:'start'})};
+$('out').onclick=e=>{const b=e.target.closest('.ln');if(!b)return;const k=id(rows[b.dataset.i]),on=!marks.has(k);on?marks.add(k):marks.delete(k);b.setAttribute('aria-pressed',on);keep();status()};
+let wait;$('find').oninput=()=>{clearTimeout(wait);wait=setTimeout(draw,160)};$('sort').onchange=draw;
+$('clear').onclick=()=>{marks.clear();keep();draw()};
+$('copy').onclick=async()=>{const t=[...marks].map(k=>{const [w,m,a,...x]=k.split('|');return `${w} (${m}${a?', '+a:''}): ${x.join('|')}`}).join('\n');try{await navigator.clipboard.writeText(t);status(`Copied ${marks.size} marked line${marks.size===1?'':'s'}`)}catch(e){status('Copying was refused. Select the lines by hand.')}};
+fetch('lines.json').then(r=>r.json()).then(d=>{rows=d.map((r,i)=>({...r,i}));cast();draw()}).catch(()=>{$('cast').innerHTML='<p>The lines did not load. Reload the page to try again.</p>'});
+}</script></body></html>

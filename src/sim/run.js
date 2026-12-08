@@ -8,7 +8,7 @@
 import { Nav } from './grid.js';
 import { rng } from './rng.js';
 import { Narrator } from './barks.js';
-import { WEAPONS, PACKS, STACK, POTION, HARM_KIND, KNOW_AT, STYLES, KIN, DRUNK, slotsUsed, gearOf, kitOf, plainOf } from './gear.js';
+import { WEAPONS, PACKS, STACK, POTION, HARM_KIND, KNOW_AT, STYLES, KIN, DRUNK, slotsUsed, gearOf, kitOf, plainOf, armourFor, armourOf } from './gear.js';
 import { slur } from './barks.js';
 
 export const TICK = 1 / 30;
@@ -43,7 +43,7 @@ export function partyPower(heroes) { return heroes.reduce((a, h) => a + heroPowe
 // count: how many of each creature there are, for one to five adventurers   tough: what each of the ordinary ones has against one met alone
 //   boss: the boss's health, for each adventurer after the first
 // learn: what each one learns against going alone   sweep: the share of a blow that others in its way take
-export const CROWD = { count: [1, 3, 4, 5, 6], tough: [1, 0.9, 0.9, 0.9, 0.85], boss: 0.8, learn: 1.1, sweep: 0.6 };
+export const CROWD = { count: [1, 3, 4, 5, 6], tough: [1, 0.9, 0.9, 0.9, 0.85], boss: 1, learn: 1.1, sweep: 0.6 };
 
 // Creatures. weak / resist name a kind of blow: slash, bash or stab.
 // mind: which behaviour they follow. brood: what a boss calls to its side at half health.
@@ -54,11 +54,11 @@ export const MOBS = {
   spider:     { hp: 7,  atk: 3, r: 0.4,  xp: 2,  gold: 4,  weak: 'bash', atkCd: 1.5, mind: 'spider', flies: true },
   beetle:     { hp: 7,  atk: 3, r: 0.42, xp: 2,  gold: 3,  weak: 'bash', resist: 'slash', speed: 1.0, atkCd: 1.5, mind: 'beetle' },
   sporeling:  { hp: 6,  atk: 2, r: 0.36, xp: 2,  gold: 2,  weak: 'slash', resist: 'bash', speed: 0.9, atkCd: 1.6, mind: 'sporeling' },
-  boss:       { hp: 45, atk: 4, r: 1.1,  xp: 6,  gold: 20, weak: 'slash', resist: 'bash', speed: 0.8, period: 1.0, atkCd: 2.9, rank: 'boss', mind: 'boss' },
-  bossBeetle: { hp: 22, atk: 4, r: 0.95, xp: 6,  gold: 20, weak: 'bash', resist: 'slash', speed: 1.1, atkCd: 1.6, rank: 'boss', mind: 'beetle' },
-  bossBat:    { hp: 26, atk: 3, r: 0.75, xp: 8,  gold: 25, weak: 'stab', atkCd: 1.5, rank: 'boss', mind: 'bat', flies: true, brood: 'bat' },
-  bossSpider: { hp: 24, atk: 3, r: 0.8,  xp: 9,  gold: 30, weak: 'bash', atkCd: 1.7, rank: 'boss', mind: 'spider', flies: true, brood: 'spider' },
-  bossSpore:  { hp: 46, atk: 3, r: 0.9,  xp: 10, gold: 35, weak: 'slash', resist: 'bash', speed: 0.6, atkCd: 1.7, rank: 'boss', mind: 'sporeling', brood: 'sporeling' },
+  boss:       { hp: 45, atk: 3.2, r: 1.1,  xp: 6,  gold: 20, weak: 'slash', resist: 'bash', speed: 0.8, period: 1.0, atkCd: 2.9, crush: 0.3, among: 1.7, rank: 'boss', mind: 'boss' },
+  bossBeetle: { hp: 22, atk: 4, r: 0.95, xp: 6,  gold: 20, weak: 'bash', resist: 'slash', speed: 1.1, atkCd: 1.6, crush: 2, among: 0.65, rank: 'boss', mind: 'beetle' },
+  bossBat:    { hp: 26, atk: 3, r: 0.75, xp: 8,  gold: 25, weak: 'stab', atkCd: 1.5, crush: 0.8, rank: 'boss', mind: 'bat', flies: true, brood: 'bat' },
+  bossSpider: { hp: 24, atk: 3, r: 0.8,  xp: 9,  gold: 30, weak: 'bash', atkCd: 1.7, among: 1.5, rank: 'boss', mind: 'spider', flies: true, brood: 'spider' },
+  bossSpore:  { hp: 46, atk: 2, r: 0.9,  xp: 10, gold: 35, weak: 'slash', resist: 'bash', speed: 0.6, atkCd: 1.7, crush: 0.8, rank: 'boss', mind: 'sporeling', brood: 'sporeling' },
   // the Painted Hills
   wasp:       { hp: 5,  atk: 2, r: 0.32, xp: 2,  gold: 4,  weak: 'slash', atkCd: 1.3, mind: 'wasp', flies: true },
   frog:       { hp: 8,  atk: 2.4, r: 0.42, xp: 3, gold: 4, weak: 'stab', resist: 'bash', atkCd: 1.4, mind: 'frog' },
@@ -67,12 +67,12 @@ export const MOBS = {
   salamander: { hp: 8,  atk: 2.4, r: 0.45, xp: 4, gold: 6, weak: 'stab', speed: 0.9, atkCd: 1.6, mind: 'salamander' },
   wisp:       { hp: 7,  atk: 2.2, r: 0.35, xp: 4, gold: 6, weak: 'slash', resist: 'bash', atkCd: 1.5, mind: 'wisp', flies: true },
   golem:      { hp: 14, atk: 3.2, r: 0.5, xp: 5, gold: 8,  weak: 'bash', resist: 'stab', speed: 0.7, atkCd: 2.6, mind: 'golem' },
-  bossWasp:   { hp: 34, atk: 2.8, r: 0.8, xp: 14, gold: 40, weak: 'slash', atkCd: 1.3, rank: 'boss', mind: 'wasp', flies: true, brood: 'wasp' },
-  bossFrog:   { hp: 44, atk: 3.2, r: 1.1, xp: 16, gold: 45, weak: 'stab', resist: 'bash', atkCd: 1.5, rank: 'boss', mind: 'frog', brood: 'frog' },
+  bossWasp:   { hp: 34, atk: 2.8, r: 0.8, xp: 14, gold: 40, weak: 'slash', atkCd: 1.3, crush: 0.8, rank: 'boss', mind: 'wasp', flies: true, brood: 'wasp' },
+  bossFrog:   { hp: 44, atk: 3.2, r: 1.1, xp: 16, gold: 45, weak: 'stab', resist: 'bash', atkCd: 1.5, crush: 2, rank: 'boss', mind: 'frog', brood: 'frog' },
   bossCrab:   { hp: 40, atk: 3.2, r: 1.1, xp: 18, gold: 50, weak: 'bash', resist: 'slash', speed: 1.0, atkCd: 1.4, rank: 'boss', mind: 'crab', brood: 'crab' },
   bossSalamander: { hp: 44, atk: 3, r: 1.1, xp: 20, gold: 55, weak: 'stab', speed: 0.7, atkCd: 1.6, rank: 'boss', mind: 'salamander', brood: 'salamander' },
   bossWisp:   { hp: 42, atk: 3, r: 0.8, xp: 22, gold: 60, weak: 'slash', resist: 'bash', atkCd: 1.4, rank: 'boss', mind: 'wisp', flies: true, brood: 'wisp' },
-  bossGolem:  { hp: 60, atk: 3.6, r: 1.2, xp: 28, gold: 80, weak: 'bash', resist: 'stab', speed: 0.6, atkCd: 2.4, rank: 'boss', mind: 'golem' },
+  bossGolem:  { hp: 60, atk: 3.6, r: 1.2, xp: 28, gold: 80, weak: 'bash', resist: 'stab', speed: 0.6, atkCd: 2.4, crush: 1.6, among: 1.3, rank: 'boss', mind: 'golem' },
 };
 
 // Traps. live: the seconds out of each round (every) that a trap on a timer is dangerous.
@@ -82,6 +82,19 @@ export const TRAPS = {
   rock: { atk: 4 }, dart: { atk: 2.6 },
 };
 const PIT = { spikes: 3, embers: 2.5, water: 0 };
+
+// Bosses are never a sure thing. low to high: how far any blow of theirs swings either side of its usual strength.
+// crush: the chance that one is a crushing blow, which also takes a share of the whole health of whoever it lands on, however strong they are.
+// armour: how much of that share the right armour keeps out (armourOf in gear.js): it softens the blow, and never stops it
+// through: the part of a boss's ordinary blow that always gets past defence
+// temper: some days it is calm and some days it is raging: how many times likelier crushing blows are for the whole of one fight
+// reach: how far round it a blow catches the rest of a party   among: the chance of a crushing blow on each of a party, against one alone
+// A boss that lands few blows in a fight has a better chance with each (crush in MOBS, as a multiple); the first dungeon's has a worse one.
+// among in MOBS: how much health a boss gains for each extra adventurer, as a multiple, where one is too easy or too hard on a party.
+export const BOSS = { low: 0.2, high: 1.9, crush: 0.2, share: [0.3, 0.75], armour: 0.5, through: 0.4, reach: 1.5, temper: [0.35, 2.4], among: 1 };
+// Defence softens a blow, but never stops it: at least this part of it always comes through.
+export const THROUGH = 0.25;
+const softened = (blow, def, through = THROUGH) => Math.max(blow - def, blow * through);
 
 // A dungeon that has been beaten can be gone into again on a harder setting. tough: creatures and traps
 // against the usual   power: the dungeon's rating against the usual   pay: gold   xp: experience   finds: what the treasure holds
@@ -111,7 +124,7 @@ export class DungeonRun {
       name: heroSave.name || 'Adventurer', x: 0, y: 0, px: 0, py: 0, face: 1,
       hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, level: heroSave.level || 1, xp: Math.max(heroSave.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
       gold: 0, gems: 0, materials: {}, weapons, wield: weapons[0], weapon: WEAPONS[weapons[0]].blow, traits, kit, gear, mood, power: powerOf(s, weapons, heroSave.potions || 0), potions: heroSave.potions || 0, heals: heroSave.heals || POTION.heals,
-      slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', kin: heroSave.kin || null, speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1) * gear.walk,
+      shield: armourOf(heroSave.worn, armourFor(level, opts.hard || 0)), slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', kin: heroSave.kin || null, speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1) * gear.walk,
       state: 'climb', node: null, vy: 0, falling: false, cd: 0.4, hurt: 0, web: 0, act: null, attack: null, dodge: null, guard: 0, stepT: 0,
     };
     if (level.goldStack || this.hard.pay > 1) this.hero.goldStack = Math.round((level.goldStack || STACK.gold) * this.hard.pay);
@@ -305,7 +318,7 @@ export class DungeonRun {
     }
   }
   spawn(kind, x, y, extra = {}) {
-    const d = MOBS[kind], tough = this.tough * (d.rank === 'boss' ? 1 : CROWD.tough[this.many - 1] ?? 1), hp = Math.round(d.hp * tough * (d.rank === 'boss' ? 1 + CROWD.boss * (this.many - 1) : 1)), ground = d.flies ? null : this.nav.nearestFloor(x, y), span = ground ? this.nav.span(ground) : null;
+    const d = MOBS[kind], tough = this.tough * (d.rank === 'boss' ? 1 : CROWD.tough[this.many - 1] ?? 1), hp = Math.round(d.hp * tough * (d.rank === 'boss' ? 1 + CROWD.boss * (d.among || 1) * (this.many - 1) : 1)), ground = d.flies ? null : this.nav.nearestFloor(x, y), span = ground ? this.nav.span(ground) : null;
     const m = {
       id: this.nextId++, kind, mind: d.mind, name: extra.name || kind, rank: d.rank || 'normal', x, y, px: x, py: y, homeX: x, homeY: y, ground: ground ? ground.h : y,
       hp, hpMax: hp, atk: d.atk * tough, r: d.r, face: -1, awake: !!extra.awake, state: extra.state || { bat: 'sleep', spider: 'lurk', boss: 'sleep', mimic: 'box' }[d.mind] || 'idle',
@@ -527,19 +540,29 @@ export class DungeonRun {
       }
     }
   }
+  // What a boss's blow does: anything from a graze to far more than usual, and now and then a crushing one that only good armour softens.
+  bossBlow(p, atk, d) {
+    if (this.temper === undefined) this.temper = BOSS.temper[0] + (BOSS.temper[1] - BOSS.temper[0]) * Math.pow(this.rand(), 1.6);      // settled by its first blow, and kept for the whole fight
+    const crush = this.rand() < BOSS.crush * this.temper * (this.many > 1 ? BOSS.among * Math.min(1, d.crush || 1) : d.crush || 1), part = crush ? (BOSS.share[0] + this.rand() * (BOSS.share[1] - BOSS.share[0])) * (1 - BOSS.armour * p.shield) : 0;
+    this.crushed = crush;
+    return Math.max(1, Math.round(softened(atk * (BOSS.low + this.rand() * (BOSS.high - BOSS.low)), p.def, BOSS.through) + p.hpMax * part));
+  }
   // raw: the harm is not softened by defence (spores)
   hurtHero(atk, from, how, raw = false) {
     const h = this.hero;
     if (this.ending) return false;
     const aimed = this.many > 1 && from && from.prey;      // in a party a creature hits whoever it went for; traps and the like take whoever is nearest, as it falls out
+    if (aimed && from.mind && from.rank === 'boss' && how !== 'charge') for (const p of this.party()) if (p !== from.prey && Math.abs(p.x - from.x) < from.r + BOSS.reach && Math.abs(p.y - from.y) < from.r + 1.6) this.hurtHero(atk, { kind: from.kind, rank: 'boss', prey: p }, how, raw);      // a boss's blow catches everyone standing close, unless it has put its head down and gone for one of them
+    if (this.ending) return true;
     if (aimed && from.prey.mate) return from.prey.out || from.prey.dodge ? false : this.hurtMate(from.prey, atk, from, how, raw);
     if (h.dodge || h.downed) return false;
     const up = this.mates.filter((c) => !c.out);
     if (!aimed && up.length && this.rand() < up.length / (up.length + 1)) return this.hurtMate(up[Math.floor(this.rand() * up.length)], atk, from, how, raw);      // a companion takes this one
     if (!raw && h.traits.includes('Nimble') && this.rand() < 1 / 6) { this.stats.dodges++; this.emit('slip', { x: h.x, y: h.y + 1.2 }); return true; }      // light on the toes: it goes past
-    const dmg = raw ? atk : Math.max(1, Math.round(atk * (h.gear.guard[HARM_KIND[how]] ?? 1) * (2 - this.form) * (this.style.harm || 1) * (0.75 + this.rand() * 0.5) - h.def));        // blows land harder or softer
+    const big = from && from.rank === 'boss', hard = atk * (h.gear.guard[HARM_KIND[how]] ?? 1) * (2 - this.form) * (this.style.harm || 1); this.crushed = false;
+    const dmg = raw ? atk : big ? this.bossBlow(h, hard, MOBS[from.kind]) : Math.max(1, Math.round(softened(hard * (0.75 + this.rand() * 0.5), h.def)));        // blows land harder or softer
     h.hp -= dmg; h.hurt = 0.24; this.stats.taken += dmg; if (this.fight) this.fight.taken += dmg; else this.fight = { taken: dmg, kills: 0 };
-    this.emit('hurt', { x: h.x, y: h.y + 1.2, dmg, by: from ? from.kind : how, how });
+    this.emit('hurt', { x: h.x, y: h.y + 1.2, dmg, by: from ? from.kind : how, how, ...(this.crushed ? { crush: true } : {}) });
     if (h.hp > 0 && h.hp / h.hpMax < 0.35 && h.auto) this.drink();          // a healing draught, drunk in the nick of time
     if (h.hp <= 0 && h.gear.rise && !h.risen) { h.risen = true; h.hp = Math.round(h.hpMax * h.gear.rise); this.emit('rise', { x: h.x, y: h.y, amount: h.hp }); this.say('rise'); return true; }      // the feather burns up, and they are back on their feet
     if (h.hp <= 0 && this.helper()) {                         // down, but not alone: somebody gets them back on their feet
@@ -591,7 +614,7 @@ export class DungeonRun {
     const c = {
       mate: i + 1, name: save.name || 'Companion', look: save.look || 1, kin: save.kin || null, traits, kit, gear, mood, level: save.level || 1, xp: Math.max(save.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
       hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, weapons, wield: weapons[0], weapon: WEAPONS[weapons[0]].blow, potions: save.potions || 0, heals: save.heals || POTION.heals, potionsUsed: 0, slots: save.slots || PACKS[0].slots,
-      knows: { ...(save.knows || {}) }, learned: {}, x: 0, y: 0, px: 0, py: 0, i: 0, face: 1, state: 'climb', still: false, cd: 0.5 + 0.25 * i, hurt: 0, web: 0, dodge: null, falling: false, out: false, levels: 0, gained: 0, free: null, foe: null, armedFor: null,
+      knows: { ...(save.knows || {}) }, learned: {}, x: 0, y: 0, px: 0, py: 0, i: 0, face: 1, state: 'climb', still: false, cd: 0.5 + 0.25 * i, hurt: 0, web: 0, dodge: null, falling: false, out: false, shield: armourOf(save.worn, armourFor(this.level, this.hardness)), levels: 0, gained: 0, free: null, foe: null, armedFor: null,
     };
     if (save.health !== undefined && save.health < 1) c.hp = Math.max(1, Math.round(s.hpMax * save.health));      // they set out as hurt as they were
     if (save.limber) c.atk = Math.round(c.atk * 1.05 * 10) / 10;
@@ -675,9 +698,10 @@ export class DungeonRun {
   hurtMate(c, atk, from, how, raw) {
     if (how === 'spores' && ((KIN[c.kin] || {}).sporeProof || c.gear.sporeProof)) return false;
     if (!raw && c.traits.includes('Nimble') && this.rand() < 1 / 6) { this.emit('slip', { x: c.x, y: c.y + 1.2 }); return true; }
-    const dmg = raw ? atk : Math.max(1, Math.round(atk * (c.gear.guard[HARM_KIND[how]] ?? 1) * (2 - this.form) * (0.75 + this.rand() * 0.5) - c.def));
+    const big = from && from.rank === 'boss', hard = atk * (c.gear.guard[HARM_KIND[how]] ?? 1) * (2 - this.form); this.crushed = false;
+    const dmg = raw ? atk : big ? this.bossBlow(c, hard, MOBS[from.kind]) : Math.max(1, Math.round(softened(hard * (0.75 + this.rand() * 0.5), c.def)));
     c.hp -= dmg; c.hurt = 0.24; this.stats.taken += dmg; if (this.fight) this.fight.taken += dmg; else this.fight = { taken: dmg, kills: 0 };
-    this.emit('hurt', { x: c.x, y: c.y + 1.2, dmg, by: from ? from.kind : how, how, who: c.mate });
+    this.emit('hurt', { x: c.x, y: c.y + 1.2, dmg, by: from ? from.kind : how, how, who: c.mate, ...(this.crushed ? { crush: true } : {}) });
     if (c.hp > 0 && c.hp / c.hpMax < 0.35 && c.potions > 0) { c.potions--; c.potionsUsed++; const n = Math.min(c.hpMax - c.hp, c.heals); c.hp += n; this.emit('heal', { x: c.x, y: c.y, amount: n, potion: true }); }
     if (c.hp <= 0 && c.gear.rise && !c.risen) { c.risen = true; c.hp = Math.round(c.hpMax * c.gear.rise); this.emit('rise', { x: c.x, y: c.y, amount: c.hp, who: c.mate }); this.say('rise'); return true; }
     if (c.hp <= 0) { c.hp = 0; c.out = true; c.state = 'down'; this.emit('mateOut', { who: c.mate, name: c.name, x: c.x, y: c.y }); this.say('mateOut'); }
@@ -944,7 +968,7 @@ export class DungeonRun {
     m.face = Math.sign(dx) || m.face;
     if (adx > m.r + 0.5 && dy < 2.2) m.x = clamp(m.x + m.face * d.speed * dt, m.span[0], m.span[1]);
     if (m.cd <= 0 && adx < m.r + 1.6 && dy < 1.5) { m.cd = 5; m.state = 'puff'; m.timer = 0.45; this.emit('windup', { id: m.id }); }
-    else if (adx <= m.r + 0.45 && dy < 1 && m.cd2 <= 0) { m.cd2 = d.atkCd; this.emit('lunge', { id: m.id }); this.hurtHero(m.atk, m, 'bump'); }
+    else if (adx <= m.r + (m.rank === 'boss' ? 0.7 : 0.45) && dy < 1 && m.cd2 <= 0) { m.cd2 = d.atkCd; this.emit('lunge', { id: m.id }); this.hurtHero(m.atk, m, 'bump'); }
   }
   // ── the Painted Hills: jumping ──
   leapTo(step) {
@@ -1041,7 +1065,7 @@ export class DungeonRun {
       if (this.many > 1) {                                  // whoever is in its way
         const p = this.party().find((q) => !q.downed && Math.abs(b.x - q.x) <= 0.35 && b.y >= q.y - 0.1 && b.y <= q.y + 1.8); if (!p || b.past === p) continue;
         if (this.rand() < (p.traits.includes('Nimble') ? 0.5 : 0.28)) { b.past = p; this.stats.dodges++; continue; }
-        b.life = 0; this.emit('fizzle', { x: b.x, y: b.y, kind: b.kind }); this.hurtHero(b.atk, { kind: b.from ? b.from.kind : b.kind, prey: p }, b.kind); continue;
+        b.life = 0; this.emit('fizzle', { x: b.x, y: b.y, kind: b.kind }); this.hurtHero(b.atk, { kind: b.from ? b.from.kind : b.kind, rank: b.from ? b.from.rank : null, prey: p }, b.kind); continue;
       }
       if (b.past || Math.abs(b.x - h.x) > 0.35 || b.y < h.y - 0.1 || b.y > h.y + 1.8) continue;
       if (!this.ending && this.rand() < (h.traits.includes('Nimble') ? 0.5 : 0.28)) { b.past = true; this.stats.dodges++; this.say('duck'); continue; }      // ducks under it

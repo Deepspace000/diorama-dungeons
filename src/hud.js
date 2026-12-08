@@ -130,7 +130,7 @@ export class Hud {
   // notes: extra lines under the loot, each { text, color }
   showReport(result, buttons, notes = []) { this.report = { result, buttons, age: 0, shown: 0, notes: notes.flatMap((n) => wrapText(n.text, 222).map((text) => ({ text, color: n.color }))) }; }
   askName(suggestion) { this.naming = { text: suggestion || '', age: 0 }; }
-  // A box of advice that waits for any key. It carries a button to turn such hints off for good.
+  // A box of advice that waits for any key. Hints are turned off in Settings, on the title screen.
   // floating: it sits near the top while the game carries on under it, types itself out, and closes itself after a while.
   showHint(text, prompt = touch.on ? 'Tap to start' : 'Press any key to start', floating = false) { this.hint = { text, prompt, floating, age: 0 }; }
   startRun() { this.hint = null; if (this.shrink) { this.shrink = 0; this.resize(...this.css); } this.report = null; this.naming = null; this.titleT = 0; this.floats = []; this.bubble = null; this.warnT = 0; }
@@ -355,15 +355,13 @@ export class Hud {
     const c = this.ctx, n = this.hint; n.age += dt;
     const typing = n.text.length / 26;                       // seconds a floating box takes to type itself out
     if (n.floating && n.age > typing + 12) { this.hint = null; return; }
-    const w = Math.min(262, W - 12), lines = wrapText(n.text, w - 28), h = 24 + lines.length * 11 + 42, x = Math.round((W - w) / 2);
+    const w = Math.min(262, W - 12), lines = wrapText(n.text, w - 28), h = 24 + lines.length * 11 + 20, x = Math.round((W - w) / 2);
     const y = !n.floating ? Math.max(4, Math.round((H - h) / 2) - 6) : W >= 560 ? H - h - 8 : Math.min(24, Math.max(4, H - h - 4));      // floating: along the bottom, between the stat block and the pack, where there is room
     this.panel(x, y, w, h);
     let left = n.floating ? Math.floor(n.age * 26) : Infinity;
     lines.forEach((l, i) => { drawText(c, l.slice(0, Math.max(0, left)), x + 14, y + 14 + i * 11, '#3d2c22', 1, false); left -= l.length + 1; });
     n.typed = Math.min(n.text.length, n.floating ? Math.floor(n.age * 26) : n.text.length);
-    if (n.floating ? n.age > typing : n.age < 0.6 || Math.floor(n.age * 2) % 2 === 0) drawText(c, n.prompt, x + Math.round((w - textWidth(n.prompt)) / 2), y + h - 37, '#7a5a3a', 1, false);
-    const off = 'Turn hints off';
-    this.button('hintsoff', off, x + Math.round((w - textWidth(off) - 8) / 2), y + h - 20, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
+    if (!n.floating || n.age > typing) drawText(c, n.prompt, x + Math.round((w - textWidth(n.prompt)) / 2), y + h - 18, !n.floating && Math.floor(n.age * 2) % 2 ? '#b8741a' : '#7a5a3a', 1, false);      // it glows on and off, and never goes away
     if (n.floating) this.buttons.push({ id: 'hintbox', x, y, w, h });       // a click anywhere on it closes it
   }
   drawNaming(dt, W, H) {

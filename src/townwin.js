@@ -15,13 +15,14 @@ import { PITCHES, POSTER_STYLE, STRENGTHS } from './game/posters.js';
 import { ASSETS } from './assets.js';
 import { webDesk } from './webdesk.js';
 import { VOICE_LINES, tongue } from './sim/barks.js';
+import { TAVERN_TALK, HOME_AGAIN, EMPTY_HANDED, AT_PLACE, THANKS } from './game/talk.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import { touch, onPinch } from './touch.js';
 import { Game, moodOf, moodWord, shelfOf, shopsOpen, giveTo, plansFor, planIndex, slotsOf, MORALE, LOOKS, HEALTH, isDrunk, REWARD, rewardWait, hardestOpen } from './game/state.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, MATERIAL_PRICE, describe, UPGRADES, FOUND_AT, levelOf, upgradeOf, lacking, some, needsList } from './game/buildings.js';
 import { heroStats, heroPower, partyPower, MOBS, HARD, CROWD, ratedOf } from './sim/run.js';
 import { GIVERS, QUESTS, PLACES_HIDDEN, QUESTS_AT_ONCE, askOf, payOf, taskOf } from './game/quests.js';
-import { WEAPONS, PACKS, KNOW_AT, CREATURE, STYLES, KIN, SKILLS, WORN, PLACES, TONICS, KIT, TIERS, HARM_NAMES, kitOf, roman } from './sim/gear.js';
+import { WEAPONS, PACKS, KNOW_AT, CREATURE, STYLES, KIN, SKILLS, WORN, PLACES, TONICS, KIT, TIERS, armourFor, HARM_NAMES, kitOf, roman } from './sim/gear.js';
 
 window.addEventListener('error', (e) => console.error('page error:', e.message));
 window.addEventListener('unhandledrejection', (e) => console.error('page error:', e.reason && (e.reason.stack || e.reason)));
@@ -104,18 +105,12 @@ for (const f of folk) {
 function showSite(site, card = true) { place = 'outside'; glide = { x: site.at.x - town.centre.x, z: site.at.z - town.centre.z }; zoomTo = Math.max(zoomTo, 1.5); chosen = card ? site : null; hover = null; }
 
 // ── adventurers standing about, leaving and coming home ──
-const TAVERN_TALK = ['Good stew tonight.', 'My boots are finally dry.', 'Any work going?', 'Best fire for miles.', 'I could sleep for a week.', 'Who snores? Somebody snores.'];
-const HOME_AGAIN = { won: ['Back in one piece.', 'That went well.', 'Told you I would be back.'], failed: ['Do not ask.', 'I need a bed. Now.'], retreat: ['Good call, pulling me out.', 'Another day, then.'] };
 const actors = new Map(), lightBuf = [0, 0, 0], noLight = [0, 0, 0];
 // Left to themselves, adventurers wander off to wherever suits them: a walk from town.strolls, or a building if it has been built.
 const LIKES = {
   quiet: ['pond', 'trail5', 'green', 'bridge', 'hives'], chatty: ['trader', 'park', 'barn', 'mill'], funny: ['park', 'trail2', 'barn'], dark: ['mine', 'trail3'], angry: ['road', 'smith', 'trail4'],
   scared: ['mill'], neurotic: ['library', 'trail1', 'hives'], optimistic: ['park', 'trail2', 'pond', 'bridge', 'mill'], rigid: ['road', 'armourer', 'trail1'], depressed: ['pond', 'mine', 'bridge'],
 };
-const AT_PLACE = { mill: ['Round and round.', 'It smells of bread.'], barn: ['Hello, hens.', 'That is a lot of hay.'], hives: ['I will not touch anything.', 'They sound busy.'], orchard: ['One apple. Just one.', 'These are good apples.'], shrine: ['It is very quiet here.', 'The water is warm.'], cove: ['I saw nothing.', 'What is in the crates?'], circle: ['The stones are humming.', 'I counted them twice.'], meadow: ['I could stay here all day.', 'So many flowers.'], lake: ['You can see the bottom.', 'Somebody threw coins in.'], garden: ['All sorted by colour.', 'Mind the flower beds.'],
-  pond: ['Peaceful.', 'I like the water.'], mine: ['Who boarded this up? And why?', 'Something is down there.'], road: ['Nobody coming. Good.', 'Long road.'], bridge: ['You can see the Painted Hills from here.', 'Six more dungeons over there.', 'This bridge creaks.'], park: ['Hello, cat.', 'Lovely evening.'],
-  library: ['So many books.'], smith: ['That edge wants work.'], trader: ['How much? For that?'], green: ['The light is good here.'], armourer: ['Solid work, that.'] };
-const THANKS = { feed: ['Hot food! Thank you.', 'I was starving.', 'Is there more?'], treat: ['For me? Thank you.', 'I needed this.', 'Time off. Lovely.'], reward: ['Gold! Thank you.', 'That is very kind.', 'I will spend it badly.'] };
 // Where somebody is. An adventurer is only ever in one place: in the tavern (within), somewhere out
 // of doors (at x, z), or away down a dungeon (hidden). They go in and out by the tavern door.
 function stepOut(a) { if (a.within) { a.within = false; [a.x, a.z] = town.door; } }
@@ -205,7 +200,7 @@ function moveActors(dt) {
       const hero = state.heroes.find((h) => h.id === a.id);
       if (!hero || !hero.haul) {                                // there: in it goes
         const got = hero && hero.banked ? hero.banked.gold : 0;
-        if (got > 0) pour(got); else say(a, 'Nothing for the pot this time.');
+        if (got > 0) pour(got); else say(a, EMPTY_HANDED);
         a.mode = 'walking'; a.path = null; a.spot = freeSpot(a); a.way = [town.spots[a.spot]];
       } else {
         const order = state.heroes.filter((q) => q.haul && q.haul.since === hero.haul.since && q.id < hero.id).length;
@@ -809,7 +804,9 @@ class TownHud extends Hud {
     if (site.dungeon) {
       const L = DUNGEONS[site.dungeon], cl = s.clears[site.dungeon], P = ratingOf(L), open = hardestOpen(cl), set = hardOf(L.id), finds = Object.keys(FOUND_AT).filter((k) => FOUND_AT[k].includes(L.id));
       lines.push(...wrapText(L.blurb, w - 20));
-      lines.push(...wrapText(`Rated power ${P[0]} to ${P[1]}: under ${P[0]} is hopeless, ${P[1]} is comfortable.`, w - 20));
+      lines.push(...wrapText(`Rated power ${P[0]} to ${P[1]}. Under ${P[0]} is hopeless.`, w - 20));
+      const want = armourFor(L, set), fitted = (h) => ['head', 'hands', 'feet', 'back'].filter((p) => ((WORN[(h.worn || {})[p]] || {}).tier || 0) >= want).length;
+      lines.push(...wrapText(`The boss can beat anyone on a bad day. ${TIERS[want].name} armour (${TIERS[want].mark})${want < TIERS.length - 1 ? ' or better' : ''} softens its blows.`, w - 20));
       lines.push(...wrapText(cl ? `Last trip took ${clock(cl.lastTime)}. Best grade ${cl.best ? cl.best.letter : '-'}. Cleared ${cl.count} time${cl.count === 1 ? '' : 's'}; going back pays and teaches less.` : sizeFeel(L.par), w - 20));
       if (L.dangers) lines.push(...wrapText(`Dangers: ${L.dangers.map((k) => HARM_NAMES[k] || k).join(', ')}.`, w - 20));
       if (finds.length) lines.push(...wrapText(`Found here: ${finds.map((k) => (k.endsWith('glass') || k.endsWith('silk') ? k : k + 's')).join(', ')}.`, w - 20));
@@ -826,6 +823,8 @@ class TownHud extends Hud {
         else if (crew.length) { const p = powerOf(crew[0]); after = [[`${crew[0].name} alone: power ${p}.`, p < P[0] ? '#a8322a' : p < P[1] ? '#b8741a' : '#3d7a3a']]; buttons.push([`send:${crew[0].id}:${site.dungeon}`, `Send ${crew[0].name}`]); }
         else after = [['Pick one or more of them.', '#7a5a3a']];
       }
+      const bare = crew.map(fitted), on = crew.length ? wrapText(`${TIERS[want].name} armour worn: ${crew.map((h, i) => `${h.name} ${bare[i]} of 4`).join(', ')}.`, w - 20) : [], tint = Math.min(...bare) >= 4 ? '#3d7a3a' : Math.max(...bare) > 0 ? '#b8741a' : '#a8322a';
+      if (who) after.push(...on.map((t) => [t, tint])); else lines.push(...on);
     } else if (site.secret) {
       const P = PLACES_HIDDEN[site.secret], got = [P.gold ? `${P.gold} gold` : '', P.gems ? `${P.gems} gem${P.gems > 1 ? 's' : ''}` : '', needsList(P.finds)].filter(Boolean).join(', ');
       if (foundIt(site.secret)) { lines.push(...wrapText(P.blurb, w - 20)); if (site.fresh) lines.push(...wrapText(`Lying about here: ${got}.`, w - 20).map((t) => [t])); }

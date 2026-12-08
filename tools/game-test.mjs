@@ -1,6 +1,7 @@
 // Checks the game outside a run, with no windows: hiring, sending, nudges, runs finishing while
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
+import fs from 'node:fs';
 import { Game, AWAY_CAP, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
@@ -95,7 +96,8 @@ check('the weapon in hand can be chosen', g.act('favour', [pim.id, 'club'], T0) 
 
 // ── packs: no room, no keeping it ──
 const hall = getLevel(1);
-const small = play(hall, { ...kitted, slots: 3 }, 5).r, big = play(hall, { ...kitted, slots: 8 }, 5).r;
+let goodDay = 1; while (goodDay < 40 && (play(hall, { ...kitted, slots: 3 }, goodDay).r.kind !== 'won' || play(hall, { ...kitted, slots: 8 }, goodDay).r.kind !== 'won')) goodDay++;      // any boss can win on a bad day
+const small = play(hall, { ...kitted, slots: 3 }, goodDay).r, big = play(hall, { ...kitted, slots: 8 }, goodDay).r;
 check('a belt pouch cannot hold a whole haul', small.kind === 'won' && small.loot.gold <= 80 && small.left.gold > 0 && small.packFull, `kept ${small.loot.gold}, left ${small.left.gold}`);
 check('a backpack can', big.loot.gold > small.loot.gold && big.left.gold === 0 && Object.keys(big.loot.materials).length > 0, `kept ${big.loot.gold} and ${JSON.stringify(big.loot.materials)}`);
 
@@ -337,7 +339,7 @@ check('the restless dead are terribly well spoken', deadTalk.length > 5 && deadT
   check('done a second time it pays half, and gives nothing to wear', payOf(QUESTS.mailbag, true).gold === QUESTS.mailbag.gold / 2 && payOf(QUESTS.mailbag, true).gift === null);
   for (const id of ['dill', 'hettie', 'agnes', 'orla', 'celeste', 'rusk']) q.act('quest', ['accept', id], sec(700)); check('only so many at once', q.quests.active.length === QUESTS_AT_ONCE && q.act('quest', ['drop', q.quests.active[0].id], sec(700)) && q.quests.active.length === QUESTS_AT_ONCE - 1);
 
-  { const r = new DungeonRun(getLevel(2), { name: 'A', level: 5, kit: { atk: 4, hp: 4, def: 4 }, weapons: ['sword', 'club', 'spear'], potions: 0, slots: 3, traits: [], knows: {} }, 5); let n = 0; while (!r.finished && n++ < 60000) { r.tick(); r.drain(); }
+  { let r, seed = 1; do { r = new DungeonRun(getLevel(2), { name: 'A', level: 5, kit: { atk: 4, hp: 4, def: 4 }, weapons: ['sword', 'club', 'spear'], potions: 0, slots: 3, traits: [], knows: {} }, seed); let n = 0; while (!r.finished && n++ < 60000) { r.tick(); r.drain(); } } while (r.result.kind !== 'won' && seed++ < 40);
   check('finds from the treasure come home even with a full pack', r.result.kind === 'won' && r.result.loot.materials['beetle shell'] === 2, JSON.stringify(r.result.loot)); }
 check('a dungeon cannot be made harder before it has been beaten', !q.act('hard', [5, 1], sec(700)));
   check('once it has, it can, one step at a time', q.act('hard', [1, 1], sec(700)) && !q.act('hard', [1, 2], sec(700)) && q.hard[1] === 1);
@@ -347,6 +349,18 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   check('and is rated higher', HARD.every((k, n) => !n || ratedOf(DUNGEONS[1], n)[0] > ratedOf(DUNGEONS[1], n - 1)[0]));
   const old = JSON.parse(JSON.stringify(new Game(null, T0))); delete old.quests; delete old.found; delete old.hard; const up = new Game(old, T0); check('a save from before quests still loads', up.quests.active.length === 0 && up.found.length === 0 && up.act('quest', ['accept', 'jory'], T0));
 }
+
+// ── bosses: never a sure thing, and armour softens their blows without stopping them ──
+{ const strong = { name: 'A', level: 6, kit: { atk: 6, hp: 6, def: 6 }, weapons: ['steelSword', 'hammer', 'pike'], potions: 0, slots: 12, traits: [], knows: {} }, set = { head: 'steelHelm', hands: 'steelGrips', feet: 'steelBoots', back: 'waxed' }, blows = { bare: [], clad: [] }, lost = { bare: 0, clad: 0 };
+  for (const [k, worn] of [['bare', {}], ['clad', set]]) for (let seed = 1; seed <= 60; seed++) { const r = new DungeonRun(getLevel(6), { ...strong, worn }, seed); let n = 0; while (!r.finished && n++ < 60000) { r.tick(); for (const e of r.drain()) if (e.type === 'hurt' && e.by === 'bossWasp') blows[k].push(e); } if (r.result.kind === 'failed') lost[k]++; }
+  const sizes = blows.bare.map((e) => e.dmg), full = new DungeonRun(getLevel(6), { ...strong, worn: {} }, 1).hero.hpMax, share = (k) => { const c = blows[k].filter((e) => e.crush), max = new DungeonRun(getLevel(6), { ...strong, worn: k === 'clad' ? set : {} }, 1).hero.hpMax; return c.reduce((a, e) => a + e.dmg / max, 0) / c.length; };
+  check("a boss's blows are anything from a scratch to most of somebody's health", Math.min(...sizes) <= full * 0.06 && Math.max(...sizes) >= full * 0.6, `${Math.min(...sizes)} to ${Math.max(...sizes)} of ${full}`);
+  check('somebody well above the rating still loses to it now and then without armour', heroPower(strong) > ratedOf(DUNGEONS[6])[1] && lost.bare > 0 && lost.bare < 30, `power ${heroPower(strong)}, lost ${lost.bare} of 60`);
+  check('the right armour makes that rarer', lost.clad < lost.bare, `lost ${lost.clad} of 60`);
+  check('armour softens a crushing blow but does not stop it', share('clad') < share('bare') * 0.75 && share('clad') > share('bare') * 0.3, `${Math.round(100 * share('bare'))}% of their health, ${Math.round(100 * share('clad'))}% in armour`);
+  const tank = new DungeonRun(getLevel(6), { ...strong, worn: set }, 1); tank.hero.def = 500; let most = 0; for (let i = 0; i < 60; i++) { tank.hero.hp = 9999; tank.hero.hpMax = 9999; tank.hurtHero(40, { kind: 'wasp' }, 'sting'); for (const e of tank.drain()) if (e.type === 'hurt') most = Math.max(most, e.dmg); }
+  check('no amount of defence stops a blow altogether', most >= 5, `a blow of 40 still does up to ${most}`); }
+{ const files = ['hud', 'dungeon', 'title'].map((f) => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')); check('hints are turned off in Settings, and nowhere else', !/Turn hints off|hintsoff/.test(files[0] + files[1]) && /'Hints', ink, \['hints'/.test(files[2])); }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

@@ -292,7 +292,8 @@ export class RunView {
         if (big) { this.shake = 0.5; playMusic('cave'); }
         break;
       }
-      case 'hurt': hud.float(`-${e.dmg}`, e.x, e.y + 0.5, e.how === 'spores' ? '#b6f08a' : '#ff5a6e'); sp.burst(e.x, e.y - 0.3, 0.3, e.how === 'spores' ? SPARK.spores : [2.0, 0.4, 0.4], { count: 6, speed: 2.4 }); sfx('hurt'); this.shake = Math.max(this.shake, e.how === 'charge' ? 0.3 : 0.12); break;
+      case 'hurt': if (e.crush) { hud.float(`Crushing blow! -${e.dmg}`, e.x, e.y + 2, '#ff3b4e', true); sp.burst(e.x, e.y - 0.3, 0.3, [3.0, 0.7, 0.3], { count: 26, speed: 4.2, up: 1.4, life: 0.7, spread: 0.5 }); sfx('slam'); sfx('hurt'); this.shake = Math.max(this.shake, 0.4); break; }
+        hud.float(`-${e.dmg}`, e.x, e.y + 0.5, e.how === 'spores' ? '#b6f08a' : '#ff5a6e'); sp.burst(e.x, e.y - 0.3, 0.3, e.how === 'spores' ? SPARK.spores : [2.0, 0.4, 0.4], { count: 6, speed: 2.4 }); sfx('hurt'); this.shake = Math.max(this.shake, e.how === 'charge' ? 0.3 : 0.12); break;
       case 'lunge': sfx('squish'); break;
       case 'jump': sfx('jump'); break;
       case 'splash': sp.burst(e.x, e.y + 0.7, 0.4, SPARK.water, { count: 24, speed: 2.4, up: 3, life: 0.8, spread: 0.6 }); sfx('splash'); break;

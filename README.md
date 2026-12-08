@@ -22,6 +22,7 @@ To play it in a browser instead, run `npm run serve` and open <http://localhost:
 | | |
 |---|---|
 | **Kit** | Sharpening (+1 attack), a padded jerkin (+6 health) and a buckler (+1 defence) are bought a step at a time from the innkeeper's shelf. Their level limits how many steps. |
+| **Bosses** | Any boss can win on a bad day: its blows vary widely, and some are crushing. The right armour softens them, and never stops them. The dungeon's card says which tier is called for. |
 | **Tiers** | Weapons and armour come in plain, iron, steel, fire-steel and citrine. The last two need the shop improved, and finds from the dungeons as well as gold. |
 | **Quests** | People in the country have jobs. Accept one and what they want turns up in one dungeon. Hand it in for gold, finds or something to wear. |
 | **Settings** | Beat a dungeon and it can be set to Hard, then Very hard, then Deadly. Each pays more. |

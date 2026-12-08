@@ -254,7 +254,7 @@ Whoever is sent leads; others at a loose end can go along. Companions walk in th
 | The dungeon's rating | x1 | x2 | x3 | x4 | x5 |
 | Creatures | x1 | x3 | x4 | x5 | x6 |
 | Each one's health and attack | 100% | 90% | 90% | 90% | 85% |
-| The boss's health | x1 | x1.8 | x2.6 | x3.4 | x4.2 |
+| The boss's health (a few bosses differ: `among` in `MOBS`) | x1 | x2 | x3 | x4 | x5 |
 
 | | |
 |---|---|
@@ -266,6 +266,25 @@ Whoever is sent leads; others at a loose end can go along. Companions walk in th
 | Measured | `node tools/party.mjs`: at the same power each, parties win about as often as one alone, or somewhat more, and take about as long |
 
 The numbers are `CROWD` in `src/sim/run.js`. A run alone is not touched by any of it.
+
+## Bosses and armour
+
+Any boss can win on a bad day. Its blows vary widely, and some are crushing blows that take a share of the victim's whole health, however strong they are. Armour of the right tier on head, hands, feet and back halves that share. Lower tiers and missing pieces count for part. A harder setting asks for one tier more.
+
+| Dungeons | Armour the boss calls for |
+|---|---|
+| Glowcap Hollow, Mossback Burrow | Plain |
+| Dusk Depths, Spinner's Deep, Sporefall | Iron |
+| Rosestone Cellars, Peachstone Steps, Turquoise Cistern | Steel |
+| Orange Kilns, Lilac Vaults, Citrine Keep | Fire-steel |
+
+How often the boss beats somebody going alone on Normal (`node tools/boss.mjs 0 80`). Both columns have the same power, so the difference is the armour alone.
+
+| Power, against the top of the rating | No armour | The whole set |
+|---|---|---|
+| The same | 24% to 65% | 4% to 50% |
+| A third more | 6% to 33% | 0% to 14% |
+| Four fifths more | 1% to 21% | 0% to 3% |
 
 ## The walk to the pot
 

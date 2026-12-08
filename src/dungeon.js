@@ -22,6 +22,7 @@ import { Governor } from './pace.js';
 import { Hud } from './hud.js';
 import { sfx, setMuted, isMuted, playMusic } from './audio.js';
 import { touch, onPinch } from './touch.js';
+import { FIRST_HINT, SECOND_HINT } from './game/talk.js';
 
 window.addEventListener('error', (e) => console.error('page error:', e.message));
 window.addEventListener('unhandledrejection', (e) => console.error('page error:', e.reason && (e.reason.stack || e.reason)));
@@ -134,9 +135,11 @@ function startSolo() {
     kit: { atk: kit[0] || 0, hp: kit[1] || 0, def: kit[2] || 0 }, weapons: list('weapons'), potions: Number(params.get('potions') || 0), slots: Number(params.get('slots') || 0) || undefined,
     knows: params.get('knows') === 'all' ? Object.fromEntries(Object.keys(MOBS).map((k) => [k, 9])) : {}, auto: !params.has('byhand'), ...(params.has('traits') ? { traits: list('traits') } : {}) };
   const mates = list('mates').map((look, i) => ({ name: ['Morg', 'Hester', 'Pim', 'Rook'][i % 4], level: save.level, look: Number(look) || 2, kin: (CAST[Number(look)] || {}).kin || null, weapons: ['sword'], health: params.has('matehurt') ? 0.2 : 1 }));
-  begin(new DungeonRun(getLevel(levelId), hero, seed, { nudges, repeat: !!save.clears[levelId] || params.has('repeat'), weak: params.has('weak'), mates, hard: Number(params.get('hard') || 0), quests: list('quests').map((id) => QUESTS[id]).filter(Boolean) }));
+  const make = () => new DungeonRun(getLevel(levelId), structuredClone(hero), seed, { nudges, repeat: !!save.clears[levelId] || params.has('repeat'), weak: params.has('weak'), mates, hard: Number(params.get('hard') || 0), quests: list('quests').map((id) => QUESTS[id]).filter(Boolean) });
+  begin(make());
   run.drain();
-  const skip = Number(params.get('ff') || 0);                     // jump ahead this many seconds
+  let skip = Number(params.get('ff') || 0);                     // jump ahead this many seconds
+  if (params.has('before')) { const twin = make(); let at = 0; while (!twin.finished && !at) { twin.tick(); if (twin.drain().some((e) => e.type === params.get('before') || e[params.get('before')] === true)) at = twin.t; } skip = Math.max(0, at - Number(params.get('lead') || 3)); }      // or to just before something happens: before=crush, before=bossDown
   for (let i = 0; i < skip / TICK && !run.finished; i++) {
     run.tick();
     if (params.get('nudge') === 'secret' && Math.abs(run.t - 24) < TICK / 2) run.nudge('secret');
@@ -223,10 +226,7 @@ function placeCamera(t, dt) {
 }
 const project = (x, y, z = 0) => { v3.set(x, y, z).project(camera); return [(v3.x * 0.5 + 0.5) * window.innerWidth, (-v3.y * 0.5 + 0.5) * window.innerHeight]; };
 
-// ── the very first thing a new player is told ──
-const FIRST_HINT = 'This is an idle game. Your adventurer will explore dungeons for you, and you can choose to help, or let them do it by themselves. You can even log off, and your adventurer will continue without you. This first dungeon is very short, so stick around for now...';
-// ...and a remark about them a little way into their very first run, while it carries on underneath.
-const SECOND_HINT = "This is your first adventurer. He's rubbish, clearly. But you can train him by running him through dungeons. Look at the poor soul. Actually... he's managing ok for now. Don't tell him that the next dungeon is much harder.";
+// ── the very first thing a new player is told (FIRST_HINT), and a remark a little way into their first run (SECOND_HINT) ──
 let firstRun = false, remarked = false;
 const hintsOn = () => (desk ? game.settings.hints !== false : save.hints !== false) && !params.has('nohints');
 let firstName = '';
@@ -239,7 +239,6 @@ async function setOff() {
   mode = 'idle'; hud.hint = null;
   if (desk) attach((await desk.begin(firstName)).rec); else { save.name = firstName; storeSave(); startSolo(); }
 }
-function hintsOff() { if (desk) desk.setting('hints', false); else { save.hints = false; storeSave(); } }
 
 // ── the player's hands ──
 // A cracked wall can be clicked to send the adventurer to look at it. Gives the number of the hidden room behind it, or -1.
@@ -267,8 +266,7 @@ window.addEventListener('pointerdown', (e) => {
   if (mode === 'naming') { if (hit === 'setoff') nameDone(); return; }
   hud.armed = null;
   if (finger && hit && /^pack:(equip|potion)/.test(hit) && before !== hit) { hud.armed = hit; return; }       // no pointer to hold over it: the first tap says what it is, the second uses it
-  if (mode === 'hint') { if (hit === 'hintsoff') hintsOff(); if (hud.hint.age > 0.3) setOff(); return; }       // any click starts; the button also silences hints for good
-  if (hit === 'hintsoff') { hintsOff(); hud.hint = null; return; }
+  if (mode === 'hint') { if (hud.hint.age > 0.3) setOff(); return; }       // any click starts
   if (hit === 'hintbox') { hud.hint = null; return; }
   if (!hit && mode === 'report' && hud.report && hud.report.max) { const b = hud.report.bar, x = e.clientX / hud.zoom; pull = { y: e.clientY, bar: !!b && x >= b.x && x < b.x + b.w }; document.body.setPointerCapture(e.pointerId); return; }
   if (hit === 'again') again();
