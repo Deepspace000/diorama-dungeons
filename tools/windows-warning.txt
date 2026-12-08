@@ -1,0 +1,34 @@
+DIORAMA DUNGEONS: POCKET QUESTS
+If Windows shows a warning when you start the game
+
+
+BEFORE YOU START
+  If the game came as a .zip file, right-click it and choose "Extract All"
+  first. Then open the new folder and double-click "Diorama Dungeons".
+
+
+"WINDOWS PROTECTED YOUR PC"
+  The first time you start the game, Windows may show a blue box with this
+  heading. It appears because this is a small game without a paid publisher's
+  certificate, so Windows does not recognise it. It does not mean that
+  Windows has found a virus.
+
+  If you downloaded the game from its own page:
+      https://bickering-goat.itch.io/diorama-dungeons
+
+    1. Click "More info" in the blue box.
+    2. Click "Run anyway".
+
+  Windows normally asks only once.
+
+
+WHEN NOT TO CLICK "RUN ANYWAY"
+  - You got the game from anywhere other than the page above.
+  - Your virus scanner names an actual threat.
+  In either case, delete it and download it again from the page above.
+
+
+NO "RUN ANYWAY" BUTTON?
+  Some computers, such as those run by a school or workplace, do not allow
+  it. Please leave that setting alone and play in your browser instead:
+      https://deepspace000.github.io/diorama-dungeons-play/

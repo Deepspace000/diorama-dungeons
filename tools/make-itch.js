@@ -26,5 +26,7 @@ gather(APP, app);
 const electron = require('electron/package.json').version;
 execSync(`npx --yes @electron/packager@20.3.1 "${app}" "Diorama Dungeons" --platform=win32 --arch=x64 --electron-version=${electron} --no-prune --overwrite --out="${path.join(OUT, 'packed')}" --win32metadata.CompanyName="Bickering Goat" --icon="${path.join(__dirname, 'icon.ico')}"`, { stdio: 'inherit', cwd: ROOT });
 fs.renameSync(path.join(OUT, 'packed', 'Diorama Dungeons-win32-x64'), path.join(OUT, 'windows'));
+// Windows warns about the game before any of it can run, so what to do about that is in a file beside it
+fs.writeFileSync(path.join(OUT, 'windows', 'READ ME FIRST - if Windows shows a warning.txt'), fs.readFileSync(path.join(__dirname, 'windows-warning.txt'), 'utf8').replace(/\r?\n/g, '\r\n'));
 for (const dir of ['packed', 'app']) fs.rmSync(path.join(OUT, dir), { recursive: true, force: true });
 console.log(`Both versions are in ${OUT}`);

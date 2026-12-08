@@ -71,6 +71,8 @@ The small map in the corner fills in as they explore, with the floors already be
 
 The Windows version updates itself from the public play copy: every time it starts it reads `win.json` there, downloads the files that changed, and uses them from the next start. So **every release also needs `npm run site` and a push of `_site/`** (see NEXT.md), or players of the Windows version will not get it. Raise `shell` in `package.json` only when Electron or `boot.js` changes: the game then asks players to download it again from itch.io.
 
+Windows may warn players the first time they start the download, before any of the game can run. What to do is in `tools/windows-warning.txt`, which `npm run itch` puts beside the .exe; the same words belong in the itch.io page's install instructions.
+
 `NEXT.md` says where the work stands and what is still to be checked.
 
 Progress is saved in `.diorama-dungeons/save.json` in your home folder. Delete that file to start over.

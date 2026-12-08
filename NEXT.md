@@ -155,6 +155,12 @@ On itch.io and the play copy.
 
 **Checked:** `npm test`; the card, a crushing blow and the opening box in the real window. Runs under way when the game updates will end differently.
 
+## Not released yet: loading screen, and the Windows warning
+
+- The game opens on its name, "Loading" and a bar with a number (`src/loading.js`). The number follows the files, the pictures and the town being built. If something cannot be fetched it says so.
+- `npm run itch` puts **READ ME FIRST - if Windows shows a warning.txt** beside the .exe (`tools/windows-warning.txt`). Windows shows its warning before the game can run, so the game cannot show a notice itself. Only a code-signing certificate reduces the warning.
+- **To do at release:** upload the Windows version to itch.io again (the self-updater does not bring the text file), and paste the steps into the page's install instructions.
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.
