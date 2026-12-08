@@ -77,7 +77,7 @@ const flowers = (P, rand, x, z, count, from, to, tints) => { for (let i = 0; i <
 export const HIDDEN = {
   orchard(P, rand, x, z) {
     for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) {
-      if (i === 1 && k === 1) continue; const tx = x + i * 2.5, tz = z + k * 2.4; P.add('bark', tx, 0.55, tz, 0.3, 1.1, 0.3, { bevel: 0.06 }); P.add('leaves_pale', tx, 1.5, tz, 1.5, 0.9, 1.5, { bevel: 0.14, tint: dim([0.5, 0.82, 0.42], rand) }); P.add('leaves_pale', tx, 2.1, tz, 1.0, 0.5, 1.0, { bevel: 0.14, tint: dim([0.5, 0.82, 0.42], rand) });
+      if (i === 1 && k === 1) continue; const tx = x + i * 2.5, tz = z + k * 2.4; P.add('bark', tx, 0.55, tz, 0.3, 1.1, 0.3, { bevel: 0.06 }); P.add('leaves_pale', tx, 1.5, tz, 1.5, 0.9, 1.5, { bevel: 0.14, tint: dim([0.2, 0.56, 0.12], rand) }); P.add('leaves_pale', tx, 2.1, tz, 1.0, 0.5, 1.0, { bevel: 0.14, tint: dim([0.2, 0.56, 0.12], rand) });
       for (let n = 0; n < 7; n++) { const a = n * 0.9 + i + k * 2; P.add(n % 3 ? '#f0404a' : '#ffd23c', tx + Math.cos(a) * 0.74, 1.25 + (n % 3) * 0.28, tz + Math.sin(a) * 0.74, 0.17, 0.17, 0.17, flat); }
     }
     for (const [dx, dz] of [[1.8, 3.3], [3.5, 1.4]]) { P.add(WOOD, x + dx, 0.2, z + dz, 0.6, 0.4, 0.6, flat); for (const [a, b] of [[-0.12, -0.1], [0.14, 0.08], [-0.08, 0.16], [0.1, -0.14]]) P.add('#f0404a', x + dx + a, 0.46, z + dz + b, 0.2, 0.18, 0.2, flat); }

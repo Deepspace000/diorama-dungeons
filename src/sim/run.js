@@ -86,7 +86,7 @@ const PIT = { spikes: 3, embers: 2.5, water: 0 };
 
 // A dungeon that has been beaten can be gone into again on a harder setting. tough: creatures and traps
 // against the usual   power: the dungeon's rating against the usual   pay: gold and experience   finds: what the treasure holds
-export const HARD = [{ name: 'Normal', tough: 1, power: 1, pay: 1, finds: 1 }, { name: 'Hard', tough: 1.4, power: 1.4, pay: 1.7, finds: 2 }, { name: 'Very hard', tough: 1.9, power: 1.85, pay: 2.6, finds: 3 }];
+export const HARD = [{ name: 'Normal', tough: 1, power: 1, pay: 1, finds: 1 }, { name: 'Hard', tough: 1.4, power: 1.4, pay: 1.7, finds: 2 }, { name: 'Very hard', tough: 1.9, power: 1.85, pay: 2.6, finds: 3 }, { name: 'Deadly', tough: 2.75, power: 2.6, pay: 4, finds: 4 }];
 export const ratedOf = (level, hard = 0) => level.power.map((p) => Math.round(p * HARD[hard].power));
 
 // The hidden rooms on a floor. The older floors have one at most.

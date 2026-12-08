@@ -8,6 +8,10 @@ import { SKILLS, gearOf } from '../src/sim/gear.js';
 import { DUNGEONS, getLevel } from '../src/levels.js';
 import { makeFloor } from '../src/sim/gen.js';
 import { tongue, VOICES, VOICE_LINES } from '../src/sim/barks.js';
+import { GIVERS, QUESTS, PLACES_HIDDEN, QUESTS_AT_ONCE, askOf, payOf } from '../src/game/quests.js';
+import { UPGRADES, MATERIAL_PRICE } from '../src/game/buildings.js';
+import { WEAPONS, WORN, TIERS } from '../src/sim/gear.js';
+import { HARD, ratedOf } from '../src/sim/run.js';
 
 let failed = 0;
 const check = (what, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${detail ? '  (' + detail + ')' : ''}`); };
@@ -297,6 +301,42 @@ check('goblins too, and call themselves by name', gobTalk.length > 5 && smallWor
 check('skeletons say everything backwards', boneTalk.length > 5 && tongue('skeleton', 'Down we go.') === 'Og ew nwod.' && tongue('skeleton', tongue('skeleton', 'mind the rungs')) === 'Mind the rungs', boneTalk.slice(0, 2).join(' | '));
 const deadTalk = said('undead', 'Mort');
 check('the restless dead are terribly well spoken', deadTalk.length > 5 && deadTalk.some((l) => /presume|compliments|exquisite|proprietor|forward|vulgar/.test(l)) && tongue('undead', 'Back in one piece.') === 'Back in one piece, I must confess.' && tongue('undead', 'Good stew tonight.').startsWith('Splendid bouillon') && tongue('undead', 'Ow!') === 'Upon my soul! Ow!', deadTalk.slice(0, 3).join(' | '));
+
+// ── tiers, shops that grow, quests, hidden places, harder dungeons ──
+{
+  const rich = (built, materials = {}) => { const q = new Game(null, T0), h = q.addHero('Ash'); h.level = 8; q.gold = 90000; q.built = { tavern: true, ...built }; q.materials = { ...materials }; return [q, h]; };
+  check('every weapon and piece of armour belongs to a tier', Object.values(WEAPONS).every((w) => TIERS[w.tier]) && Object.values(WORN).every((w) => TIERS[w.tier]));
+  let [q, h] = rich({ smith: true }); const sells = () => shopList(h, q.gold, q.built, q.materials).some((i) => i.id.endsWith('fireSword'));
+  check('fire-steel is not for sale until the forge is bigger', !shopList(h, q.gold, q.built, q.materials).some((i) => i.id.endsWith('fireSword') && i.ok));
+  check('a shop cannot grow without the finds it needs', !q.act('build', ['smith'], T0) && q.gold === 90000);
+  q.materials = Object.fromEntries(Object.keys(MATERIAL_PRICE).map((k) => [k, 99])); const was = q.materials['beetle shell'], U = UPGRADES.smith[0];
+  check('with them it can, and they are used up', q.act('build', ['smith'], T0) && q.gold === 90000 - U.cost && q.materials['beetle shell'] === was - U.needs['beetle shell'] && sells());
+  const item = shopList(h, q.gold, q.built, q.materials).find((i) => i.id.endsWith('fireSword')), gold = q.gold; check('and then the weapon can be bought', item.ok && q.act('buy', [h.id, item.id], T0) !== false && h.owned.includes('fireSword') && q.gold === gold - item.cost);
+  check('each tier is stronger than the last', heroPower({ ...h, weapons: ['sunSword'] }) > heroPower({ ...h, weapons: ['fireSword'] }) && heroPower({ ...h, weapons: ['fireSword'] }) > heroPower({ ...h, weapons: ['steelSword'] }) && heroPower({ ...h, weapons: ['steelSword'] }) > heroPower({ ...h, weapons: ['sword'] }));
+
+  [q, h] = rich({}); Object.assign(h, { kit: { atk: 5, hp: 5, def: 5 } });
+  check('every quest has somebody to ask it and somewhere to go', Object.values(QUESTS).every((k) => GIVERS[k.by] && DUNGEONS[k.level]) && Object.values(GIVERS).every((k) => !k.place || PLACES_HIDDEN[k.place]));
+  check('nobody asks from a place not found yet', askOf('orla', q.quests, q.found, T0).state === 'none' && !q.act('quest', ['accept', 'orla'], T0));
+  const pot = q.gold; check('finding a place pays once, and its person speaks up', q.act('explore', ['orchard'], T0) && q.gold === pot + PLACES_HIDDEN.orchard.gold && !q.act('explore', ['orchard'], T0) && askOf('orla', q.quests, q.found, T0).state === 'offer');
+  check('a quest can be accepted, once', q.act('quest', ['accept', 'jory'], T0) && !q.act('quest', ['accept', 'jory'], T0) && q.quests.active.length === 1);
+  check('it cannot be handed in before it is done', !q.act('quest', ['handin', 'letters', h.id], T0));
+  const other = q.addHero('Pim'); Object.assign(other, { kit: { atk: 5, hp: 5, def: 5 } }); const elsewhere = q.send(other.id, 2, T0); check('it only goes along to its own dungeon', !(elsewhere.quests || []).length);
+  const rec = q.send(h.id, 1, T0); check('whoever goes there takes it with them', rec.quests.length === 1 && rec.quests[0].id === 'letters');
+  const copy = JSON.parse(JSON.stringify(q)); q.advance(sec(400)); q.advance(sec(600)); const entry = q.quests.active[0]; check('and brings back what was asked for', entry && entry.got === 3, JSON.stringify(entry));
+  const later = new Game(copy, sec(600)); later.advance(sec(600)); later.advance(sec(700)); check('the same if the game was closed meanwhile', later.quests.active[0].got === 3 && later.found.includes('orchard'));
+  const before = q.gold; check('handing it in pays, and they ask for the next thing', q.act('quest', ['handin', 'letters', h.id], sec(700)) && q.gold === before + QUESTS.letters.gold && q.quests.done.letters === 1 && askOf('jory', q.quests, q.found, sec(700)).quest.id === 'parcel');
+  check('something to wear goes to whoever you choose', (() => { q.quests.active.push({ id: 'mailbag', got: 1, at: T0 }); return q.act('quest', ['handin', 'mailbag', h.id], sec(700)) && h.worn.feet === 'pathBoots'; })());
+  check('done a second time it pays half, and gives nothing to wear', payOf(QUESTS.mailbag, true).gold === QUESTS.mailbag.gold / 2 && payOf(QUESTS.mailbag, true).gift === null);
+  for (const id of ['dill', 'hettie', 'agnes', 'orla', 'celeste', 'rusk']) q.act('quest', ['accept', id], sec(700)); check('only so many at once', q.quests.active.length === QUESTS_AT_ONCE && q.act('quest', ['drop', q.quests.active[0].id], sec(700)) && q.quests.active.length === QUESTS_AT_ONCE - 1);
+
+  check('a dungeon cannot be made harder before it has been beaten', !q.act('hard', [5, 1], sec(700)));
+  check('once it has, it can, one step at a time', q.act('hard', [1, 1], sec(700)) && !q.act('hard', [1, 2], sec(700)) && q.hard[1] === 1);
+  const hardRec = q.send(h.id, 1, sec(5000)); check('a run remembers how hard it was set', hardRec && hardRec.hard === 1);
+  q.advance(sec(5400)); check('beating it opens the next', q.act('hard', [1, 2], sec(5400)), JSON.stringify(q.clears[1]));
+  const goldOn = (hard) => { const run = new DungeonRun(getLevel(1), { ...h, weapons: ['steelSword'] }, 77, { hard }); while (!run.finished) { run.tick(); run.drain(); } return run.result.loot.gold; }; check('harder pays more', goldOn(2) > goldOn(1) && goldOn(1) > goldOn(0), [0, 1, 2].map(goldOn).join(', '));
+  check('and is rated higher', HARD.every((k, n) => !n || ratedOf(DUNGEONS[1], n)[0] > ratedOf(DUNGEONS[1], n - 1)[0]));
+  const old = JSON.parse(JSON.stringify(new Game(null, T0))); delete old.quests; delete old.found; delete old.hard; const up = new Game(old, T0); check('a save from before quests still loads', up.quests.active.length === 0 && up.found.length === 0 && up.act('quest', ['accept', 'jory'], T0));
+}
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

@@ -414,7 +414,7 @@ class TownHud extends Hud {
         drawText(c, `+${a.gold} ●   +${a.fame} ★` + (a.levelUp ? `   now level ${a.level}!` : '') + (a.failed ? '   limped home' : ''), x + 12, yy + 36 + i * 22, '#7a5a3a', 1, false);
       });
       this.button('awayok', 'Good', x + Math.round((w - 32) / 2), yy + h - 17, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
-    } else if (s.settings.notify === null && s.heroes.length && window.desk && window.desk.state) {
+    } else if (s.settings.notify === null && !(view.chosen && ['sheet', 'shop', 'quests', 'where', 'board'].includes(view.chosen.id)) && s.heroes.length && window.desk && window.desk.state) {
       const w = 222, x = W - w - 8, yy = 26;
       this.panel(x, yy, w, 42);
       drawText(c, 'Tell you when adventurers come home?', x + 8, yy + 8, '#3d2c22', 1, false);
@@ -652,7 +652,7 @@ class TownHud extends Hud {
       if (it.ok) this.button(it.act, it.label, r - textWidth(it.label) - 8, cy + 4, dark);
       else { const t = blocked ? it.why : it.label; drawText(c, t, r - textWidth(t), cy + 3, it.have ? good : blocked ? bad : faint, 1, false); }
       const btn = it.ok ? textWidth(it.label) + 12 : 0, needs = Object.entries(it.needs || {}); let end = r - btn;       // the finds it takes: a small picture and how many, red where there are too few
-      if (needs.length && !blocked && !it.have) { let qx = end; for (const [k, n] of [...needs].reverse()) { const enough = (s.materials[k] || 0) >= n; qx -= 11; drawSmall(c, 'find:' + k, qx, cy + 12); qx -= textWidth(String(n)) + 1; drawText(c, String(n), qx, cy + 13, enough ? good : bad, 1, false); qx -= 3; } end = qx; }
+      if (needs.length && !blocked && !it.have) { let qx = end; for (const [k, n] of [...needs].reverse()) { const enough = (s.materials[k] || 0) >= n; qx -= 11; drawSmall(c, 'find:' + k, qx, cy + 12); qx -= textWidth(String(n)) + 1; drawText(c, String(n), qx, cy + 13, enough ? good : bad, 1, false); qx -= 3; } end = qx; if (it.gain > 0 && !it.best) { const t = `+${it.gain}`, tx = r - textWidth(it.label) - 14 - textWidth(t); if (tx > nx + textWidth(it.name) + 4) drawText(c, t, tx, cy + 3, good, 1, false); } }
       else if (it.gain > 0 && !blocked) { const t = `+${it.gain} power`, tx = end - textWidth(t); if (tx > cx + 26 + textWidth(it.gives)) { drawText(c, t, tx, cy + 12, good, 1, false); end = tx; } }
       drawText(c, shorten(it.gives, end - cx - 25), cx + 22, cy + 12, faint, 1, false);
       if (hot) site.tip = [needs.length && !it.have ? `${it.name}: ${it.cost} ● and ${needsList(it.needs)}. You have ${needs.map(([k]) => s.materials[k] || 0).join(', ')}. Found in ${[...new Set(needs.map(([k]) => DUNGEONS[(FOUND_AT[k] || [1])[0]].name))].join(', ')}.` : it.old ? `${it.name}: ${it.old.name} is traded in for ${it.old.worth} ●` : it.have ? `${hero.name} has this already` : it.gain > 0 ? `${it.name}: ${it.gives}. ${hero.name} gains ${it.gain} power` : `${it.name}: ${it.gives}`, this.time];
@@ -800,7 +800,7 @@ class TownHud extends Hud {
       const label = done ? 'Hand in' : 'Show'; this.button(done ? `showfolk:${q.by}` : `showdungeon:${q.level}`, label, x + w - 18 - textWidth(label), yy + 1, done ? { fill: '#3d7a3a', edge: '#b6f08a', color: '#f6fff0' } : dark); yy += 25;
     }
     if (shown.length) { drawText(c, 'People with something to ask:', x + 10, yy, ink, 1, false); yy += 13; for (const id of shown) { const q = askOf(id, s.quests, s.found, now).quest; drawText(c, shorten(`${GIVERS[id].name}: ${DUNGEONS[q.level].name}`, w - 60), x + 14, yy + 1, soft, 1, false); this.button(`showfolk:${id}`, 'Show', x + w - 18 - textWidth('Show'), yy - 2, dark); yy += 14; } if (asking.length > shown.length) { drawText(c, `and ${asking.length - shown.length} more`, x + 14, yy, soft, 1, false); yy += 10; } }
-    const all = Object.keys(PLACES_HIDDEN).length; drawText(c, `Hidden places found: ${(s.found || []).length} of ${all}.` + ((s.found || []).length < all ? ' Look for lanes that end at thick trees.' : ''), x + 10, y + h - 18, soft, 1, false);
+    const all = Object.keys(PLACES_HIDDEN).length, more = (s.found || []).length < all; drawText(c, `Hidden places found: ${(s.found || []).length} of ${all}.`, x + 10, y + h - (more ? 28 : 18), soft, 1, false); if (more) drawText(c, 'Look for lights that rise out of thick trees.', x + 10, y + h - 18, soft, 1, false);
     this.buttons.push({ id: 'nothing', x, y, w, h });
   }
   card(site, s, now, W, H, view) {
@@ -813,7 +813,8 @@ class TownHud extends Hud {
       if (L.dangers) lines.push(...wrapText(`Dangers: ${L.dangers.map((k) => HARM_NAMES[k] || k).join(', ')}.`, w - 20));
       if (finds.length) lines.push(...wrapText(`Found here: ${finds.map((k) => (k.endsWith('glass') || k.endsWith('silk') ? k : k + 's')).join(', ')}.`, w - 20));
       for (const e of wantedAt(L.id)) lines.push(...wrapText(`★ Quest: ${taskOf(QUESTS[e.id])}${QUESTS[e.id].n > 1 ? ` (${e.got} so far)` : ''}.`, w - 20).map((t) => [t]));
-      levels = open ? HARD.map((q, n) => [q, n]) : null; if (levels) lines.push(...wrapText(set ? `${HARD[set].name}: everything is tougher. ${Math.round((HARD[set].pay - 1) * 100)}% more gold, and ${['', '', 'twice', 'three times'][HARD[set].finds]} the finds.` : 'Beaten once, so it can be made harder for better pay.', w - 20));
+      levels = open ? HARD.map((q, n) => [q, n]) : null; if (levels) lines.push(...wrapText(set ? `${HARD[set].name}: everything is tougher. ${Math.round((HARD[set].pay - 1) * 100)}% more gold, and ${['', '', 'twice', 'three times', 'four times'][HARD[set].finds]} the finds.` : 'Beaten once, so it can be made harder for better pay.', w - 20));
+      if (levels && HARD[open + 1]) lines.push(...wrapText(`Beat it on ${HARD[open].name} to open ${HARD[open + 1].name}.`, w - 20));
       const there = s.runs.filter((r) => r.levelId === site.dungeon).flatMap((r) => [r.hero.name, ...(r.mates || []).map((m) => m.name)]); if (there.length) lines.push(...wrapText(`Down there now: ${there.join(', ')}.`, w - 20));
       const ready = s.heroes.filter((h) => free(h, now)); crew = (site.with || []).map((id) => ready.find((h) => h.id === id)).filter(Boolean); if (ready.length === 1) crew = ready;
       if (!ready.length) lines.push('Nobody is free to go.');
@@ -857,7 +858,7 @@ class TownHud extends Hud {
       for (const [q, label, dx, row] of picks) this.button(`with:${q.id}`, label, x + dx, wy + 10 + row * 15, crew.includes(q) ? { fill: '#3d7a3a', edge: '#b6f08a', color: '#f6fff0' } : { fill: '#cbbd98', edge: '#8a744e', color: '#3d2c22', flat: true });
       after.forEach(([t, col], i) => drawText(c, t, x + 10, wy + 13 + (down + 1) * 15 + i * 10, col, 1, false));
     }
-    if (levels) { let bx = x + 10; const open = hardestOpen(s.clears[site.dungeon]), set = hardOf(site.dungeon); for (const [q, n] of levels) if (n <= open) bx += this.button(`hard:${site.dungeon}:${n}`, q.name, bx, y + 23 + lines.length * 10, n === set ? { fill: ['#3d7a3a', '#a8641a', '#a8322a'][n], edge: '#f6efd8', color: '#fffaf0' } : { fill: '#cbbd98', edge: '#8a744e', color: '#3d2c22', flat: true }) + 3; else drawText(c, `${q.name}: beat it on ${HARD[n - 1].name.toLowerCase()} first`, bx + 2, y + 26 + lines.length * 10, '#8a744e', 1, false), bx += 400; }
+    if (levels) { let bx = x + 10; const open = hardestOpen(s.clears[site.dungeon]), set = hardOf(site.dungeon); for (const [q, n] of levels) if (n <= open) bx += this.button(`hard:${site.dungeon}:${n}`, q.name, bx, y + 23 + lines.length * 10, n === set ? { fill: ['#3d7a3a', '#a8641a', '#a8322a', '#5a2a7a'][n], edge: '#f6efd8', color: '#fffaf0' } : { fill: '#cbbd98', edge: '#8a744e', color: '#3d2c22', flat: true }) + 3; }
     drawText(c, site.level ? `${site.name}   Level ${site.level}` : nameOf(site), x + 10, y + 8, '#3d2c22', 1, false);
     lines.forEach((l, i) => {
       if (!Array.isArray(l)) { drawText(c, l, x + 10, y + 22 + i * 10, '#7a5a3a', 1, false); return; }

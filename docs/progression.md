@@ -102,13 +102,37 @@ Gold there comes in bars, so more fits in a slot. Without that, a full pack made
 
 Every run also has a good or bad day behind it (each blow up to 14% stronger or weaker), so a dungeon near the edge of an adventurer's reach can go either way. That is what makes trying again worth it.
 
+### Harder settings
+
+Beating a dungeon opens the next setting for it, one at a time.
+
+| Setting | Creatures' health and attack | Rating | Gold | Finds |
+|---|---|---|---|---|
+| Normal | x1 | x1 | x1 | x1 |
+| Hard | x1.4 | x1.4 | x1.7 | x2 |
+| Very hard | x1.9 | x1.85 | x2.6 | x3 |
+| Deadly | x2.75 | x2.6 | x4 | x4 |
+
+How often a typical adventurer of each tier gets through, 12 runs each (`node tools/hard.mjs`):
+
+| Dungeon and setting | Rated | Plain (power 8) | Iron (14) | Steel (20) | Fire-steel (28) | Citrine (42) |
+|---|---|---|---|---|---|---|
+| Sporefall, Normal | 8-11 | 42% | 100% | 100% | 100% | 100% |
+| Sporefall, Deadly | 21-29 | 0% | 0% | 8% | 100% | 100% |
+| Turquoise Cistern, Normal | 11-14 | 0% | 100% | 100% | 100% | 100% |
+| Turquoise Cistern, Deadly | 29-36 | 0% | 0% | 0% | 42% | 100% |
+| Citrine Keep, Normal | 14-18 | 0% | 8% | 100% | 100% | 100% |
+| Citrine Keep, Hard | 20-25 | 0% | 0% | 25% | 100% | 100% |
+| Citrine Keep, Very hard | 26-33 | 0% | 0% | 0% | 100% | 100% |
+| Citrine Keep, Deadly | 36-47 | 0% | 0% | 0% | 0% | 83% |
+
 **Kit** is bought in steps, and the number of steps of each kind is capped at level + 1. So a new level opens up more kit as well as more health and attack.
 
-| | Step 1 | Step 2 | Step 3 | Step 4 |
-|---|---|---|---|---|
-| Sharpening (+1 attack) | 30 | 55 | 90 | 140 |
-| Padded jerkin (+6 health) | 30 | 55 | 90 | 140 |
-| Buckler (+1 defence) | 45 | 80 | 130 | 200 |
+| | Step 1 | Step 2 | Step 3 | Step 4 | Step 5 | Step 6 | Step 7 |
+|---|---|---|---|---|---|---|---|
+| Sharpening (+1 attack) | 30 | 55 | 90 | 140 | 200 | 280 | 380 |
+| Padded jerkin (+6 health) | 30 | 55 | 90 | 140 | 200 | 280 | 380 |
+| Buckler (+1 defence) | 45 | 80 | 130 | 200 | 290 | 400 | 540 |
 
 Oak club 55, short spear 55, healing draught 18.
 
@@ -120,6 +144,8 @@ Oak club 55, short spear 55, healing draught 18.
 | Satchel | 5 | 40 | 160 |
 | Backpack | 8 | 110 | 280 |
 | Explorer's pack | 12 | 280 | 440 |
+| Carrying frame | 16 | 650 and 3 spider silk (trader improved once) | 600 |
+| Travelling trunk | 20 | 1,300 and 5 frog skin (trader improved twice) | 760 |
 
 **Morale** runs from 0 to 100 and starts at 70.
 
@@ -153,7 +179,7 @@ Buildings are dear on purpose: each is several good runs' worth of gold. A run o
 
 The tavern itself is there from the start: bed (free), a hot meal (8 gold), a drink (6), an evening of talk (free). The innkeeper sells the first step of each kind of kit, the satchel and draughts.
 
-What the trader pays for finds: glowcap 4, crystal shard 8, beetle shell 10, bat wing 10, spider silk 12, spore cap 12.
+What the trader pays for finds: glowcap 4, crystal shard 8, beetle shell 10, bat wing 10, spider silk 12, spore cap 12, wasp wing 16, frog skin 18, crab claw 20, fire scale 24, lamp glass 28, golem brick 34.
 
 ## What the shops sell
 
@@ -166,9 +192,40 @@ The lists are in `src/sim/gear.js` (`WEAPONS`, `WORN`, `TONICS`) and `src/game/b
 | Trader | One charm each: lucky coin 110, spyglass 90, warm scarf 70, field guide 100, hidden purse 85 |
 | Herbatorium | Tonics for one run: stone, fire, bear 25, swift 15. Clear-head tea 5 (sobers), calming tea 18 (low mood up to 60) |
 
-Worn things go on head, hands, feet, or as the one charm, and take no pack slots. A new one for the same place trades the old one in at half its price. A weapon's attack counts only while it is in hand; a better one takes the pack place of a lesser one that deals the same blow.
+Weapons and armour by tier:
+
+| Tier | Level | Shop must be | Weapons | Armour |
+|---|---|---|---|---|
+| I Plain | 1 | built | club, spear 55 | cap 45, gloves 80, boots 60, wool cloak 50 |
+| II Iron | 1 or 2 | built | 120 to 200, +1 attack | helm 160, gauntlets 170, soft boots 150, quilted cloak 170 |
+| III Steel | 3 or 4 | built | 340 to 480, +2 attack | helm 300, gauntlets 330, boots 310, waxed cloak 310 |
+| IV Fire-steel | 4 | improved once | 620 to 660 and finds, +3.5 attack | 520 to 580 and finds |
+| V Citrine | 5 | improved twice | 1,500 to 1,600 and finds, +5.5 attack | 1,200 to 1,300 and finds |
+
+| Shop | First improvement | Second improvement |
+|---|---|---|
+| Blacksmith | 900, 4 beetle shell, 6 crystal shard: fire-steel weapons | 2,400, 4 golem brick, 4 fire scale: citrine weapons |
+| Armourer | 900, 4 spider silk, 4 beetle shell: fire-steel armour | 2,400, 4 golem brick, 4 crab claw: citrine armour |
+| Trader | 800, 4 bat wing, 3 wasp wing: 16-slot pack, better charms | 2,000, 3 lamp glass, 4 frog skin: 20-slot pack, phoenix feather |
+| Herbatorium | 800, 4 spore cap, 8 glowcap: draughts heal 22, strong tonics | 2,000, 3 lamp glass, 4 wasp wing: draughts heal 32, hero's tonic |
+
+Five things to wear are only given for quests: the beekeeper's hat, wayfarer's boots, patchwork cloak, little brass bell, and ring of the seven hills.
+
+Worn things go on head, hands, feet, back, or as the one charm, and take no pack slots. A new one for the same place trades the old one in at half its price. A weapon's attack counts only while it is in hand; a better one takes the pack place of a lesser one that deals the same blow.
 
 Measured at level 1 with all the kit that level allows, knowing the creatures, 20 runs each: changing the three plain weapons for iron ones takes Sporefall from 65% to 95% and Spinner's Deep from 80% to 85%. Adding cap, gloves, boots and coin takes Spinner's Deep to 100%.
+
+## Quests and hidden places
+
+Ten people have three quests each, given in order. Four can be under way at once. Each belongs to one dungeon: things to find, somebody to bring home, or a named creature half as big again as its kind. Things found count only if the adventurer gets out. Rewards run from 70 gold in Glowcap Hollow to 1,300 gold and 4 golem bricks in Citrine Keep. Once all three are done, that person asks for them again after 20 minutes, for half the gold and nothing to wear.
+
+| Who | Where | Dungeons |
+|---|---|---|
+| Jory, Farmer Dill, Hettie, Agnes | the town and its fields | 1 to 8 |
+| Orla, Brother Moss, Nan Pike, Ivo | the old orchard, the hidden shrine, Nan's cove, the stone circle | 1 to 11 |
+| Celeste, Captain Rusk | the Painted Hills | 6 to 11 |
+
+The other hidden places are the quiet meadow, the glass lake and the painters' garden. Each place pays 40 to 300 gold, most with gems or finds, the first time it is explored.
 
 ## Town score, and who it draws
 
@@ -202,7 +259,7 @@ Whoever is sent leads; others at a loose end can go along. Companions walk in th
 
 ## The walk to the pot
 
-When a run ends, won or lost, nothing is in the pot yet. Each adventurer walks back along the trail (21 to 26 seconds, by dungeon) and tips their share in; that is when it counts. On the trail they cannot be sent or given time off, and nothing mends. It happens whether the game is open or not.
+When a run ends, won or lost, nothing is in the pot yet. Each adventurer walks back along the trail (26 to 72 seconds, by dungeon) and tips their share in; that is when it counts. On the trail they cannot be sent or given time off, and nothing mends. It happens whether the game is open or not.
 
 ## What is built so far
 
@@ -211,4 +268,5 @@ When a run ends, won or lost, nothing is in the pot yet. Each adventurer walks b
 - Power, kit, weapons, packs, knowledge of creatures, working styles, morale and plans, as described above.
 - A level and gauge in the dungeon window and in the town's roster, and fireworks on a new level.
 - The Painted Hills: six dungeons for levels 2 and 3, with jumps, traps and hidden rooms.
+- Five tiers of gear, shop improvements, harder settings, quests and hidden places.
 - Not yet: dungeons for level 4 and up, the map of the continent.

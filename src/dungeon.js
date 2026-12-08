@@ -15,7 +15,7 @@ import { conduct } from './game/conduct.js';
 import { buildWorld } from './world.js';
 import { loadSprites } from './sprite.js';
 import { RunView, loadGoods } from './view.js';
-import { QUESTS } from './game/quests.js';
+import { QUESTS, GIVERS } from './game/quests.js';
 import { Sparks } from './fx.js';
 import { Lens } from './post.js';
 import { Governor } from './pace.js';
@@ -214,6 +214,7 @@ function finishRun(result) {
   const rated = level.power && ratedOf(level, result.hard || 0);
   if (result.kind === 'failed' && rated && result.hero.power < rated[1]) notes.push({ text: `This place is rated power ${rated[0]} to ${rated[1]}${result.hard ? ` on ${HARD[result.hard].name.toLowerCase()}` : ''}; ${result.hero.name} has ${result.hero.power}.`, color: '#a8322a' });
   if (result.nowKnown && result.nowKnown.length) notes.push({ text: `Now knows what hurts ${result.nowKnown.map((k) => CREATURE[k] || k).join(', ')}.`, color: '#3d7a3a' });
+  for (const q of result.quests || []) { const Q = QUESTS[q.id]; if (Q) notes.push(q.got >= q.n ? { text: `Quest done: ${Q.title}. Hand it in to ${GIVERS[Q.by].name.split(',')[0]}.`, color: '#3d7a3a' } : { text: `Quest not finished: ${Q.title}.`, color: '#a8322a' }); }
   if (result.form < 0.93) notes.push({ text: 'An off day: nothing landed right.' }); else if (result.form > 1.07) notes.push({ text: 'On fine form today.' });
   // those who went along
   for (const m of result.mates || []) notes.push({ text: `${m.name}: ${m.out ? 'dropped out hurt' : result.kind === 'won' ? 'came through' : 'walked out'}` + (m.gained ? `, ${m.gained} experience` : '') + (m.levelsGained ? `, now level ${m.level}` : '') + '.', color: m.out ? '#a8322a' : '#3d7a3a' });

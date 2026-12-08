@@ -91,6 +91,35 @@ Layouts and runs in the first five dungeons are exactly as they were.
 
 **Not tried:** the new sounds have not been heard by anyone; speed of the bigger town on a real iPad.
 
+## Not released yet: tiers of gear, quests, a bigger town
+
+Built on the night of 8 December 2026. In the repository only: itch.io and the play copy are still 0.0.5.
+
+| New | How it works |
+|---|---|
+| Five tiers of gear | Plain, iron, steel, fire-steel, citrine. Each opens at a higher level. The last two also need finds from the dungeons. A cloak is a new thing to wear: it guards against traps, fire, cold or stings. |
+| Shop upgrades | Blacksmith, armourer, trader and herbatorium can each be improved twice, for gold and finds. The first sells fire-steel goods, the second citrine. |
+| Four settings for each dungeon | Normal, Hard, Very hard, Deadly. Beating one opens the next. Creatures are hardier; gold and finds are higher. |
+| Quests | Ten people, three quests each, four under way at once. Accepting one puts a thing, a person or a named creature into one dungeon. The reward comes when you hand it in. |
+| Hidden places | Five around the town, two in the hills. Click a thicket that shows something behind it. Four of the people are only met this way. |
+| Bigger islands | The town's is 120 by 82 (was 78 by 48), with fields running outwards, a windmill, a barn and more houses. The hills are 104 by 60 (was 78 by 44). Dungeons stand further out, so walks home are longer: 26 to 72 seconds. |
+
+Numbers are in `docs/progression.md`. Code: `src/game/quests.js`, `src/sim/gear.js`, `src/game/buildings.js`, `src/country.js`, `src/sim/barks3.js`.
+
+**Checked:** `npm test`; every quest was won with all its pieces found, six runs each, on Normal; runs in the older dungeons replay as they did; accepting, exploring, handing in and changing the setting were pressed in the real window.
+
+**Not tried:** speed of the bigger town on a real iPad; a whole game played from the start with these prices; the rescued brother on screen in a dungeon.
+
+**My guesses, easy to change:**
+
+| What | Where |
+|---|---|
+| Prices, levels and finds each item needs | `src/sim/gear.js` |
+| Upgrade prices | `UPGRADES` in `src/game/buildings.js` |
+| How much harder and better paid each setting is | `HARD` in `src/sim/run.js`, then check with `tools/hard.mjs` |
+| Four quests at once; people ask again after 20 minutes for half the gold | `src/game/quests.js` |
+| Walking times | `walk` in `src/levels.js` |
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.
@@ -134,6 +163,7 @@ Sound was muted in the two copies of the game that were open in Claude's browser
 | Command | What it does |
 |---|---|
 | `npm test` | Plays every dungeon without graphics, then about 100 checks of the game outside a run |
+| `node tools/hard.mjs 11 12` | How often each tier of gear gets through dungeon 11 at every setting, over 12 runs |
 | `node tools/calibrate.mjs 0 20 mates=1` | How often a pair gets through each dungeon (`mates=2` for three) |
 | `npx electron . --shots=_shots/x --save=_shots/save7.json` | A picture of a five-adventurer town (the fixtures in `_shots/` are not in the repository) |
 | `... "--do=go:1:3:5;wait:14000" --js=_shots/dockall.js` | Sends adventurer 1 to dungeon 3 with adventurer 5, then docks every run |
