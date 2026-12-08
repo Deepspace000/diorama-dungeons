@@ -11,6 +11,8 @@ npm install
 npm start
 ```
 
+If `Play Diorama Dungeons.cmd` says the game is not set up, also run `npx install-electron`: `npm install` alone does not fetch Electron.
+
 To play it in a browser instead, run `npm run serve` and open <http://localhost:5179/>. There, a dungeon run opens in a frame that floats over the town: drag it by its bar, pull its corner to resize it.
 
 ## How it plays
@@ -37,6 +39,7 @@ To play it in a browser instead, run `npm run serve` and open <http://localhost:
 | Control | What it does |
 |---|---|
 | Mouse wheel, drag | Zoom and slide the view |
+| Click an adventurer | Their card: what they are doing, mood, health and last run. Open their Kit, **Feed** them (a meal, 8 gold), **Treat** them to time off, or **Reward** them (25 gold, mood up 15 at once, every ten minutes at most) |
 | Click the tavern | Go inside. The notice board has a poster for each adventurer looking for work |
 | Click a cave, or **Send** | Send an adventurer in. Each run opens in its own window |
 | **Kit** | The adventurer's sheet: power, morale, pack, weapons, the shop, what they know, and their plan |
@@ -55,6 +58,8 @@ To play it in a browser instead, run `npm run serve` and open <http://localhost:
 | **M** | Sound on or off |
 
 The small map in the corner fills in as they explore, with the floors already behind them stacked above it.
+
+`npm run itch` builds the browser and Windows versions for itch.io into `_itch/`. Upload them with `butler push _itch/html bickering-goat/diorama-dungeons:html5 --userversion X` and `butler push _itch/windows bickering-goat/diorama-dungeons:windows --userversion X`.
 
 `NEXT.md` says where the work stands and what is still to be checked.
 

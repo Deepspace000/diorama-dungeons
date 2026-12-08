@@ -38,6 +38,9 @@ export const MORALE = {
 // about the tavern, fast in bed, and with food or a draught. Nothing tops it up when they are
 // sent out: they go as they are, however hurt. Someone on a standing order waits until they are "fit".
 export const HEALTH = { carried: 0.08, idlePerMin: 0.2, bedPerMin: 0.55, drink: 0.15, fit: 0.9, least: 0.3 };
+// A purse of gold pressed into their hand: spirits up at once, but not again until a while has passed.
+export const REWARD = { cost: 25, morale: 15, every: 600 };
+export const rewardWait = (hero, now) => Math.max(0, (hero.rewardedAt ?? -Infinity) + REWARD.every * 1000 - now) / 1000;
 export const isDrunk = (hero, now) => (hero.drunkUntil || 0) > now;
 // The kind of talker they are colours how hard a fall hits and where their spirits settle.
 const FALL_FEEL = { optimistic: 0.7, angry: 0.75, rigid: 0.85, dark: 0.9, scared: 1.25, depressed: 1.15, neurotic: 1.15 };
@@ -199,7 +202,7 @@ export class Game {
   // buy: (heroId, item from shopList)   sell: (heroId, weapon)   brew: (heroId) a draught from glowcaps
   // carry: (heroId, weapon) takes it along or leaves it behind   favour: (heroId, weapon) the one in hand
   // plan: (heroId, index into plansFor)   auto: (heroId) whether they manage their own pack
-  // treat: (heroId, a pastime from ACTIVITIES)   dismiss: (heroId) let them go, to make room for someone new
+  // treat: (heroId, a pastime from ACTIVITIES)   reward: (heroId) a gift of gold   dismiss: (heroId) let them go, to make room for someone new
   act(what, args, now) {
     if (what === 'build') {
       const B = BUILDINGS[args[0]]; if (!B || this.built[args[0]] || this.gold < B.cost) return false;
@@ -245,6 +248,10 @@ export class Game {
       hero.weapons.push(w); return true;
     }
     if (what === 'favour') { const w = args[1]; if (!hero.weapons.includes(w)) return false; hero.weapons = [w, ...hero.weapons.filter((x) => x !== w)]; return true; }      // the one they start with in hand
+    if (what === 'reward') {                            // gold from the pot, for them
+      if (hero.runId || this.gold < REWARD.cost || hero.morale >= 99.5 || rewardWait(hero, now) > 0) return false;
+      this.gold -= REWARD.cost; hero.morale = Math.min(100, hero.morale + REWARD.morale); hero.rewardedAt = now; this.mark(hero); return true;
+    }
     if (what === 'treat') {
       if (hero.runId || hero.haul) return false;        // time off needs them here in town
       const d = hero.doing && hero.doing.until > now ? hero.doing : null;

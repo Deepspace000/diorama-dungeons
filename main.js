@@ -29,7 +29,8 @@ const flag = (name) => process.argv.includes(`--${name}`);
 const shotPath = arg('shot'), shotsPrefix = arg('shots'), testing = !!(shotPath || shotsPrefix);
 const shotDelay = Number(arg('shot-delay') || 1500);
 const query = arg('query');
-if (testing) app.setPath('userData', path.join(app.getPath('temp'), 'diorama-dungeons-test'));
+// Electron would name its own folder after the game, but Windows allows no colon in a folder name and the game crashes on starting.
+app.setPath('userData', testing ? path.join(app.getPath('temp'), 'diorama-dungeons-test') : path.join(os.homedir(), '.diorama-dungeons', 'electron'));
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');     // sound without a first click
 app.setAppUserModelId('com.dioramadungeons.pocketquests');                       // lets Windows show our notices
 

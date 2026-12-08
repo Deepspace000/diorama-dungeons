@@ -245,6 +245,12 @@ for (const shape of ['zigzag', 'stair', 'shaft', 'ring']) for (let s = 1; s <= 1
 check('dungeons come in different shapes', shapes.size >= 5 && builtAll, [...shapes].join(', '));
 check('every creature has a weakness', Object.values(MOBS).every((m) => m.weak));
 
+// ── a reward ──
+g = new Game(null, T0); h = g.addHero('Tansy'); h.morale = 40; h.shaken = true; g.gold = 60;
+check('a reward costs gold and lifts their spirits at once', g.act('reward', [h.id], T0) && g.gold === 35 && Math.round(h.morale) === 55);
+check('not twice in ten minutes', !g.act('reward', [h.id], sec(300)) && g.gold === 35 && g.act('reward', [h.id], sec(601)) && g.gold === 10);
+check('no reward without the gold, or while they are down a dungeon', !g.act('reward', [h.id], sec(1300)) && (g.gold = 100, g.send(h.id, 1, sec(1300)), !g.act('reward', [h.id], sec(1301))) && g.gold === 100);
+
 // ── other tongues ──
 const said = (kin, name) => play(getLevel(1), { ...kitted, kin, name }, 9).seen.filter((e) => e.type === 'say').map((e) => e.text);
 const orcTalk = said('orc', 'Morg'), gobTalk = said('goblin', 'Snik'), boneTalk = said('skeleton', 'Clatter'), plainTalk = said(null, 'Wren');

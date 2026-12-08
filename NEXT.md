@@ -17,6 +17,20 @@ Everything below is in this repository. **None of it is on the public play copy 
 | Dialogue | About 1,800 lines (was about 670). An adventurer remembers which lines they have used and works through all of them before any comes round again. About a tenth less talk. |
 | Silent tests | Test launches never make a sound. |
 
+## Since then: itch.io, one place at a time, and the adventurer card
+
+Version 0.0.2, on itch.io as a browser game and a Windows download (<https://bickering-goat.itch.io/diorama-dungeons>). The GitHub play copy does not have it.
+
+| New | How it works |
+|---|---|
+| Startup crash fixed | The colon in the game's name made a data folder Windows refuses. `main.js` now sets the folder itself. |
+| One place at a time | An adventurer is in the tavern, or in the village, or on a run. Someone sent out leaves the village at once; someone coming back is not in the tavern until they have walked there. |
+| Click an adventurer | In the village, this opens a card with what they are doing, their mood, health and last run, and **Kit**, **Feed**, **Treat...**, **Reward** and **Send**. |
+| Reward | 25 gold for 15 mood, once every 10 minutes for each adventurer. These numbers are guesses. |
+| `npm run itch` | Builds both itch versions into `_itch/`. The butler commands are in the README. |
+
+**Not seen on screen yet:** the card opening at the top of the window, which it should do when it would cover the person clicked.
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.
