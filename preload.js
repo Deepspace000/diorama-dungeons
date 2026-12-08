@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('desk', {
   watch: ask('game:watch'),            // open the window for a run in progress
   nudge: ask('game:nudge'),            // (runId, step, kind) a nudge the player gave
   hire: ask('game:hire'),
+  act: ask('game:act'),                // (what, heroId, ...) buy, carry, favour, plan, auto, treat: see Game.act
   repeat: ask('game:repeat'),          // (heroId, levelId or null) a standing order
   setting: ask('game:setting'),        // (key, value)
   awaySeen: ask('game:awaySeen'),

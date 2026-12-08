@@ -6,8 +6,8 @@ import { rng } from './rng.js';
 // matches the weakness, "lacks" when it does not.
 export const WEAKNESS_LINES = {
   slash: { fits: ['A blade will work well here.', 'This is sword work.', 'Cut it and it comes apart.'], lacks: ['A blade would part it. I have none.', 'Wish I had an edge for this.'] },
-  bash:  { fits: ['Crushing will work well here.', 'A good thump should do it.'], lacks: ['Crushing would work well here. I only have a sword.', 'A club would serve better than this blade.'] },
-  stab:  { fits: ['A quick thrust will do it.', 'Stick it and it drops.'], lacks: ['A spear would skewer it. I will have to swing.', 'Hard to pin with a slashing blade.'] },
+  bash:  { fits: ['Crushing will work well here.', 'A good thump should do it.'], lacks: ['Crushing would work well here. I have nothing heavy.', 'A club would serve better than this.'] },
+  stab:  { fits: ['A quick thrust will do it.', 'Stick it and it drops.'], lacks: ['A spear would skewer it. I did not bring one.', 'Hard to pin without a point.'] },
 };
 
 // Lines by moment. Entries under "see" and "kill" are per creature; "any" is the fallback.
@@ -70,6 +70,19 @@ export const BARKS = {
   gather: ['These will sell.', 'Into the pack.', 'Somebody will want these.', 'Careful with the roots.'],
   rest: ['A moment by the fire.', 'Just to catch my breath.'],
   spores: ['Cough! Spores!', 'Do not breathe it in.', 'My eyes!'],
+  potion: ['Down the hatch!', 'That draught was worth every coin.', 'Bitter. Good.'],
+  formLow: ['Not feeling my best today.', 'My arms are lead this morning.', 'Slept badly. It shows.'],
+  formHigh: ['I feel sharp today.', 'Everything is landing today.', 'Light on my feet today.'],
+  think: ['Hold on. Let me think about this.', 'Now, what is the best way to go about it?', 'Options. There are always options.', 'High or low? Left or right? Hm.'],
+  muse: ['Hm? Oh. Sorry. Miles away.', 'Look at that. Just look at it.', 'I wonder who first came down here.', 'That rock looks like my aunt.'],
+  unknown: ['No idea what hurts it.', 'Never fought one of these.', 'What are you weak to, I wonder?'],
+  learned: ['I have the measure of these now.', 'Now I know how to deal with those.', 'Lesson learned. I will remember that.'],
+  equip: { sword: ['Sword out.', 'Blade for this one.'], club: ['Club time.', 'Out comes the club.'], spear: ['Spear, I think.', 'Point first.'], any: ['Right tool for the job.'] },
+  tryOther: ['That glanced off. Something else, then.', 'Not working. Let me try this.', 'It barely noticed. Change of plan.'],
+  packFull: ['My pack is full. It will have to stay.', 'No room. What a waste.', 'I cannot carry another thing.'],
+  noRoom: ['No room for that. Walking on.', 'Nowhere to put it.'],
+  tipped: ['Out go the leftovers. Gold weighs the same.', 'Sorry, mushrooms. Coins come first.'],
+  webCut: ['Urgh, web everywhere.', 'Through we go.', 'Thick as rope, this stuff.'],
   idle: ['Quiet down here.', 'Should have packed more bread.', 'I wonder who lit these mushrooms.', 'Drip. Drip. Drip.', 'The tavern feels far away.', 'My lantern likes it here.'],
   fall: ['Too... much...'],
 };
@@ -87,7 +100,8 @@ const RULES = {
   secretOpen: { urgent: true }, secretLoot: {}, cocoon: { urgent: true }, treasure: { urgent: true },
   levelUp: { urgent: true }, tooHard: { urgent: true, wait: 12 }, retreat: { urgent: true }, noReach: { urgent: true },
   idle: { chance: 1, wait: 17 }, fall: { urgent: true },
-  deeper: { chance: 0.7, wait: 20 }, gather: { chance: 0.5, wait: 25 }, rest: { urgent: true }, spores: { chance: 0.6, wait: 10 },
+  think: { chance: 0.7, wait: 14 }, muse: { urgent: true }, formLow: { wait: 999 }, formHigh: { wait: 999 }, unknown: { chance: 0.5 }, learned: { urgent: true }, equip: { chance: 0.6, wait: 8 }, tryOther: { urgent: true, wait: 6 }, packFull: { urgent: true, wait: 30 }, noRoom: { wait: 30 }, tipped: { wait: 30 }, webCut: { chance: 0.3, wait: 20 },
+  potion: { urgent: true }, deeper: { chance: 0.7, wait: 20 }, gather: { chance: 0.5, wait: 25 }, rest: { urgent: true }, spores: { chance: 0.6, wait: 10 },
 };
 const PAUSE = 3.4;        // seconds of quiet after any line before an ordinary one may follow
 
@@ -217,14 +231,16 @@ export class Narrator {
     this.last[kind] = t; this.quietUntil = t + (PAUSE + text.length * 0.03) / Math.min(1.6, Math.max(0.6, talk));
     return text;
   }
-  // First meeting with a kind of creature: name it, and say how its weakness sits with the weapon in hand.
-  meet(mobKind, weakness, weapon, t) {
+  // First meeting with a kind of creature on this run: name it and, if the adventurer knows what
+  // hurts it (weakness is given), say whether they are carrying the thing for the job.
+  meet(mobKind, weakness, carries, t) {
     const first = !this.seen[mobKind]; this.seen[mobKind] = true;
     if (!first) return this.line('seeAgain', t, mobKind);
     const opener = this.line('see', t, mobKind);
+    if (!opener || mobKind === 'slimelet') return opener;
     const hints = WEAKNESS_LINES[weakness];
-    if (!opener || !hints || mobKind === 'slimelet') return opener;
-    const pool = weapon === weakness ? hints.fits : hints.lacks;
+    if (!hints) { const u = BARKS.unknown; return this.rand() < 0.4 ? opener + ' ' + u[Math.floor(this.rand() * u.length)] : opener; }
+    const pool = carries ? hints.fits : hints.lacks;
     return opener + ' ' + pool[Math.floor(this.rand() * pool.length)];
   }
 }

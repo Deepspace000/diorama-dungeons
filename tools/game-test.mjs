@@ -1,32 +1,42 @@
 // Checks the game outside a run, with no windows: hiring, sending, nudges, runs finishing while
-// away, and carrying over a save from the first build.   node tools/game-test.mjs
-import { Game, HIRE_COST, AWAY_CAP } from '../src/game/state.js';
+// away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
+//   node tools/game-test.mjs
+import { Game, AWAY_CAP, MORALE, PLANS, shopList, moodOf } from '../src/game/state.js';
+import { DungeonRun, heroPower, MOBS } from '../src/sim/run.js';
+import { DUNGEONS, getLevel } from '../src/levels.js';
+import { makeFloor } from '../src/sim/gen.js';
 
 let failed = 0;
 const check = (what, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${detail ? '  (' + detail + ')' : ''}`); };
 const T0 = 1_800_000_000_000, sec = (n) => T0 + n * 1000;
+const STRONG = { atk: 2, hp: 2, def: 2 };
+const play = (level, hero, seed, each) => { const run = new DungeonRun(level, hero, seed); let t = 0; const seen = []; while (!run.finished && t++ < 30 * 1800) { if (each) each(run, t); run.tick(); seen.push(...run.drain()); } return { run, r: run.result, seen }; };
 
-// a first adventurer goes out and comes back
+// ── a first adventurer goes out and comes back ──
 let g = new Game(null, T0);
-const wren = g.addHero('Wren');
+const wren = g.addHero('Wren'); wren.kit = { ...STRONG };          // well kitted, so that this part is about the plumbing
 const r1 = g.send(wren.id, 1, T0);
 check('send starts a run', !!r1 && wren.runId === r1.id);
 check('cannot send someone who is out', g.send(wren.id, 1, T0) === null);
 check('nothing finished after 30 s', g.advance(sec(30)).length === 0 && g.runs[0].status.t > 29);
 const done = g.advance(sec(200));
 check('run finished by 200 s', done.length === 1 && done[0].kind === 'won', JSON.stringify(done[0]));
-check('other dungeons open after the first', g.canSend(wren, 3, sec(201)).ok && !new Game(null, T0).canSend({ runId: null, restUntil: 0 }, 3, T0).ok);
-check('rewards arrived', g.gold >= 100 && g.fame > 0 && g.clears[1].count === 1 && wren.runId === null, `gold ${g.gold} fame ${g.fame} last ${g.clears[1].lastTime}s`);
+check('other dungeons open after the first', g.canSend(wren, 3, sec(201)).ok && !new Game(null, T0).canSend({ runId: null, morale: 70 }, 3, T0).ok);
+check('rewards arrived', g.gold >= 40 && g.fame > 0 && g.clears[1].count === 1 && wren.runId === null, `gold ${g.gold} fame ${g.fame} last ${g.clears[1].lastTime}s`);
 check('level 1 for a while', wren.level === 1 && wren.xp > 5 && wren.xp < 60, `xp ${wren.xp}`);
+check('a win lifts morale', wren.morale > MORALE.start, `morale ${wren.morale}`);
+check('they learned about what they fought', (wren.knows.slime || 0) >= 3 && wren.knows.boss >= 1, JSON.stringify(wren.knows));
 
-// hiring
+// ── hiring ──
+g.gold = 200;
 check('can hire with enough gold', g.canHire().ok);
 const before = g.gold, second = g.hire(sec(210), g.offers[1].id);
 check('three posters are up', g.offers.length === 3 && new Set(g.offers.map((o) => o.voice)).size === 3, g.offers.map((o) => `${o.name} ${o.cost}g ${o.voice}`).join(', '));
 check('hire costs gold and adds someone new', !!second && g.gold < before && g.gold >= before - 110 && second.name !== 'Wren' && second.look !== 1 && g.offers.length === 3, second && `${second.name}, look ${second.look}, ${second.traits}`);
 check('tavern is full at two', !g.canHire().ok, g.canHire().why);
+second.kit = { ...STRONG };
 
-// two out at once, one of them nudged; the same record always plays out the same way
+// ── two out at once, one of them nudged; the same record always plays out the same way ──
 const a = g.send(wren.id, 1, sec(300)), b = g.send(second.id, 1, sec(305));
 g.advance(sec(320));
 check('nudge is recorded', g.nudge(a.id, Math.round(24 * 30), 'secret') && a.nudges.length === 1);
@@ -34,20 +44,97 @@ const once = Game.play(a, 400).run.result, twice = Game.play(a, 400).run.result;
 check('a run replays identically', JSON.stringify(once) === JSON.stringify(twice) && once.nudgesUsed === 1, `secret ${once.secret}, grade ${once.letter}`);
 check('repeat runs teach less', once.loot.xp < 15, `xp ${once.loot.xp}`);
 const both = g.advance(sec(600));
-check('both came home', both.length === 2 && g.runs.length === 0, both.map((d) => `${d.heroName} ${d.letter}`).join(', '));
+check('both came home', both.length === 2 && g.runs.length === 0, both.map((d) => `${d.heroName} ${d.kind} ${d.letter}`).join(', '));
 
-// closing the game: saved, reopened much later
-g.send(wren.id, 1, sec(700));
+// ── closing the game: saved, reopened much later ──
+g.advance(sec(1500));                                             // long enough for anyone to be patched up
+g.send(wren.id, 1, sec(1500));
 const saved = JSON.parse(JSON.stringify(g));
-const later = new Game(saved, sec(700 + 3600));
-check('a run finishes while the game is closed', later.advance(sec(700 + 3600)).length === 1 && later.runs.length === 0);
-g.send(second.id, 1, sec(800)); g.advance(sec(801));
-const longGone = new Game(JSON.parse(JSON.stringify(g)), sec(801 + AWAY_CAP + 5000));
-check('time away is capped', Math.abs((sec(801 + AWAY_CAP + 5000) - longGone.runs[0].startedAt) / 1000 - (AWAY_CAP + 1)) < 2);
+const later = new Game(saved, sec(1500 + 3600));
+check('a run finishes while the game is closed', later.advance(sec(1500 + 3600)).length >= 1 && later.runs.length === 0);
+g.advance(sec(1800)); g.send(second.id, 1, sec(1800)); g.advance(sec(1801));
+const longGone = new Game(JSON.parse(JSON.stringify(g)), sec(1801 + AWAY_CAP + 5000));
+check('time away is capped', Math.abs((sec(1801 + AWAY_CAP + 5000) - longGone.runs[0].startedAt) / 1000 - (AWAY_CAP + 1)) < 2);
 
-// a save from the first build
+// ── a save from the first build ──
 const old = new Game({ name: 'Pip', level: 2, xp: 37, gold: 225, gems: 1, materials: { glowcap: 6 }, runs: 2, clears: { 1: { letter: 'A', total: 86, time: 69 } }, nudges: false }, T0);
-check('old save carries over', old.heroes.length === 1 && old.heroes[0].name === 'Pip' && old.gold === 225 && old.clears[1].count === 1 && old.settings.nudges === false);
+check('old save carries over', old.heroes.length === 1 && old.heroes[0].name === 'Pip' && old.gold === 225 && old.clears[1].count === 1 && old.settings.nudges === false && old.heroes[0].morale === MORALE.start && old.heroes[0].weapons[0] === 'sword');
+
+// ── power, and dungeons that are too much for a newcomer ──
+const bare = { name: 'T', level: 1, xp: 0, traits: [] }, kitted = { ...bare, kit: STRONG };
+let wonBare = 0, wonKit = 0; const N = 30;
+for (let s = 1; s <= N; s++) { if (play(getLevel(1), bare, s * 17).r.kind === 'won') wonBare++; if (play(getLevel(1), kitted, s * 17).r.kind === 'won') wonKit++; }
+check('a newcomer rarely gets through the first dungeon first go', wonBare < N * 0.6 && wonBare > 0, `${wonBare}/${N}`);
+check('kitted out for their level, they do', wonKit >= N * 0.9, `${wonKit}/${N}`);
+check('power: 5 bare, more with kit, weapons and draughts', heroPower(bare) === 5 && heroPower(kitted) === 8 && heroPower({ ...kitted, weapons: ['sword', 'club'], potions: 1 }) > 8);
+check('every dungeon has a rating, rising', Object.values(DUNGEONS).every((d, i, all) => d.power && d.power[0] < d.power[1] && (!i || d.power[0] >= all[i - 1].power[0])), Object.values(DUNGEONS).map((d) => d.power.join('-')).join(' '));
+check('low morale weakens, high morale helps', heroPower({ ...kitted, mood: -0.25 }) < heroPower(kitted) && moodOf({ morale: 90 }) > 0 && moodOf({ morale: 50, shaken: true }) < 0);
+
+// ── the shop ──
+g = new Game(null, T0); const pim = g.addHero('Pim'); g.gold = 1000;
+const price = (id) => shopList(pim, g.gold).find((i) => i.id === id);
+check('kit can be bought up to the cap for their level', g.act('buy', [pim.id, 'kit:atk'], T0) && g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'kit:atk'], T0) && pim.kit.atk === 2 && /level 2/.test(price('kit:atk').why), price('kit:atk').why);
+check('buying costs gold', g.gold === 1000 - 30 - 55, `gold ${g.gold}`);
+check('a new weapon goes in the pack if there is room', g.act('buy', [pim.id, 'weapon:club'], T0) && pim.weapons.join() === 'sword,club' && g.power(pim) > 6);
+check('draughts need a free slot', g.act('buy', [pim.id, 'potion'], T0) && !g.act('buy', [pim.id, 'potion'], T0) && price('potion').why === 'Pack is full');
+check('a bigger pack makes room', g.act('buy', [pim.id, 'pack'], T0) && g.act('buy', [pim.id, 'potion'], T0) && pim.potions === 2 && pim.pack === 1);
+check('weapons can be left behind, but not the last one', g.act('carry', [pim.id, 'club'], T0) && pim.weapons.join() === 'sword' && !g.act('carry', [pim.id, 'sword'], T0) && g.act('carry', [pim.id, 'club'], T0));
+check('the weapon in hand can be chosen', g.act('favour', [pim.id, 'club'], T0) && pim.weapons[0] === 'club');
+
+// ── packs: no room, no keeping it ──
+const hall = getLevel(1);
+const small = play(hall, { ...kitted, slots: 3 }, 5).r, big = play(hall, { ...kitted, slots: 8 }, 5).r;
+check('a belt pouch cannot hold a whole haul', small.kind === 'won' && small.loot.gold <= 80 && small.left.gold > 0 && small.packFull, `kept ${small.loot.gold}, left ${small.left.gold}`);
+check('a backpack can', big.loot.gold > small.loot.gold && big.left.gold === 0 && Object.keys(big.loot.materials).length > 0, `kept ${big.loot.gold} and ${JSON.stringify(big.loot.materials)}`);
+
+// ── knowledge and weapons ──
+const burrow = getLevel(2), armed = { ...kitted, weapons: ['sword', 'club'], slots: 8 };
+const green = play(burrow, armed, 7), wise = play(burrow, { ...armed, knows: { beetle: 3 } }, 7);
+const firstClub = (p) => p.seen.find((e) => e.type === 'equip' && e.weapon === 'club');
+check('not knowing beetles, they find the club by trial', firstClub(green) && firstClub(green).why === 'try', firstClub(green) && firstClub(green).why);
+check('knowing beetles, they take up the club at once', firstClub(wise) && firstClub(wise).why === 'known');
+check('knowledge grows with every run', (green.r.learned.beetle || 0) > 0 && (green.r.learned.slime || 0) > 0, JSON.stringify(green.r.learned));
+const byHand = play(burrow, { ...armed, knows: { beetle: 3 }, auto: false }, 7);
+check('with the pack in the player\'s hands, they do not change weapon themselves', !firstClub(byHand));
+const told = play(burrow, { ...armed, auto: false, potions: 1 }, 7, (run, t) => { if (t === 300) run.nudge('equip:club'); if (run.hero.hp < run.hero.hpMax - 5 && run.hero.potions) run.nudge('potion'); });
+check('the player can change their weapon and have them drink', told.seen.some((e) => e.type === 'equip' && e.why === 'told') && told.r.potionsUsed === 1, `potions used ${told.r.potionsUsed}`);
+
+// ── morale, and what they do after a bad run ──
+const fallNow = (game, hero, plan, at) => {                        // send them somewhere hopeless and wait for the fall
+  hero.plan = plan; hero.kit = {}; game.clears[1] = { count: 1, best: null, lastTime: 60 };
+  game.send(hero.id, 5, at);
+  for (let t = at; t < at + 600000; t += 1000) { const d = game.advance(t); if (d.length) return { at: t, d: d[0] }; }
+  return null;
+};
+g = new Game(null, T0); let h = g.addHero('Odile');
+let f = fallNow(g, h, { fall: 'rest' }, T0);
+check('a fall knocks morale down and puts them to bed', f && f.d.kind === 'failed' && h.morale < MORALE.start - 10 && h.doing && h.doing.why === 'patch' && !g.canSend(h, 1, f.at).ok, `morale ${Math.round(h.morale)}`);
+const after = h.morale; g.advance(f.at + 100000);
+check('plan "rest": to bed until their spirits are back', h.doing && h.doing.what === 'rest' && h.doing.why === 'plan' && h.runId === null);
+g.advance(f.at + 3600000);
+check('rest mends morale', h.morale > after + 10 && !h.doing, `morale ${Math.round(h.morale)}`);
+
+g = new Game(null, T0); h = g.addHero('Fenn'); g.gold = 50;
+f = fallNow(g, h, { fall: 'drink' }, T0); g.advance(f.at + 100000);
+check('plan "drink": to the bar, and it costs', h.doing && h.doing.what === 'drink' && g.gold < 50 + f.d.gold, `gold ${g.gold}`);
+
+g = new Game(null, T0); h = g.addHero('Rook');
+f = fallNow(g, h, { fall: 'retry', minutes: 15 }, T0); g.advance(f.at + 100000);
+check('plan "try again": straight back out after patching up', h.runId !== null && g.runs[0].levelId === 5);
+const all = g.advance(f.at + 3 * 3600000);
+check('they stop trying when the time is up, or when worn out', h.runId === null && all.length >= 1 && all.length < 12, `${all.length + 1} tries, morale ${Math.round(h.morale)}`);
+g = new Game(null, T0); h = g.addHero('Sable'); h.morale = 10; g.settle(h, sec(1));
+check('worn out: they will not go, and see to their own rest', !g.canSend(h, 1, sec(1)).ok && h.doing && h.doing.why === 'recover');
+g.advance(sec(3600));
+check('and they come round', h.morale >= MORALE.steady && g.canSend(h, 1, sec(3600)).ok, `morale ${Math.round(h.morale)}`);
+check('plans are listed for the player', PLANS.length >= 4 && g.act('plan', [h.id, 2], sec(3600)) && h.plan.fall === 'retry');
+
+// ── the shapes of dungeons ──
+const shapes = new Set(); let builtAll = true;
+for (const d of Object.values(DUNGEONS)) for (const fl of getLevel(d.id).floors) shapes.add(fl.shape || 'by hand');
+for (const shape of ['zigzag', 'stair', 'shaft', 'ring']) for (let s = 1; s <= 12; s++) { try { makeFloor({ seed: s * 91, shape, bands: 2, length: 44, flip: s % 2 === 0, creatures: ['slime', 'bat', 'beetle'], gather: 1, chests: 1, secret: true, webs: 1 }); } catch { builtAll = false; } }
+check('dungeons come in different shapes', shapes.size >= 5 && builtAll, [...shapes].join(', '));
+check('every creature has a weakness', Object.values(MOBS).every((m) => m.weak));
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

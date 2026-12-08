@@ -3,14 +3,16 @@
 //   node tools/sim-test.mjs              every dungeon, eight seeds each, one summary line per dungeon
 //   node tools/sim-test.mjs 3            dungeon 3, one line per seed
 //   node tools/sim-test.mjs 3 7 -v       dungeon 3, seed 7, every event
-//   add: weak (an underpowered hero), nudge (ask for the secret), map (print the floors), level=2 (hero level)
+//   add: bare (a newcomer with nothing; otherwise they are fully kitted for level 1), weak (hopeless),
+//        nudge (ask for the secret), map (print the floors), level=2 (hero level)
 import { DUNGEONS, getLevel } from '../src/levels.js';
-import { DungeonRun, TICK } from '../src/sim/run.js';
+import { DungeonRun, TICK, MOBS } from '../src/sim/run.js';
 
 const args = process.argv.slice(2), verbose = args.includes('-v'), weak = args.includes('weak'), nudge = args.includes('nudge');
 const nums = args.filter((a) => /^\d+$/.test(a)).map(Number), heroLevel = Number((args.find((a) => a.startsWith('level=')) || 'level=1').slice(6));
 const ids = nums.length ? [nums[0]] : Object.keys(DUNGEONS).map(Number), seeds = nums.length > 1 ? [nums[1]] : Array.from({ length: args.includes('many') ? 40 : 8 }, (_, i) => i + 1);
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const kitted = args.includes('bare') ? {} : { kit: { atk: 2, hp: 2, def: 2 }, weapons: ['sword', 'club', 'spear'], potions: 2, slots: 12, knows: Object.fromEntries(Object.keys(MOBS).map((k) => [k, 9])) };
 let bad = 0;
 
 for (const id of ids) {
@@ -18,7 +20,7 @@ for (const id of ids) {
   if (args.includes('map')) level.floors.forEach((f, i) => console.log(`-- floor ${i + 1}\n${f.grid.toText()}`));
   const rows = [];
   for (const seed of seeds) {
-    const run = new DungeonRun(level, { name: 'Tester', level: heroLevel, xp: 0 }, seed, { weak });
+    const run = new DungeonRun(level, { name: 'Tester', level: heroLevel, xp: 0, ...kitted }, seed, { weak });
     let ticks = 0, said = 0;
     while (!run.finished && ticks < 30 * 3600) {
       run.tick(); ticks++;

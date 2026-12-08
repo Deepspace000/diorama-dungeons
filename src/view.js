@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { PixelSprite } from './sprite.js';
 import { softTex, PX } from './assets.js';
 import { sfx, playMusic } from './audio.js';
+import { WEAPONS, CREATURE } from './sim/gear.js';
 
 const SPARK = {            // spark colours; values above 1 glow
   slime: [0.3, 1.7, 1.2], slimelet: [0.3, 1.7, 1.2], bat: [1.1, 0.5, 1.7], spider: [0.9, 0.3, 0.45], boss: [0.4, 1.7, 1.7],
@@ -12,6 +13,17 @@ const SPARK = {            // spark colours; values above 1 glow
   spores: [0.7, 1.6, 0.5], teal: [0.4, 2.0, 1.6], cyan: [0.6, 1.6, 2.4],
 };
 const LAMP = 22;
+// A curtain of web across a passage, as a little picture made on the spot: threads from a point
+// near the top fanning out, tied together by sagging cross-threads.
+function webTexture(blocksHigh) {
+  const w = 20, h = Math.max(16, Math.round(blocksHigh * 16)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const c = cv.getContext('2d'), line = (x0, y0, x1, y1, a) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); c.fillStyle = `rgba(226,222,240,${a})`; for (let i = 0; i <= n; i++) c.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1); };
+  const ax = w / 2, ends = [[0, 0], [w - 1, 0], [0, h * 0.5], [w - 1, h * 0.45], [0, h - 1], [w - 1, h - 1], [w * 0.3, h - 1], [w * 0.7, h - 1], [ax, 0]], ay = h * 0.3;
+  for (const [ex, ey] of ends) line(ax, ay, ex, ey, 0.95);
+  for (const k of [0.3, 0.55, 0.8]) for (let i = 0; i < ends.length; i++) { const a = ends[i], b = ends[(i + 2) % ends.length]; line(ax + (a[0] - ax) * k, ay + (a[1] - ay) * k, ax + (b[0] - ax) * k, ay + (b[1] - ay) * k + 1, 0.6); }
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false;
+  return tex;
+}
 const PROP = { treasure: 'chest', chest: 'chest', fountain: 'spring', cocoon: 'cocoon', rest: 'fire' };      // the sprite for each kind of stop
 
 export class RunView {
@@ -52,8 +64,16 @@ export class RunView {
     for (const v of this.mobs.values()) this.dropMob(v);
     this.mobs.clear();
     for (const p of this.props) this.root.remove(p.sprite.group);
-    this.props = [];
+    for (const w of this.webs || []) { this.root.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.map.dispose(); w.mesh.material.dispose(); }
+    this.props = []; this.webs = [];
     f.stops.forEach((s, i) => {
+      if (s.type === 'web') {                                // a curtain from floor to roof
+        const tall = Math.max(2, (s.roof ?? s.y + 2) + 1 - s.y), light = world.spriteLight(s.x, s.y + tall / 2, this.tmp), k = 0.35 + 0.25 * Math.min(2, Math.max(light[0], light[1], light[2]));
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.25, tall), new THREE.MeshBasicMaterial({ map: webTexture(tall), transparent: true, depthWrite: false, color: new THREE.Color(k, k, k * 1.08), side: THREE.DoubleSide }));
+        mesh.position.set(s.x, s.y + tall / 2, 0.35); mesh.visible = !run.done[i];
+        this.root.add(mesh); this.webs.push({ stop: i, mesh });
+        return;
+      }
       const id = s.type === 'gather' ? (s.item === 'glowcap' ? 'glowcap' : 'vein') : PROP[s.type];
       if (!id) return;
       const sprite = new PixelSprite(id, { glow: id === 'fire' ? 3.2 : 2.2 }), y = s.type === 'cocoon' ? Math.ceil(s.y) : s.type === 'rest' ? s.y + 0.1 : s.y;
@@ -96,7 +116,7 @@ export class RunView {
     hero.group.position.set(hx, hy, 0);
     this.attackT = Math.max(0, this.attackT - dt);
     let anim = { walk: 'walk', climb: 'climb', fall: 'fall', guard: 'guard', idle: 'idle', cheer: 'cheer', retreat: 'walk', down: 'hurt', loot: 'work', reach: 'work', drink: 'work',
-      gather: 'work', rest: 'idle', descend: 'climb', attack: 'attack', bash: 'attack' }[h.state] || 'idle';
+      gather: 'work', rest: 'idle', descend: 'climb', attack: 'attack', bash: 'attack', cut: 'attack', muse: 'idle' }[h.state] || 'idle';
     if (h.state === 'bash') {                              // hammering at the cracked wall
       this.bashT -= dt;
       if (this.bashT <= 0) { this.bashT = 0.36; hero.play('attack', true); sfx('thud'); this.sparks.burst(hx + h.face * 0.8, hy + 0.9, 0.6, SPARK.stone, { count: 6, speed: 2 }); }
@@ -163,6 +183,7 @@ export class RunView {
       case 'chest': { const p = e.which === 'secret' ? { sprite: this.secretChest } : this.propFor(e.stop); if (p && p.sprite) p.sprite.play('open'); break; }
       case 'freed': { const p = this.propFor(e.stop); if (p) p.sprite.play('empty'); break; }
       case 'gather': { const p = this.propFor(e.stop); if (p) p.sprite.play('picked'); break; }
+      case 'cut': { const w = (this.webs || []).find((q) => q.stop === e.stop); if (w) w.mesh.visible = false; break; }
     }
     if (quiet) return;
     switch (e.type) {
@@ -222,6 +243,11 @@ export class RunView {
       case 'gather': sp.burst(e.x, e.y + 0.4, 0.2, e.item === 'glowcap' ? SPARK.teal : SPARK.cyan, { count: 12, speed: 2.4, up: 3, life: 1.6, home }); hud.float(`+${e.amount} ${e.item}`, e.x, e.y + 1.1, '#9fe8d8'); sfx('coin'); break;
       case 'freed': sp.burst(e.x, e.y, -0.2, SPARK.moth, { count: 10, speed: 0.8, up: 1.8, gravity: -1.5, life: 2.2, spread: 0.3 }); sfx('chime'); break;
       case 'warn': hud.warn(); sfx('warn'); break;
+      case 'equip': hud.float(WEAPONS[e.weapon].short, e.x, e.y + 2.0, '#8fd0ff'); sp.burst(e.x, e.y + 1.0, 0.2, SPARK.white, { count: 5, speed: 1.4, life: 0.3 }); sfx('click'); break;
+      case 'learned': hud.float(`Knows ${CREATURE[e.kind] || e.kind} now`, e.x, e.y + 2.3, '#b6f08a'); sp.burst(e.x, e.y + 1.4, 0.2, SPARK.teal, { count: 16, speed: 1.6, up: 1.6, gravity: -0.5, life: 1.0 }); sfx('chime'); break;
+      case 'full': hud.float(e.lost ? `Pack full: left ${e.lost} ${e.what === 'gold' ? '●' : e.what === 'gems' ? '◆' : e.item}` : 'Pack full', e.x, e.y + 2.0, '#ff8a6a'); sfx('thud'); break;
+      case 'tipped': hud.float(`Tipped out ${e.amount} ${e.item}`, e.x, e.y + 1.7, '#9aa0b8'); break;
+      case 'cut': sp.burst(e.x, e.y + 1.2, 0.3, SPARK.web, { count: 22, speed: 2.2, up: 0.6, life: 0.9, spread: 0.5 }); sfx('swing'); break;
     }
   }
 }

@@ -133,6 +133,7 @@ function wire() {
   ipcMain.handle('game:watch', (e, id) => { if (game.run(id)) { openRun(id); changed(false); } return true; });
   ipcMain.handle('game:nudge', (e, id, step, kind) => { const ok = game.nudge(id, step, kind); if (ok) writeSave(); return ok; });
   ipcMain.handle('game:hire', (e, offerId) => { const h = game.hire(Date.now(), offerId); if (h) changed(); return h; });
+  ipcMain.handle('game:act', (e, what, ...args) => { const ok = game.act(what, args, Date.now()); if (ok) changed(); return ok; });
   ipcMain.handle('game:repeat', (e, heroId, levelId) => { const h = game.hero(heroId); if (h) { h.repeat = levelId || null; changed(); } return true; });
   ipcMain.handle('game:setting', (e, key, value) => { game.settings[key] = value; changed(); return true; });
   ipcMain.handle('game:awaySeen', () => { game.away = []; changed(); return true; });

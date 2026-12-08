@@ -6,7 +6,8 @@
   <script type="module">
     import { webDesk } from './webdesk.js';
     const s = await webDesk().state();
-    location.replace(s.heroes.length ? './town.html' : './dungeon.html?intro=1');
+    const slot = new URLSearchParams(location.search).get('slot');
+    location.replace((s.heroes.length ? './town.html' : './dungeon.html?intro=1') + (slot ? (s.heroes.length ? '?' : '&') + 'slot=' + slot : ''));
   </script>
 </body>
 </html>

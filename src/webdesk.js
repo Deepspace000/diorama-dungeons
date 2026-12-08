@@ -5,11 +5,14 @@
 // page is open, and while none is.
 import { Game, HIRE_COST, BEDS, summarise } from './game/state.js';
 
-const KEY = 'diorama-game';
+// ?slot=name keeps a separate game under that name, so tests never touch the real one
+const SLOT = new URLSearchParams(location.search).get('slot'), KEY = 'diorama-game' + (SLOT ? '-' + SLOT : '');
 let made = null;
 
 export function webDesk() {
   if (made) return made;
+  // a dungeon shown in a frame inside the town page shares the town's copy of the game
+  try { if (window.parent !== window && window.parent.__desk) return (made = window.parent.__desk); } catch { /* not ours to look at */ }
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* start fresh */ }
   const game = new Game(saved, Date.now()), listeners = [];
@@ -21,11 +24,15 @@ export function webDesk() {
     now: Date.now(), gold: game.gold, gems: game.gems, fame: game.fame, materials: game.materials, heroes: game.heroes, runs: game.runs,
     clears: game.clears, settings: game.settings, away: game.away, hire: { cost: HIRE_COST, beds: BEDS, ...game.canHire() }, watching: [], offers: game.offers || [],
   });
-  const changed = () => { save(); const s = snapshot(); for (const fn of listeners) fn(s); };
+  const tell = (s) => { for (let i = listeners.length - 1; i >= 0; i--) { try { listeners[i](s); } catch { listeners.splice(i, 1); } } };      // a frame that has closed drops out
+  const changed = () => { save(); tell(snapshot()); };
+  let viewer = null;                       // the town page can show a run itself, in a floating frame
+  const show = (id) => { if (viewer) viewer(id); else go('dungeon.html?run=' + id); };
   const page = (name) => { location.href = new URL(name, import.meta.url).href.replace('/webdesk.js', '/'); };
-  const go = (file) => { location.href = new URL('./' + file, location.href).href; };
+  const go = (file) => { location.href = new URL('./' + file + (SLOT ? (file.includes('?') ? '&' : '?') + 'slot=' + SLOT : ''), location.href).href; };
   save();
-  setInterval(() => { const done = game.advance(Date.now()); if (done.length) save(); const s = snapshot(); for (const fn of listeners) fn(s); }, 500);
+  setInterval(() => { const done = game.advance(Date.now()); if (done.length) save(); tell(snapshot()); }, 500);
+  window.addEventListener('pagehide', save);
   void page;
 
   made = {
@@ -40,10 +47,12 @@ export function webDesk() {
       const rec = game.send(heroId, levelId, Date.now());
       if (!rec) return null;
       changed();
-      if (watch && watch !== 'here') go('dungeon.html?run=' + rec.id);
+      if (watch && watch !== 'here') show(rec.id);
       return { rec: copy(rec), now: Date.now() };
     },
-    watch: async (id) => { if (game.run(id)) go('dungeon.html?run=' + id); return true; },
+    watch: async (id) => { if (game.run(id)) show(id); return true; },
+    act: async (what, ...args) => { const ok = game.act(what, args, Date.now()); if (ok) changed(); return ok; },
+    setViewer: (fn) => { viewer = fn; },
     nudge: async (id, step, kind) => { const ok = game.nudge(id, step, kind); if (ok) save(); return ok; },
     hire: async (offerId) => { const h = game.hire(Date.now(), offerId); if (h) changed(); return h ? copy(h) : null; },
     repeat: async (heroId, levelId) => { const h = game.hero(heroId); if (h) { h.repeat = levelId || null; changed(); } return true; },
@@ -54,5 +63,6 @@ export function webDesk() {
     onChange: (fn) => listeners.push(fn),
     reset: () => { localStorage.removeItem(KEY); },
   };
+  window.__desk = made;
   return made;
 }

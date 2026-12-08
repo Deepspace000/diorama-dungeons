@@ -8,13 +8,16 @@ import { loadSprites, PixelSprite } from './sprite.js';
 import { softTex } from './assets.js';
 import { Sparks } from './fx.js';
 import { Lens } from './post.js';
-import { Hud, drawText, textWidth, wrapText } from './hud.js';
+import { Hud, drawText, textWidth, wrapText, drawIcon, drawSlot } from './hud.js';
 import { DUNGEONS, sizeFeel } from './levels.js';
 import { PITCHES, POSTER_STYLE, STRENGTHS } from './game/posters.js';
 import { ASSETS } from './assets.js';
 import { webDesk } from './webdesk.js';
 import { VOICE_LINES } from './sim/barks.js';
 import { sfx, setMuted, isMuted } from './audio.js';
+import { Game, moodOf, moodWord, shopList, PLANS, planIndex, MORALE } from './game/state.js';
+import { heroStats, heroPower, MOBS } from './sim/run.js';
+import { WEAPONS, PACKS, KNOW_AT, CREATURE, STYLES } from './sim/gear.js';
 
 window.addEventListener('error', (e) => console.error('page error:', e.message));
 window.addEventListener('unhandledrejection', (e) => console.error('page error:', e.reason && (e.reason.stack || e.reason)));
@@ -26,11 +29,11 @@ const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).p
 // Opened in a plain browser there is no desktop app behind the window, so show a sample town.
 const sample = {
   now: Date.now(), gold: 125, gems: 1, fame: 8, materials: { glowcap: 3 }, runs: [], away: [], watching: [],
-  heroes: [{ id: 1, name: 'Wren', look: 1, voice: 'chatty', traits: ['Kind', 'Curious'], level: 1, xp: 18, runId: null, restUntil: 0, repeat: null }],
+  heroes: [Game.fit({ id: 1, name: 'Wren', look: 1, voice: 'chatty', traits: ['Kind', 'Curious'], level: 1, xp: 18, runId: null, repeat: null, doing: null, kit: { atk: 1 }, owned: ['sword', 'club'], weapons: ['sword', 'club'], knows: { slime: 4, bat: 1 }, morale: 52 }, Date.now())],
   clears: { 1: { best: { letter: 'A', total: 86 }, count: 1, lastTime: 69 } }, settings: { nudges: true, notify: false, muted: true }, hire: { cost: 80, beds: 2, ok: true, why: '' },
 };
 const nothing = async () => null;
-const desk = params.has('sample') ? { state: async () => sample, onChange() {}, send: nothing, watch: nothing, hire: nothing, repeat: nothing, setting: nothing, awaySeen: nothing } : (window.desk || webDesk());
+const desk = params.has('sample') ? { state: async () => sample, onChange() {}, send: nothing, watch: nothing, hire: nothing, repeat: nothing, setting: nothing, awaySeen: nothing, act: nothing } : (window.desk || webDesk());
 
 // ── the picture ──
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: false, powerPreference: 'high-performance' });
@@ -62,6 +65,8 @@ let state = await desk.state();
 if (state.settings.muted || params.has('mute')) setMuted(true);
 
 let chosen = null, hover = null;
+const powerOf = (h) => heroPower({ ...h, mood: moodOf(h) });        // their power as it stands, morale and all
+const free = (h, now) => !h.runId && !(h.doing && h.doing.until > now && (h.doing.what === 'drink' || h.doing.why === 'patch')) && h.morale >= MORALE.spent;
 
 // ── adventurers standing about, leaving and coming home ──
 const TAVERN_TALK = ['Good stew tonight.', 'My boots are finally dry.', 'Any work going?', 'Best fire for miles.', 'I could sleep for a week.', 'Who snores? Somebody snores.'];
@@ -165,7 +170,8 @@ class TownHud extends Hud {
     for (const site of sitesNow()) {
       if (!(site.id === 'tavern' || site.dungeon || site.id === 'board' || site.id === 'door' || site === view.hover || site === view.chosen)) continue;
       const [sx, sy] = at(site.at.x, site.at.y + (site.id === 'tavern' ? 4.2 : site.plot || place === 'inside' ? 1.4 : 2.2), site.at.z);
-      this.tag(site.name, sx, sy, site === view.chosen ? '#fff2a8' : site === view.hover ? '#ffffff' : '#cfc8e8');
+      const rated = site.dungeon && DUNGEONS[site.dungeon].power;
+      this.tag(rated ? `${site.name}  ${rated[0]}-${rated[1]}` : site.name, sx, sy, site === view.chosen ? '#fff2a8' : site === view.hover ? '#ffffff' : '#cfc8e8');
     }
     // what people are saying
     for (const a of actors.values()) {
@@ -187,23 +193,28 @@ class TownHud extends Hud {
     let y = 38;
     drawText(c, `Adventurers  ${s.heroes.length}/${s.hire.beds}`, 8, y, '#cfc8e8'); y += 13;
     for (const h of s.heroes) {
-      const runRec = s.runs.find((r) => r.id === h.runId), resting = h.restUntil > now;
-      c.fillStyle = 'rgba(12,8,26,0.62)'; c.fillRect(6, y - 3, 172, 49);
+      const runRec = s.runs.find((r) => r.id === h.runId), d = h.doing && h.doing.until > now ? h.doing : null;
+      c.fillStyle = 'rgba(12,8,26,0.62)'; c.fillRect(6, y - 3, 180, 61);
       drawText(c, h.name, 10, y, '#ffffff'); if (h.last || h === s.heroes[0]) drawText(c, h.voice, 10 + textWidth(h.name) + 7, y, '#8f88aa');      // you learn what kind of talker they are by hearing them
+      const pw = `Power ${powerOf(h)}`; drawText(c, pw, 182 - textWidth(pw), y, '#ffb86a');
       this.levelGauge(10, y + 11, { level: h.level, xp: h.xp, xpFrom: xpFrom(h.level), xpNext: xpFrom(h.level + 1) }, 0);
+      this.moraleBar(10, y + 22, h);
       let status = 'At the tavern', color = '#9fe8d8';
       if (runRec) { const t = Math.max(0, (now - runRec.startedAt) / 1000); status = t > 0 ? `${DUNGEONS[runRec.levelId].name}  ${runRec.status && runRec.status.floors > 1 ? `${runRec.status.floor}/${runRec.status.floors}  ` : ''}${clock(t)}` : 'Getting ready'; color = '#ffcb52'; }
-      else if (resting) { status = `Resting  ${clock((h.restUntil - now) / 1000)}`; color = '#c98bff'; }
-      drawText(c, status, 10, y + 23, color);
+      else if (d) { status = `${d.what === 'drink' ? 'Having a drink' : d.why === 'patch' ? 'Being patched up' : 'Resting'}  ${clock((d.until - now) / 1000)}`; color = '#c98bff'; }
+      else if (h.morale < MORALE.spent) { status = 'Worn out'; color = '#ff8a8a'; }
+      drawText(c, status, 10, y + 33, color);
       let bx = 10;
-      if (runRec) bx += this.button(`watch:${runRec.id}`, 'Watch', bx, y + 33) + 3;
-      else if (!resting) bx += this.button(`pick:${h.id}`, 'Send', bx, y + 33) + 3;
-      if (s.clears[1]) this.button(`repeat:${h.id}`, h.repeat ? 'Repeat on' : 'Repeat off', bx, y + 33, h.repeat ? { fill: 'rgba(40,90,60,0.9)', edge: '#7fd857', color: '#eaffdc' } : undefined);
-      y += 54;
+      if (runRec) bx += this.button(`watch:${runRec.id}`, 'Watch', bx, y + 43) + 3;
+      else if (free(h, now)) bx += this.button(`pick:${h.id}`, 'Send', bx, y + 43) + 3;
+      bx += this.button(`sheet:${h.id}`, 'Kit', bx, y + 43) + 3;
+      if (s.clears[1]) this.button(`repeat:${h.id}`, h.repeat ? 'Repeat on' : 'Repeat off', bx, y + 43, h.repeat ? { fill: 'rgba(40,90,60,0.9)', edge: '#7fd857', color: '#eaffdc' } : undefined);
+      y += 66;
     }
 
     // the card for whatever is chosen
     if (view.chosen && view.chosen.id === 'board') this.posters(s, W, H);
+    else if (view.chosen && view.chosen.id === 'sheet') this.sheet(view.chosen, s, now, W, H);
     else if (view.chosen && view.chosen.id === 'where') this.chooser(view.chosen, s, now, W, H);
     else if (view.chosen) this.card(view.chosen, s, now, W, H);
     // news from while the game was closed
@@ -228,19 +239,115 @@ class TownHud extends Hud {
     if (place === 'inside') this.button('outside', 'Step outside', Math.round((W - textWidth('Step outside') - 8) / 2), 5);
     if (fade > 0) { c.fillStyle = `rgba(4,2,10,${Math.min(1, fade)})`; c.fillRect(0, 0, W, H); }
   }
-  // "Where to?" for one adventurer: every dungeon they could set off for
+  // Morale as a bar, with marks where "shaken" and "worn out" begin, and a word for how they are.
+  moraleBar(x, y, h, ink = false) {
+    const c = this.ctx, m = Math.max(0, Math.min(100, h.morale ?? 70)), bw = 50, mood = moodOf(h);
+    const col = m < MORALE.spent ? '#d8433a' : h.shaken ? '#e08a2a' : m >= MORALE.well ? '#4cc38a' : '#c9b458';
+    c.fillStyle = ink ? '#3d2c22' : 'rgba(8,4,16,0.85)'; c.fillRect(x - 1, y - 1, bw + 2, 9);
+    c.fillStyle = ink ? '#cbbd98' : '#3a2c3a'; c.fillRect(x, y, bw, 7);
+    c.fillStyle = col; c.fillRect(x, y, Math.round(bw * m / 100), 7);
+    c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(x, y, Math.round(bw * m / 100), 2);
+    c.fillStyle = ink ? '#3d2c22' : 'rgba(8,4,16,0.9)'; for (const mark of [MORALE.spent, MORALE.low]) c.fillRect(x + Math.round(bw * mark / 100), y + 4, 1, 3);
+    drawText(c, moodWord(h), x + bw + 5, y, ink ? (mood < 0 ? '#a8322a' : mood > 0 ? '#3d7a3a' : '#8a744e') : col, 1, !ink);
+  }
+  // "Where to?" for one adventurer: every dungeon they could set off for, and how its rating sits with their power
   chooser(site, s, now, W, H) {
     const c = this.ctx, hero = s.heroes.find((h) => h.id === site.heroId), list = Object.values(DUNGEONS).filter((d) => !d.needs || s.clears[d.needs]);
     if (!hero) return;
-    const w = Math.min(300, W - 12), h = 26 + list.length * 24, x = Math.round((W - w) / 2), y = Math.max(4, H - h - 10);
+    const w = Math.min(310, W - 12), h = 43 + list.length * 24, x = Math.round((W - w) / 2), y = Math.max(4, H - h - 10), mine = powerOf(hero);
     this.panel(x, y, w, h);
     drawText(c, `Where should ${hero.name} go?`, x + 10, y + 8, '#3d2c22', 1, false);
+    const own = `${hero.name}'s power: ${mine}`; drawText(c, own, x + w - 10 - textWidth(own), y + 8, '#b8322a', 1, false);
     list.forEach((d, i) => {
-      const yy = y + 24 + i * 24, cl = s.clears[d.id];
+      const yy = y + 24 + i * 24, cl = s.clears[d.id], p = d.power, tag = `Power ${p[0]}-${p[1]}`;
       drawText(c, d.name, x + 10, yy, '#3d2c22', 1, false);
+      drawText(c, tag, x + w - 48 - textWidth(tag), yy, mine < p[0] ? '#a8322a' : mine < p[1] ? '#b8741a' : '#3d7a3a', 1, false);
       drawText(c, cl ? `took ${clock(cl.lastTime)}, best grade ${cl.best ? cl.best.letter : '-'}` : sizeFeel(d.par), x + 10, yy + 10, '#8a744e', 1, false);
       this.button(`send:${hero.id}:${d.id}`, 'Send', x + w - 40, yy + 2, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
     });
+    drawText(c, w > 290 ? 'Red: too much for them. Amber: a gamble. Green: fine.' : 'Red: too much. Amber: a gamble.', x + 10, y + h - 17, '#8a744e', 1, false);
+    this.buttons.push({ id: 'nothing', x, y, w, h });
+  }
+  // Everything about one adventurer: how they are, what they carry, what can be bought for them,
+  // and what they should do if a run goes badly while nobody is watching. Two columns side by
+  // side where there is room for them, one above the other in a narrow window.
+  sheet(site, s, now, W, H) {
+    const c = this.ctx, hero = s.heroes.find((h) => h.id === site.heroId); if (!hero) return;
+    const ink = '#3d2c22', faint = '#8a744e', good = '#3d7a3a', bad = '#a8322a', dark = { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' };
+    const mood = moodOf(hero), st = heroStats(hero.level, hero.traits, hero.kit, mood), pack = PACKS[hero.pack], away = !!hero.runId, style = STYLES[hero.style] || STYLES.steady;
+    const items = shopList(hero, s.gold), w = Math.min(344, W - 8), two = w >= 330, colW = two ? 164 : w - 20;
+    const need = (k) => KNOW_AT[MOBS[k].rank === 'boss' ? 'boss' : 'normal'], kinds = Object.keys(hero.knows).filter((k) => MOBS[k] && CREATURE[k]);
+    const known = kinds.filter((k) => hero.knows[k] >= need(k)).map((k) => CREATURE[k]), learning = kinds.filter((k) => hero.knows[k] < need(k)).map((k) => `${CREATURE[k]} ${hero.knows[k]}/${need(k)}`);
+    const lore = [...wrapText('Knows what hurts: ' + (known.join(', ') || 'nothing yet'), colW - 4).map((t) => [t, ink]), ...(learning.length ? wrapText('Learning: ' + learning.join(', '), colW - 4).map((t) => [t, faint]) : [])].slice(0, two ? 4 : 3);
+    const styleLines = wrapText(`${style.label}. ${style.hint}`, colW - 4);
+    const leftH = 12 + 10 + (mood ? 10 : 0) + 3 + styleLines.length * 10 + 4 + 11 + 16 + 13 + hero.owned.length * 14 + (hero.potions ? 13 : 0) + lore.length * 10, shopH = 13 + items.length * 19 + 11, ordersH = 54;
+    const h = Math.min(H - 6, 44 + (two ? Math.max(leftH, shopH) : leftH + 8 + shopH) + ordersH), x = Math.round((W - w) / 2), y = Math.max(3, Math.round((H - h) / 2)), by = y + h - 47;
+    c.fillStyle = 'rgba(8,4,16,0.5)'; c.fillRect(0, 0, W, H);
+    this.panel(x, y, w, h);
+    drawText(c, hero.name, x + 10, y + 9, ink, 2, false);
+    drawText(c, `Level ${hero.level}` + (hero.last || hero === s.heroes[0] ? `  ${hero.voice}` : '') + (away ? '  (out on a run)' : ''), x + 10, y + 27, faint, 1, false);
+    // their power, stamped in the corner
+    const pt = String(powerOf(hero)), px = x + w - 62;
+    c.fillStyle = '#b8322a'; c.fillRect(px, y + 7, 52, 31); c.fillStyle = '#eadfc4'; c.fillRect(px + 2, y + 9, 48, 27);
+    drawText(c, 'POWER', px + 2 + Math.round((48 - textWidth('POWER')) / 2), y + 11, '#b8322a', 1, false);
+    drawText(c, pt, px + 2 + Math.round((48 - textWidth(pt, 2)) / 2), y + 21, '#b8322a', 2, false);
+    c.save(); c.beginPath(); c.rect(x + 2, y + 40, w - 4, Math.max(0, by - 6 - (y + 40))); c.clip();
+
+    // how they are, and what they carry
+    let ly = y + 44;
+    drawText(c, `♥ ${st.hpMax}   † ${st.atk}   ◊ ${st.def}`, x + 10, ly, ink, 1, false); ly += 12;
+    drawText(c, 'Morale', x + 10, ly, ink, 1, false); this.moraleBar(x + 46, ly, hero, true); ly += 10;
+    if (mood) { drawText(c, mood < 0 ? `${Math.round(-mood * 100)}% weaker until steady again` : 'Hitting a little harder for it', x + 10, ly, mood < 0 ? bad : good, 1, false); ly += 10; }
+    ly += 3;
+    for (const l of styleLines) { drawText(c, l, x + 10, ly, faint, 1, false); ly += 10; }
+    ly += 4;
+    const used = hero.weapons.length + hero.potions;
+    drawText(c, `${pack.name}, ${pack.slots} slots`, x + 10, ly, ink, 1, false); ly += 11;
+    for (let i = 0; i < pack.slots; i++) drawSlot(c, x + 10 + i * 13, ly, i < hero.weapons.length ? hero.weapons[i] : i < used ? 'potion' : null, { dark: false, lit: i === 0 });
+    ly += 16;
+    drawText(c, `${pack.slots - used} left for what they find`, x + 10, ly, pack.slots - used < 2 ? bad : faint, 1, false); ly += 13;
+    for (const id of hero.owned) {
+      const wp = WEAPONS[id], carried = hero.weapons.includes(id), inHand = hero.weapons[0] === id;
+      drawIcon(c, id, x + 10, ly - 1, carried ? ink : '#b9a67e'); drawText(c, `${wp.short}, ${wp.blow}`, x + 23, ly, carried ? ink : faint, 1, false);
+      let bx = x + 10 + colW;
+      const put = (bid, label) => { bx -= textWidth(label) + 8; this.button(bid, label, bx, ly - 3, dark); bx -= 2; };
+      if (away) { if (inHand) drawText(c, 'in hand', bx - textWidth('in hand'), ly, faint, 1, false); }
+      else if (!carried) put(`carry:${hero.id}:${id}`, 'Take');
+      else { if (hero.weapons.length > 1) put(`carry:${hero.id}:${id}`, 'Leave'); if (inHand) drawText(c, 'in hand', bx - textWidth('in hand') - 2, ly, faint, 1, false); else put(`favour:${hero.id}:${id}`, 'Hand'); }
+      ly += 14;
+    }
+    if (hero.potions) { drawIcon(c, 'potion', x + 10, ly - 1); drawText(c, `${hero.potions} healing draught${hero.potions > 1 ? 's' : ''}`, x + 23, ly, ink, 1, false); ly += 13; }
+    for (const [l, col] of lore) { drawText(c, l, x + 10, ly, col, 1, false); ly += 10; }       // what they have learned about the creatures
+
+    // the shop
+    let ry = two ? y + 44 : ly + 8; const rx = two ? x + 180 : x + 10, right = x + w - 10;
+    if (!two) { c.fillStyle = '#b9a67e'; c.fillRect(x + 8, ry - 5, w - 16, 1); }
+    drawText(c, "The innkeeper's shelf", rx, ry, ink, 1, false);
+    const purse = `you have ● ${s.gold}`; drawText(c, purse, two ? rx : right - textWidth(purse), two ? ry + items.length * 19 + 14 : ry, faint, 1, false);
+    ry += 13;
+    for (const item of items) {
+      drawText(c, item.name, rx, ry, ink, 1, false); drawText(c, item.gives, rx, ry + 9, faint, 1, false);
+      const price = `${item.cost} ●`, blocked = item.why && !item.why.startsWith('Needs ' + item.cost);
+      if (!away && item.ok) this.button(`buy:${hero.id}:${item.id}`, price, right - textWidth(price) - 8, ry + 2, dark);
+      else { const text = blocked ? item.why : price; drawText(c, text, right - textWidth(text), ry + 4, blocked ? bad : faint, 1, false); }
+      ry += 19;
+    }
+    c.restore();
+
+    // below: the standing instructions
+    c.fillStyle = '#b9a67e'; c.fillRect(x + 8, by - 5, w - 16, 1);
+    const ask = two ? 'If a run goes badly:' : 'After a fall:';
+    drawText(c, ask, x + 10, by + 3, ink, 1, false);
+    let bx = x + 10 + textWidth(ask) + 5;
+    this.button(`plan:${hero.id}`, PLANS[planIndex(hero)].label, bx, by, dark);
+    const auto = hero.auto ? 'Pack: they manage it' : 'Pack: by your hand';
+    this.button(`auto:${hero.id}`, auto, two ? right - textWidth(auto) - 8 : x + 10, two ? by : by + 15, dark);
+    if (two) drawText(c, PLANS[planIndex(hero)].hint, x + 10, by + 17, faint, 1, false);
+    let tx = two ? x + 10 : x + 10 + textWidth(auto) + 12;
+    if (!away && two) { tx += this.button(`treat:${hero.id}:drink`, `Buy a drink  ${MORALE.drinkCost} ●`, tx, y + h - 18, dark) + 4; this.button(`treat:${hero.id}:rest`, 'Send to bed', tx, y + h - 18, dark); }
+    else if (!away) { let qx = x + 10; qx += this.button(`treat:${hero.id}:drink`, `Drink ${MORALE.drinkCost} ●`, qx, y + h - 18, dark) + 4; this.button(`treat:${hero.id}:rest`, 'To bed', qx, y + h - 18, dark); }
+    this.button('closecard', 'Done', x + w - 10 - textWidth('Done') - 8, y + h - 18, dark);
+    this.buttons.push({ id: 'nothing', x, y, w, h });
   }
   // The notice board: a poster for each adventurer looking for work.
   posters(s, W, H) {
@@ -304,8 +411,9 @@ class TownHud extends Hud {
     if (site.dungeon) {
       const L = DUNGEONS[site.dungeon], cl = s.clears[site.dungeon];
       lines.push(...wrapText(L.blurb, w - 20));
+      lines.push(...wrapText(`Rated power ${L.power[0]} to ${L.power[1]}: under ${L.power[0]} is hopeless, ${L.power[1]} is comfortable.`, w - 20));
       lines.push(...wrapText(cl ? `Last trip took ${clock(cl.lastTime)}. Best grade ${cl.best ? cl.best.letter : '-'}. Cleared ${cl.count} time${cl.count === 1 ? '' : 's'}; going back pays and teaches less.` : sizeFeel(L.par), w - 20));
-      for (const h of s.heroes) if (!h.runId && !(h.restUntil > now)) buttons.push([`send:${h.id}:${site.dungeon}`, `Send ${h.name}`]);
+      for (const h of s.heroes) if (free(h, now)) buttons.push([`send:${h.id}:${site.dungeon}`, `Send ${h.name} (${powerOf(h)})`]);
       if (!buttons.length) lines.push('Nobody is free to go.');
     } else if (site.id === 'keeper') {
       lines.push(...wrapText('"A bed, a bowl and a fair share. That is the deal for anyone you take on. The posters are on the board."', w - 20));
@@ -334,16 +442,22 @@ window.addEventListener('pointermove', (e) => {
     pan.x = clamp(drag.px - dx * right.x - dy * Math.sin(YAW), -18, 18); pan.z = clamp(drag.pz - dx * right.z - dy * Math.cos(YAW), -10, 10);
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6) drag.moved = true;
   }
-  const overButton = hud.hover(e.clientX, e.clientY);
-  hover = overButton ? null : siteUnder(e.clientX, e.clientY);
+  const over = hud.click(e.clientX, e.clientY), overButton = !!over && over !== 'nothing'; hud.hover(e.clientX, e.clientY);
+  hover = over ? null : siteUnder(e.clientX, e.clientY);
   document.body.style.cursor = overButton || hover ? 'pointer' : drag ? 'grabbing' : 'default';
 });
 window.addEventListener('pointerdown', async (e) => {
   const hit = hud.click(e.clientX, e.clientY);
   if (!hit) { drag = { x: e.clientX, y: e.clientY, px: pan.x, pz: pan.z, moved: false }; return; }
+  if (hit === 'nothing') return;                                   // the parchment itself: not the town behind it
   sfx('click');
-  const [what, a, b] = hit.split(':');
-  if (what === 'send') { await desk.send(Number(a), Number(b), true); chosen = null; }
+  const parts = hit.split(':'), [what, a, b] = parts;
+  if (what === 'sheet') chosen = { id: 'sheet', name: 'Kit', heroId: Number(a), at: town.sites[0].at };
+  else if (what === 'buy') { if (await desk.act('buy', Number(a), parts.slice(2).join(':'))) sfx('coin'); }
+  else if (what === 'carry' || what === 'favour' || what === 'treat') desk.act(what, Number(a), b);
+  else if (what === 'plan') { const h = state.heroes.find((q) => q.id === Number(a)); desk.act('plan', Number(a), (planIndex(h) + 1) % PLANS.length); }
+  else if (what === 'auto') desk.act('auto', Number(a));
+  else if (what === 'send') { await desk.send(Number(a), Number(b), true); chosen = null; }
   else if (what === 'watch') desk.watch(Number(a));
   else if (what === 'hire') { const h = await desk.hire(Number(a)); if (h) { sfx('chime'); chosen = null; } }
   else if (what === 'pick') chosen = { id: 'where', name: 'Where to?', heroId: Number(a), at: town.sites[0].at };
@@ -371,7 +485,38 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
-if (params.has('choose')) chosen = sitesNow().find((s) => s.id === params.get('choose')) || null;       // testing aid
+if (params.has('choose')) chosen = sitesNow().find((s) => s.id === params.get('choose')) || null;       // testing aids
+if (params.has('sheet')) chosen = { id: 'sheet', name: 'Kit', heroId: Number(params.get('sheet')) || state.heroes[0].id, at: town.sites[0].at };
+if (params.has('where')) chosen = { id: 'where', name: 'Where to?', heroId: Number(params.get('where')) || state.heroes[0].id, at: town.sites[0].at };
+
+// ── dungeon runs in frames floating over the town ──
+// The desktop app opens a real window for each run. In a browser there is only this page, so a
+// run is shown in a frame on top of it instead: drag it by its bar, pull its corner to resize.
+const frames = new Map(); let topZ = 10;
+function openFrame(runId) {
+  const had = frames.get(runId); if (had) { had.style.zIndex = ++topZ; return; }
+  const rec = state.runs.find((r) => r.id === runId), n = frames.size, W = window.innerWidth, H = window.innerHeight;
+  const box = document.createElement('div'), bar = document.createElement('div'), name = document.createElement('span'), shut = document.createElement('button'), frame = document.createElement('iframe');
+  box.className = 'runframe'; bar.className = 'bar'; shut.textContent = 'x'; shut.title = 'Close (the run carries on)';
+  const bw = Math.max(320, Math.min(820, Math.round(W * 0.6))), bh = Math.max(230, Math.min(560, Math.round(H * 0.68)));
+  Object.assign(box.style, { width: bw + 'px', height: bh + 'px', left: Math.max(4, Math.min(W - bw - 6, Math.round(W * 0.36) + n * 26)) + 'px', top: Math.max(4, Math.min(H - bh - 6, 34 + n * 26)) + 'px', zIndex: ++topZ });
+  name.textContent = rec ? `${rec.hero.name} in ${DUNGEONS[rec.levelId].name}` : 'A dungeon run';
+  frame.src = new URL(`./dungeon.html?run=${runId}` + (params.get('slot') ? `&slot=${params.get('slot')}` : ''), location.href).href;
+  bar.append(name, shut); box.append(bar, frame); document.body.append(box); frames.set(runId, box);
+  const close = () => { box.remove(); for (const [k, v] of frames) if (v === box) frames.delete(k); };
+  shut.addEventListener('click', close);
+  for (const type of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) box.addEventListener(type, (e) => e.stopPropagation());      // none of this is a click on the town
+  box.addEventListener('pointerdown', () => { box.style.zIndex = ++topZ; });
+  let grab = null;
+  bar.addEventListener('pointerdown', (e) => { if (e.target === shut) return; grab = { x: e.clientX - box.offsetLeft, y: e.clientY - box.offsetTop }; bar.setPointerCapture(e.pointerId); box.classList.add('moving'); });
+  bar.addEventListener('pointermove', (e) => { if (!grab) return; box.style.left = clamp(e.clientX - grab.x, 40 - box.offsetWidth, window.innerWidth - 40) + 'px'; box.style.top = clamp(e.clientY - grab.y, 0, window.innerHeight - 24) + 'px'; });
+  bar.addEventListener('pointerup', () => { grab = null; box.classList.remove('moving'); });
+  box.shut = close; box.rename = (text) => { name.textContent = text; };
+}
+// the page inside a frame tells us when it wants closing, or has moved on to a new run
+window.__closeFrame = (el) => { for (const box of frames.values()) if (box.contains(el)) box.shut(); };
+window.__frameRun = (el, rec) => { for (const [k, box] of frames) if (box.contains(el)) { frames.delete(k); frames.set(rec.id, box); box.rename(`${rec.hero.name} in ${DUNGEONS[rec.levelId].name}`); } };
+if (desk.setViewer) desk.setViewer(openFrame);
 
 desk.onChange((s) => { state = s; sync(false); });
 sync(true);

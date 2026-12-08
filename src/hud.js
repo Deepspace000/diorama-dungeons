@@ -1,3 +1,5 @@
+import { WEAPONS, STACK } from './sim/gear.js';
+
 // Everything drawn over the scene, in a hand-made pixel font on a small canvas that is scaled up
 // crisply: the stat block, speech bubbles, damage numbers, health bars, buttons, the name prompt
 // and the report card.
@@ -40,6 +42,8 @@ const GLYPHS = {
   '/': '....#/...#./...#./..#../.#.../.#.../#....', '.': '././././././#', ':': './#/././#/./.',
   '!': '#/#/#/#/#/./#', "'": '#/#/././././.', ',': '../../../../../.#/.#/#.',
   '?': '.###./#...#/....#/...#./..#../...../..#..', '_': '...../...../...../...../...../...../#####',
+  '%': '##..#/##.#./...#./..#../.#.../.#.##/#..##', ';': '../.#/../../.#/.#/#.', '"': '#.#/#.#/.../.../.../.../...',
+  '<': '...#/..#./.#../#.../.#../..#./...#', '>': '#.../.#../..#./...#/..#./.#../#...', '=': '..../..../####/..../####/..../....', '*': '...../#.#.#/.###./#####/.###./#.#.#/.....',
   // little pictures
   '♥': '.##.##./#######/#######/#######/.#####./..###../...#...',
   '†': '......#/.....##/....##./#..##../.###.../.##..../#..#...',
@@ -52,6 +56,30 @@ const GLYPHS = {
   '★': '...#.../...#.../#######/.#####./..###../.##.##./#.....#',
 };
 const FONT = Object.fromEntries(Object.entries(GLYPHS).map(([k, v]) => [k, v.split('/')]));
+// Little pictures for what is in a pack.
+const ICON_ART = {
+  sword:  '.......##/......###/.....###./....###../#..###.../.####..../..##...../.#.##..../#...#....',
+  club:   '.....###./....#####/....#####/...#####./..####.../..###..../.##....../##......./#........',
+  spear:  '......###/......###/.....####/....#..../...#...../..#....../.#......./#......../.........',
+  potion: '...###.../...#.#.../...#.#.../..#...#../.#.....#./.#######./.#######./.#######./..#####..',
+  coin:   '...###.../.#######./.##...##./###.#.###/###.#.###/###.#.###/.##...##./.#######./...###...',
+  gem:    '........./..#####../.#######./#########/.#######./..#####../...###.../....#..../.........',
+  sack:   '...###.../..#####../...###.../..#####../.#######./#########/#########/.#######./..#####..',
+};
+const ICONS = Object.fromEntries(Object.entries(ICON_ART).map(([k, v]) => [k, v.split('/')]));
+export const ICON_COLOR = { sword: '#c9d4e8', club: '#c99a5e', spear: '#e2dfc6', potion: '#ff6e8a', coin: '#ffcb52', gem: '#62d8ff', sack: '#9fe8d8' };
+export function drawIcon(ctx, name, x, y, color) {
+  const g = ICONS[name]; if (!g) return;
+  ctx.fillStyle = color || ICON_COLOR[name];
+  for (let r = 0; r < g.length; r++) for (let c = 0; c < g[r].length; c++) if (g[r][c] === '#') ctx.fillRect(x + c, y + r, 1, 1);
+}
+// One slot of a pack: a small box, with a picture if something is in it.
+export function drawSlot(ctx, x, y, icon, { lit = false, dark = true, count = '' } = {}) {
+  ctx.fillStyle = lit ? '#fff2a8' : dark ? '#5a4c86' : '#8a744e'; ctx.fillRect(x, y, 13, 13);
+  ctx.fillStyle = dark ? 'rgba(18,12,32,0.92)' : '#d6c8a6'; ctx.fillRect(x + 1, y + 1, 11, 11);
+  if (icon) drawIcon(ctx, icon, x + 2, y + 2);
+  if (count) drawText(ctx, String(count), x + 13 - textWidth(String(count)), y + 15, dark ? '#ffcb52' : '#3d2c22', 1, dark);
+}
 const GRADE_COLOR = { S: '#f2b21e', A: '#4caf50', B: '#3f8fd8', C: '#e08a2a', D: '#c8402f', '-': '#8a8478' };
 
 export function textWidth(text, scale = 1) {
@@ -88,13 +116,14 @@ export class Hud {
     this.report = null; this.naming = null; this.titleT = 0; this.warnT = 0; this.time = 0; this.bannerT = 0; this.bannerText = '';
   }
   resize(cssW, cssH) {
-    this.zoom = Math.max(1, Math.min(3, Math.round(cssH / 330)));      // screen pixels per font pixel
+    this.zoom = Math.max(1, Math.min(3, Math.round(Math.min(cssH / 330, cssW / 300))));      // screen pixels per font pixel: big, but never so big that a narrow window runs out of room
     this.canvas.width = Math.ceil(cssW / this.zoom); this.canvas.height = Math.ceil(cssH / this.zoom);
   }
   // ── things the game tells the HUD ──
   say(text) { this.bubble = { text, lines: wrapText(text, 132), age: 0, hold: Math.max(2.4, 1.2 + text.length * 0.06) }; }
   float(text, wx, wy, color, big = false) { this.floats.push({ text, wx: wx + (Math.random() - 0.5) * 0.3, wy, color, big, age: 0 }); }
-  showReport(result, buttons) { this.report = { result, buttons, age: 0, shown: 0 }; }
+  // notes: extra lines under the loot, each { text, color }
+  showReport(result, buttons, notes = []) { this.report = { result, buttons, age: 0, shown: 0, notes: notes.flatMap((n) => wrapText(n.text, 222).map((text) => ({ text, color: n.color }))) }; }
   askName(suggestion) { this.naming = { text: suggestion || '', age: 0 }; }
   startRun() { this.report = null; this.naming = null; this.titleT = 0; this.floats = []; this.bubble = null; this.warnT = 0; }
   warn() { this.warnT = 6; }
@@ -196,8 +225,8 @@ export class Hud {
         [h.name, '#ffffff'],
         ['gauge', ''],
         [`♥ ${Math.max(0, h.hp)} (${h.hpMax})`, h.hp / h.hpMax < 0.35 && Math.floor(this.time * 4) % 2 ? '#ffffff' : '#ff5a6e'],
-        [`† ${h.atk}  ${h.weapon}`, '#62b0ff'],
-        [`◊ ${h.def}`, '#c98bff'],
+        [`† ${h.atk}  ${WEAPONS[h.wield] ? WEAPONS[h.wield].short.toLowerCase() : h.weapon}`, '#62b0ff'],
+        [`◊ ${h.def}   Power ${h.power}`, '#c98bff'],
         [`● ${h.gold}` + (h.gems ? `  ◆ ${h.gems}` : ''), '#ffcb52'],
       ];
       if (h.web > 0) lines.push(['webbed', '#d9d6e6']);
@@ -207,6 +236,8 @@ export class Hud {
         if (text === h.name && h.voice && h.voiceKnown) drawText(c, h.voice, 8 + textWidth(h.name) + 7, y, '#8f88aa');      // what kind of talker they are, once you have heard them out
         y += 11;
       }
+      this.drawPack(h, view, W, H);
+      if (view.minimap) this.drawMinimap(view.minimap, W);
       if (this.bannerT > 0) {                                // a big shout across the top, e.g. on a new level
         this.bannerT -= dt;
         const s = 3, bob = Math.round(Math.sin(this.time * 9) * 2), flash = Math.floor(this.time * 8) % 2;
@@ -219,6 +250,7 @@ export class Hud {
         const title = `Level ${L.level}`;
         drawText(c, title, Math.round((W - textWidth(title, 2)) / 2), 22, '#f4f0ff', 2);
         drawText(c, L.name, Math.round((W - textWidth(L.name)) / 2), 42, '#9fe8d8');
+        if (L.power) { const rated = `Rated power ${L.power[0]} to ${L.power[1]}. ${h.name} has ${h.power}.`; drawText(c, rated, Math.round((W - textWidth(rated)) / 2), 54, h.power < L.power[0] ? '#ff8a8a' : h.power < L.power[1] ? '#ffcb52' : '#92e56c'); }
         c.globalAlpha = 1;
       }
       // buttons, right to left along the top
@@ -235,6 +267,51 @@ export class Hud {
     if (view.veil > 0) { c.fillStyle = `rgba(4,2,10,${Math.min(1, view.veil)})`; c.fillRect(0, 0, W, H); if (view.floors > 1 && view.veil > 0.25) { const text = `Floor ${view.floor}`; drawText(c, text, Math.round((W - textWidth(text, 2)) / 2), Math.round(H / 2) - 8, '#cfc8e8', 2); } }
     if (this.naming) this.drawNaming(dt, W, H);
     if (this.report) this.drawReport(dt, W, H);
+  }
+
+  // The pack, along the bottom on the right: one box per slot. With nudges on, a weapon can be
+  // clicked to take it in hand and a draught to drink it; "auto" hands the pack back to the adventurer.
+  drawPack(h, view, W, H) {
+    const c = this.ctx, items = [];
+    for (const w of h.weapons) items.push({ icon: w, lit: w === h.wield, id: w === h.wield ? null : `pack:equip:${w}`, tip: `${WEAPONS[w].name}, ${WEAPONS[w].blow}` + (w === h.wield ? ' (in hand)' : '') });
+    for (let i = 0; i < h.potions; i++) items.push({ icon: 'potion', id: 'pack:potion', tip: 'Healing draught' });
+    for (let g = h.gold; g > 0; g -= STACK.gold) items.push({ icon: 'coin', tip: `${Math.min(g, STACK.gold)} gold` });
+    for (let g = h.gems; g > 0; g -= STACK.gems) items.push({ icon: 'gem', tip: `${Math.min(g, STACK.gems)} gem${Math.min(g, STACK.gems) > 1 ? 's' : ''}` });
+    for (const [k, v] of Object.entries(h.materials)) for (let g = v; g > 0; g -= STACK.material) items.push({ icon: 'sack', tip: `${Math.min(g, STACK.material)} ${k}` });
+    const n = Math.max(h.slots, items.length), x0 = W - 8 - n * 13, y = W < 560 && view.mobs.some((m) => m.rank === 'boss' && m.awake) ? H - 50 : H - 21, can = view.nudges && !this.report;
+    let tip = null;
+    for (let i = 0; i < n; i++) {
+      const it = items[i], x = x0 + i * 13, hot = this.mouse.x >= x && this.mouse.x < x + 13 && this.mouse.y >= y && this.mouse.y < y + 13;
+      drawSlot(c, x, y, it && it.icon, { lit: (it && it.lit) || (hot && can && it && it.id) });
+      if (it && hot) tip = it.tip + (can && it.id ? (it.icon === 'potion' ? ': click to drink' : ': click to use') : '');
+      if (it && it.id && can) this.buttons.push({ id: it.id, x, y, w: 13, h: 13 });
+    }
+    const full = items.length >= h.slots, label = `Pack ${Math.min(items.length, h.slots)}/${h.slots}`;
+    drawText(c, label, x0, y - 10, full ? '#ff8a6a' : '#cfc8e8');
+    if (can) { const text = h.auto ? 'auto' : 'by hand'; this.button('pack:auto', text, x0 - textWidth(text) - 12, y, h.auto ? undefined : { fill: 'rgba(90,60,20,0.92)', edge: '#ffcb52', color: '#fff2a8' }); }
+    if (tip) drawText(c, tip, Math.max(4, W - 8 - textWidth(tip)), y - 22, '#fff2a8');
+  }
+  // A small map in the corner that fills in as the adventurer goes: the floor they are on, with
+  // the ones already behind them shrunk and stacked above it.
+  drawMinimap(mm, W) {
+    const c = this.ctx, cur = mm.floors[mm.floors.length - 1]; if (!cur) return;
+    c.imageSmoothingEnabled = false;
+    const before = mm.floors.slice(0, -1).slice(-3), scale = cur.w * 2 <= 116 && cur.h * 2 <= 84 ? 2 : 1;
+    let y = 24;
+    for (const f of before) {
+      const w = Math.ceil(f.w / 2), h = Math.ceil(f.h / 2), x = W - 8 - w;
+      c.fillStyle = 'rgba(8,4,16,0.55)'; c.fillRect(x - 1, y - 1, w + 2, h + 2);
+      c.globalAlpha = 0.6; c.drawImage(f.canvas, x, y, w, h); c.globalAlpha = 1;
+      y += h + 3;
+    }
+    const w = cur.w * scale, h = cur.h * scale, x = W - 8 - w;
+    c.fillStyle = '#5a4c86'; c.fillRect(x - 2, y - 2, w + 4, h + 4);
+    c.fillStyle = 'rgba(8,4,16,0.82)'; c.fillRect(x - 1, y - 1, w + 2, h + 2);
+    c.drawImage(cur.canvas, x, y, w, h);
+    const dot = (wx, wy, color, size = scale) => { c.fillStyle = color; c.fillRect(x + Math.floor(wx) * scale, y + (cur.h - 1 - Math.floor(wy)) * scale, size, size); };
+    for (const m of mm.mobs) if (m.awake && cur.seen[Math.floor(m.y) * cur.w + Math.floor(m.x)]) dot(m.x, m.y, m.rank === 'boss' ? '#ff3ad0' : '#ff5a6e');
+    if (Math.floor(this.time * 3) % 2) dot(mm.hero.x, Math.min(cur.h - 1, mm.hero.y + 0.5), '#ffffff', scale + (scale === 1 ? 1 : 0));
+    if (mm.total > 1) { const text = `${mm.floors.length}/${mm.total}`; drawText(c, text, x - 4 - textWidth(text), y, '#8f88aa'); }
   }
 
   panel(x, y, w, h) {
@@ -260,7 +337,7 @@ export class Hud {
   }
   drawReport(dt, W, H) {
     const c = this.ctx, R = this.report, r = R.result; R.age += dt;
-    const rows = r.rows, w = 250, h = 60 + rows.length * 12 + 86, x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2));
+    const rows = r.rows, notes = R.notes || [], w = 250, h = 60 + rows.length * 12 + 86 + notes.length * 10 + (notes.length ? 2 : 0), x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2));
     const ink = '#3d2c22', faint = '#8a744e';
     this.panel(x, y, w, h);
     const heading = r.kind === 'won' ? 'REPORT CARD' : r.kind === 'failed' ? 'LIMPED HOME' : 'CALLED BACK';
@@ -287,7 +364,8 @@ export class Hud {
       drawText(c, `● ${r.loot.gold}` + (r.loot.gems ? `   ◆ ${r.loot.gems}` : '') + `   ✦ ${r.loot.xp}`, x + 14, yy + 15, ink, 1, false);
       if (mats) drawText(c, mats, x + 14, yy + 27, faint, 1, false);
       this.levelGauge(x + 14, yy + 40, r.hero, 0, ink);
-      if (r.hero.levelsGained) drawText(c, 'New level!', x + 14, yy + 52, '#3d7a3a', 1, false);
+      if (r.hero.levelsGained) drawText(c, 'New level!', x + 14 + 150, yy + 40, '#3d7a3a', 1, false);
+      notes.forEach((n, i) => drawText(c, n.text, x + 14, yy + 54 + i * 10, n.color || faint, 1, false));
     }
     const tStamp = tLoot + 0.7;
     if (R.age > tStamp) {

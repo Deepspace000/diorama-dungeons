@@ -15,41 +15,52 @@ function floors(seed, count, shape, boss) {
 }
 const cycle = (list, n, from = 0) => Array.from({ length: n }, (_, i) => list[(from + i) % list.length]);
 
+// power: [least, comfortable]. Below the first number an adventurer will almost surely be carried
+// home; at the second they should get through. tough: how much hardier the creatures here are
+// than the plain kind. Both are set from tools/calibrate.mjs, not by guesswork.
 export const DUNGEONS = {
   1: {
-    id: 1, level: 1, name: 'Glowcap Hollow', par: 70, clearXp: 0,
+    id: 1, level: 1, name: 'Glowcap Hollow', par: 75, clearXp: 0, power: [5, 7], tough: 1.9, theme: 'glowcap',
     blurb: 'A cave mouth that breathes cool, damp air. Pale lights drift somewhere inside.',
     build: level1,
   },
+  // Long, low and level: a tunnel worn smooth by shells. In from the right, and from the middle.
   2: {
-    id: 2, level: 1, name: 'Mossback Burrow', par: 125, clearXp: 3, needs: 1,
+    id: 2, level: 1, name: 'Mossback Burrow', par: 125, clearXp: 3, needs: 1, power: [6, 8], tough: 1.75, theme: 'burrow',
     blurb: 'A low tunnel scraped smooth by something with a hard shell. The moss is worn in tracks.',
     build: () => floors(2100, 2, (i, last) => ({
-      bands: 2, length: last ? 24 : 22, creatures: last ? ['slime', 'beetle', 'slime'] : ['slime', 'beetle', 'bat', 'slime'],
-      gather: 1, chests: last ? 0 : 1, fountain: last, glow: ['teal', 'violet'],
+      shape: 'zigzag', bands: 1, length: last ? 46 : 50, entry: last ? 0 : 0.42, flip: !last ? false : true, roof: 0,
+      creatures: last ? ['slime', 'beetle', 'slime', 'beetle'] : ['slime', 'beetle', 'bat', 'slime', 'beetle'],
+      gather: 1, chests: last ? 0 : 1, fountain: last, secret: !last, glow: ['teal', 'violet'],
     }), { kind: 'bossBeetle', name: 'Old Ironshell', gold: 80, materials: { glowcap: 2, 'beetle shell': 2 } }),
   },
+  // Straight down: one long ladder with ledges off to either side.
   3: {
-    id: 3, level: 1, name: 'Dusk Gallery', par: 300, clearXp: 6, needs: 1,
+    id: 3, level: 1, name: 'Dusk Gallery', par: 300, clearXp: 6, needs: 1, power: [7, 9], tough: 2.0, theme: 'gallery',
     blurb: 'Tall, narrow halls. The roof is too dark to see, and it rustles.',
     build: () => floors(3100, 4, (i, last) => ({
-      bands: 2 + (i % 2), length: 25, creatures: cycle(['bat', 'slime', 'bat', 'spider', 'beetle', 'bat'], last ? 4 : 5 + (i % 2), i * 2),
+      shape: 'shaft', ledges: last ? 4 : 6 + (i % 2), reach: 8 + (i % 2), gap: 5, flip: i % 2 === 1,
+      creatures: cycle(['bat', 'slime', 'bat', 'spider', 'beetle', 'bat'], last ? 4 : 5 + (i % 2), i * 2),
       gather: 1 + (i % 2), chests: 1, fountain: i === 1 || last, rest: i === 2, cocoon: i === 1, secret: i === 2, glow: ['violet', 'pink'],
     }), { kind: 'bossBat', hangs: true, name: 'The Dusk Mother', gold: 150, materials: { 'crystal shard': 3, 'bat wing': 2 } }),
   },
+  // Round and round: loops with a room at the heart, hung with web, and now and then a funnel.
   4: {
-    id: 4, level: 1, name: "Spinner's Deep", par: 600, clearXp: 12, needs: 1,
+    id: 4, level: 1, name: "Spinner's Deep", par: 600, clearXp: 12, needs: 1, power: [8, 10], tough: 1.9, theme: 'web',
     blurb: 'Threads across the entrance, thick as rope. Deep inside, something plucks them.',
     build: () => floors(4100, 8, (i, last) => ({
-      bands: 2 + (i % 2), length: 25, creatures: cycle(['spider', 'slime', 'beetle', 'spider', 'bat', 'sporeling', 'spider'], last ? 4 : 5 + (i % 3 === 0 ? 1 : 0), i * 3),
-      gather: 1 + (i % 2), chests: 1, fountain: i % 3 === 1 || last, rest: i % 3 === 2, cocoon: i === 2 || i === 4, secret: i === 3, glow: ['pink', 'teal', 'violet'],
+      ...(i % 3 === 2 && !last ? { shape: 'zigzag', lengths: i === 2 ? [28, 20, 12] : [12, 20, 28], entry: i === 2 ? 0 : 0.5 } : { shape: 'ring' }), flip: i % 2 === 1,
+      creatures: cycle(['spider', 'slime', 'beetle', 'spider', 'bat', 'sporeling', 'spider'], last ? 4 : 5 + (i % 3 === 0 ? 1 : 0), i * 3),
+      gather: 1 + (i % 2), chests: 1, webs: 2 + (i % 3), fountain: i % 3 === 1 || last, rest: i % 3 === 2, cocoon: i === 2 || i === 4, secret: i === 3, glow: ['pink', 'teal', 'violet'],
     }), { kind: 'bossSpider', hangs: true, name: 'The Broodweaver', gold: 260, materials: { 'crystal shard': 4, 'spider silk': 3 } }),
   },
+  // Always downhill: long stairs and sheer drops, first one way and then the other, with the odd shaft and hall between.
   5: {
-    id: 5, level: 1, name: 'Sporefall', par: 900, clearXp: 20, needs: 1,
+    id: 5, level: 1, name: 'Sporefall', par: 900, clearXp: 20, needs: 1, power: [9, 11], tough: 2.45, theme: 'spore',
     blurb: 'A crack in the hillside, breathing out slow green dust. It goes down a very long way.',
     build: () => floors(5100, 12, (i, last) => ({
-      bands: 2 + (i % 2), length: 25, creatures: cycle(['sporeling', 'slime', 'bat', 'sporeling', 'beetle', 'spider', 'sporeling', 'bat'], last ? 4 : 5 + (i % 3 === 1 ? 1 : 0), i * 3),
+      ...(i % 4 === 2 ? { shape: 'zigzag', lengths: [36, 28], entry: 0.5 } : i % 4 === 3 && !last ? { shape: 'shaft', ledges: 6, reach: 9 } : { shape: 'stair', length: last ? 52 : 48 + (i % 3) * 4, fall: 8 + (i % 3) * 2, drops: i % 2 ? 0.45 : 0.15 }), flip: i % 2 === 1,
+      creatures: cycle(['sporeling', 'slime', 'bat', 'sporeling', 'beetle', 'spider', 'sporeling', 'bat'], last ? 4 : 6 + (i % 3 === 1 ? 1 : 0), i * 3),
       gather: 1 + (i % 2), chests: 1, fountain: i % 3 === 1 || last, rest: i % 3 === 2 || i === 6, cocoon: i === 3 || i === 8, secret: i === 2 || i === 7, glow: ['teal', 'pink', 'violet'],
     }), { kind: 'bossSpore', name: 'The Bloom', gold: 380, materials: { glowcap: 6, 'spore cap': 3 } }),
   },

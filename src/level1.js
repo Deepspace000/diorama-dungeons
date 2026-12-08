@@ -41,6 +41,7 @@ export function level1() {
     secret: { wall: [[23, 12], [23, 13]], standAt: [24, 12], noticeAt: [26, 12], chest: { x: 20.5, y: 12 }, chestStandAt: [21, 12], gold: 25, gems: 1 },
     // what the adventurer stops for, in the order they come to it
     stops: [
+      { type: 'chest', x: 17.5, y: 16, standAt: [16, 16], gold: 16 },
       { type: 'cocoon', x: 25.5, y: 5.2, standAt: [25, 3] },
       { type: 'fountain', x: 21.5, y: 3, standAt: [22, 3] },
       { type: 'treasure', x: 4.5, y: 3, standAt: [5, 3], gold: 60, materials: { glowcap: 3, 'crystal shard': 2 } },
