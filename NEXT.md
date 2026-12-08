@@ -132,9 +132,9 @@ After that there is nothing left to spend gold on, and it piles up.
 | Walking times | `walk` in `src/levels.js` |
 
 
-## After 0.0.6: parties as a brawl, no minimap
+## Version 0.0.7: parties as a brawl, bosses that can win, no minimap
 
-In the repository, not released yet.
+On itch.io and the play copy.
 
 - The minimap in the dungeons is gone: it covered the adventurer.
 - A dungeon answers a party: rating times the number going, packs of creatures, bosses that call for help three times (`CROWD` in `src/sim/run.js`; the table is in `docs/progression.md`).
