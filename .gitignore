@@ -1,5 +1,6 @@
 node_modules/
 _shots/
+_site/
 tools/_preview/
 .claude/
 # reference screenshots from other games stay local
