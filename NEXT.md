@@ -2,7 +2,9 @@
 
 Written 8 December 2026, when work was paused. Read this first when picking the game up again, and keep it current.
 
-## Not released yet: fields and woods
+## Fields and woods
+
+Released as version 0.0.25.
 
 The town no longer has a ring of wedge-shaped fields inside an oval of forest. `src/town.js` now stakes out about a dozen separate plots (`farms`, placed with the seeded `frand(5151)`, before ponds, hills and trees): small ones near the houses, big ones that grow into whatever room they find further out, some with a corner left out. Each has a post-and-rail fence with a gate on the side facing the nearest trail (open too where a trail runs through it), its own crop and row direction, and a scarecrow. Hedgerows run off some fences. The trees come in copses (`copse()` noise), with single trees between, a few near the houses, and a thinner fringe at the island rim. `FIELDS` is gone; `NEAR` (14.5) is the radius of the houses. Seen in the real game at `zoom=0.6`; not played through.
 
@@ -95,7 +97,9 @@ Layouts and runs in the first five dungeons are exactly as they were.
 
 **Not tried:** the new sounds have not been heard by anyone; speed of the bigger town on a real iPad.
 
-## Not released yet: dungeon designer
+## Dungeon designer
+
+Released as version 0.0.25.
 
 `tools/dungeon-designer.html` is a stand-alone page (no build step) for drawing a dungeon by hand. Open it from disk, or run `npm run serve` and go to <http://localhost:5179/tools/dungeon-designer.html>. It keeps its work in the browser's local storage. It is not linked from the game, and no game rule changed.
 
@@ -232,11 +236,9 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
-## Monsters run out (step 1 of 4)
+## Decorations for settled dungeons (step 4 of 4, the decorating part)
 
-Released as version 0.0.24.
-
-## Not released yet: decorations for settled dungeons (step 4 of 4, the decorating part)
+Released as version 0.0.25.
 
 The user: "the player spends money adding decorations and flowers to the dungeon, which lifts the town score"; "we want the dungeons to keep their beautiful light".
 
@@ -247,7 +249,9 @@ The user: "the player spends money adding decorations and flowers to the dungeon
 - Card: a "Decorations" block in `card()` in `src/townwin.js` (what is placed, the next one with price and score, a buy button, or how much more gold).
 - Testing: screenshots of the hills need a long wait (`wait:25000`) on a busy machine, or they are still fading in.
 
-## Not released yet: monsters run out (step 1 of 4)
+## Monsters run out (step 1 of 4)
+
+Released as version 0.0.24.
 
 The user's design: each dungeon has a population; kills lower it; at none it is settled (flowers, homes, later quests, shops and decorations that lift the town score); monsters creep back unless kept out. Steps: (1) population, settling, creep-back [this]; (2) defences built per dungeon: gate, fortifications, lookout tower, traps, guards on a daily wage; (3) monster hunter shop: eradication pellets, nets, cages (caught monsters sell for more); (4) decorations, town score, quests and shops in settled dungeons. The user chose creeping back over rent: earning comes from new dungeons and clearing reinfested ones.
 
@@ -279,11 +283,16 @@ Art: three new goods icons on the end of the atlas (`net`, `cage`, `pellet`) and
 
 The plot loop in `src/town.js` now tries 400 spots, not 80. With 80 only six of the plots were ever staked, so the Herbatorium had none; now all eight are. Houses near the new plots may have moved.
 
-## Repeat keeps going after a loss
+## Villagers in settled dungeons
 
-Released as version 0.0.24.
+Released as version 0.0.25.
 
-## Not released yet: defences (step 2 of 4)
+- Rules in `src/game/villagers.js` (`villagersOf`, `tickVillagers`, `houseCap`, `VILLAGE`): the first family moves in 10 minutes after a dungeon is settled, then one more house every 25 minutes, 2 to 4 people each, at most min(8, 2 + floors) houses; everyone leaves when it is overrun. Stored as `game.villagers[id] = { since }`.
+- The card has a Visit button for a settled dungeon: `src/visit.html` / `src/visit.js` show it with no monsters, the houses (`src/village.js`) and villagers walking about, in the dungeon's own light. Standalone: `src/visit.html?dungeon=3&houses=5`.
+
+## Defences (step 2 of 4)
+
+Released as version 0.0.25.
 
 Bought per dungeon, once it has been settled (`pop[id].once`), from the Defences block of its card (`src/defcard.js`; clicks are `defend:<what>:<dungeon>`, `Game.act('defend', [what, id])`). Rules in `src/game/defences.js`, stored in `game.defs[id]`; `popOf` takes them into account, so the creep stays a straight line between changes (`Game.mind` stores a fresh `{ n, at }` when something is bought, and every `advance`, also for the time the game was closed).
 
@@ -293,7 +302,9 @@ Bought per dungeon, once it has been settled (`pop[id].once`), from the Defences
 - The tower and the wall sit to the left of the mouth as the default camera sees it, so that the mouth and its glow stay in view.
 - Not decided: guards are charged also while the dungeon is full of monsters again; wages while the game is closed are not capped at 8 hours.
 
-## Not released yet: Repeat keeps going after a loss
+## Repeat keeps going after a loss
+
+Released as version 0.0.24.
 
 A loss (or a retreat) no longer switches Repeat off: the adventurer is patched up, rests until fit (spirits back to steady, `MORALE.steady`), and goes out again, whatever their "if it goes badly" plan says. Repeat ends only when called off, or when they cannot be sent. "Try again for" now also has 8 hours, and rests until fit before going back. Code: `onward` and `finish` in `src/game/state.js`; checks in `tools/game-test.mjs`.
 
@@ -384,7 +395,9 @@ Sound was muted in the two copies of the game that were open in Claude's browser
 | `... "--do=go:1:3:5;wait:14000" --js=_shots/dockall.js` | Sends adventurer 1 to dungeon 3 with adventurer 5, then docks every run |
 | `... --solo "--query=dungeon=3&ff=40&mates=5,7&mute=1"` | A stand-alone run with two companions |
 
-## Not released yet: personalities
+## Personalities
+
+Released as version 0.0.25.
 
 - The player picks the first adventurer's personality after their name (`PERSONALITIES` in `src/hud.js`, `picked` in `src/dungeon.js`, `desk.begin(name, voice)`).
 - With "they manage it", a healing draught is drunk below a share of health set by personality (`DRINK_AT` in `src/sim/run.js`: scared 30% down to angry 10%, every one different).
