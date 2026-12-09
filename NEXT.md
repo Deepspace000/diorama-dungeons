@@ -210,7 +210,9 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
-## Not released yet: monsters run out (step 1 of 4)
+## Monsters run out (step 1 of 4)
+
+Released as version 0.0.24.
 
 The user's design: each dungeon has a population; kills lower it; at none it is settled (flowers, homes, later quests, shops and decorations that lift the town score); monsters creep back unless kept out. Steps: (1) population, settling, creep-back [this]; (2) defences built per dungeon: gate, fortifications, lookout tower, traps, guards on a daily wage; (3) monster hunter shop: eradication pellets, nets, cages (caught monsters sell for more); (4) decorations, town score, quests and shops in settled dungeons. The user chose creeping back over rent: earning comes from new dungeons and clearing reinfested ones.
 
@@ -223,7 +225,11 @@ The user's design: each dungeon has a population; kills lower it; at none it is 
 - A finished quest is asked for again only after 8 hours (`ASK_AGAIN`, per quest in `quests.back`); new quests still come at once. The user asked for this.
 - Still open: with 3 adventurers `tools/playthrough.mjs` still makes about 200,000 gold from runs on Normal by hour 20 (Painted Hills pay).
 
-## Not released yet: the monster hunter (step 3 of 4)
+## The monster hunter (step 3 of 4)
+
+Released as version 0.0.24.
+
+Each shop has its own roof colour (`ROOFS` in `src/town.js`, painted plaster for smith, armourer and library), and the armourer, library, Herbatorium and trader are turned a quarter round (`TURN`, `turned`).
 
 A building (1,600 gold, the eighth plot) with its own shop tab, `Hunter`. `HUNT` in `src/game/buildings.js` holds every number.
 
@@ -238,11 +244,15 @@ Art: three new goods icons on the end of the atlas (`net`, `cage`, `pellet`) and
 
 The plot loop in `src/town.js` now tries 400 spots, not 80. With 80 only six of the plots were ever staked, so the Herbatorium had none; now all eight are. Houses near the new plots may have moved.
 
-## Not released yet: Repeat keeps going after a loss
+## Repeat keeps going after a loss
+
+Released as version 0.0.24.
 
 A loss (or a retreat) no longer switches Repeat off: the adventurer is patched up, rests until fit (spirits back to steady, `MORALE.steady`), and goes out again, whatever their "if it goes badly" plan says. Repeat ends only when called off, or when they cannot be sent. "Try again for" now also has 8 hours, and rests until fit before going back. Code: `onward` and `finish` in `src/game/state.js`; checks in `tools/game-test.mjs`.
 
-## Not released yet: dearer adventurers
+## Dearer adventurers
+
+Released as version 0.0.24.
 
 Hiring costs three times what it did: 180 gold, plus 45 for each better skill, plus 210 for each level above the first. Posters already up keep the price they were put up with. In `tools/playthrough.mjs` (3 adventurers) the second is hired at 0.4 hours and the third at 0.8 (were 0.0 and 0.1).
 

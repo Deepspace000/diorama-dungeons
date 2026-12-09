@@ -441,7 +441,7 @@ export function buildTown() {
 
   // ── the woods: broad trees and dark pines everywhere but the trails, the clearing and the water ──
   const walls = (P, x, z, w, d, high, mat, tint) => { for (let i = 0; i < w; i++) for (let k = 0; k < d; k++) { if (i > 0 && i < w - 1 && k > 0 && k < d - 1) continue; for (let y = 0; y < high; y++) P.add(mat, x + i + 0.5, y + 0.5, z + k + 0.5, 1, 1, 1, { tint: tint || shade(0.86) }); } };
-  const roof = (P, x, z, w, d, y, tint) => { for (let k = 0; k < 3; k++) P.add('shingles', x + w / 2, y + 0.22 + k * 0.42, z + d / 2, w + 0.7, 0.42, d + 0.8 - k * 1.1, { tint, gap: 0.01 }); };
+  const roof = (P, x, z, w, d, y, tint, mat = 'shingles') => { for (let k = 0; k < 3; k++) P.add(mat, x + w / 2, y + 0.22 + k * 0.42, z + d / 2, w + 0.7, 0.42, d + 0.8 - k * 1.1, { tint, gap: 0.01 }); };
   // houses, farms and everything growing in the fields
   const bake = (...a) => B.glow(...a);
   lots.forEach((p, i) => cottage(B, rand, p.x, p.z, i, bake));
@@ -557,12 +557,17 @@ export function buildTown() {
   const FORGE = '#ff9a40', GLASS = '#9fe8d8', flat = { gap: 0, bevel: 0.02 };
   const PELLET = '#ffc040'; glow[PELLET] = { emissive: new THREE.Color(0xffa020), emissiveIntensity: 1.6 };
   glow[FORGE] = { emissive: new THREE.Color(0xff7a20), emissiveIntensity: 2.6 }; glow[GLASS] = { emissive: new THREE.Color(0x2dffc8), emissiveIntensity: 0.5 };
+  // every shop its own roof colour, and some turned to face another way (quarter turns: 1 faces east instead of south)
+  const ROOFS = { smith: [0.22, 0.24, 0.32], armourer: [0.2, 0.46, 0.3], library: [0.2, 0.28, 0.62], hunter: [1, 0.82, 0.74] };      // the first three painted plaster, the hunter's red tiles
+  const TURN = { armourer: 1, library: 1, herbs: 1, trader: 1 };
+  const turned = (P, cx, cz, q) => { if (!q) return P; const T = Object.create(P);       // the same bricks, laid a quarter turn round the plot's middle
+    T.add = (m, x, y, z, w, h, d, opts) => P.add(m, cx + (z - cz), y, cz - (x - cx), d, h, w, opts); return T; };
   const MODELS = {
     // a stone forge with a glowing mouth, a chimney, an anvil outside
-    smith(P, x, z) { walls(P, x, z, 3, 2, 2, 'rock'); roof(P, x, z, 3, 2, 2, [0.55, 0.55, 0.66]); P.add('rock', x + 2.5, 3.4, z + 0.6, 0.7, 1.6, 0.7, { tint: shade(0.7) });
+    smith(P, x, z) { walls(P, x, z, 3, 2, 2, 'rock'); roof(P, x, z, 3, 2, 2, ROOFS.smith, 'plaster'); P.add('rock', x + 2.5, 3.4, z + 0.6, 0.7, 1.6, 0.7, { tint: shade(0.7) });
       P.add(FORGE, x + 1.0, 0.7, z + 2.03, 0.9, 0.8, 0.08, flat); P.add('#2a2a34', x + 2.3, 0.22, z + 2.6, 0.5, 0.44, 0.4, o); P.add('#3a3a46', x + 2.3, 0.52, z + 2.6, 0.9, 0.18, 0.36, o); },
     // plaster and timber, a shield on the wall, a suit of armour on a stand
-    armourer(P, x, z) { walls(P, x, z, 3, 2, 2, 'plaster', [0.93, 0.93, 0.93]); roof(P, x, z, 3, 2, 2, [0.75, 0.9, 1.0]);
+    armourer(P, x, z) { walls(P, x, z, 3, 2, 2, 'plaster', [0.93, 0.93, 0.93]); roof(P, x, z, 3, 2, 2, ROOFS.armourer, 'plaster');
       for (const cx of [x, x + 3]) P.add(beam, cx, 1.0, z + 2, 0.2, 2.0, 0.2, o); P.add('#3f6fb0', x + 0.9, 1.2, z + 2.06, 0.6, 0.7, 0.08, flat); P.add('#ffd27a', x + 0.9, 1.2, z + 2.11, 0.2, 0.24, 0.04, flat);
       P.add(wood2, x + 2.3, 0.5, z + 2.6, 0.1, 1.0, 0.1, o); P.add('#9c9aa6', x + 2.3, 0.85, z + 2.6, 0.5, 0.55, 0.3, flat); P.add('#d6d4dc', x + 2.3, 1.28, z + 2.6, 0.3, 0.3, 0.3, flat); },
     // an open stall: striped awning, a counter, crates and wares
@@ -571,13 +576,13 @@ export function buildTown() {
       P.add('planks', x + 1.5, 0.45, z + 2.0, 2.6, 0.9, 0.6, { bevel: 0.04 }); for (const [dx, c] of [[0.5, '#ff4fa3'], [1.1, '#49c8ff'], [1.7, '#ffd27a'], [2.3, '#9a5cff']]) P.add(c, x + dx, 1.0, z + 2.0, 0.26, 0.2, 0.26, flat);
       P.add('planks', x + 0.6, 0.3, z + 0.8, 0.7, 0.6, 0.7, { bevel: 0.06 }); P.add('planks', x + 2.2, 0.35, z + 0.9, 0.8, 0.7, 0.8, { bevel: 0.06 }); },
     // tall and narrow, two storeys of lit windows under a blue roof
-    library(P, x, z) { walls(P, x + 0.5, z, 2, 2, 4, 'plaster', [0.9, 0.92, 1.0]); roof(P, x + 0.5, z, 2, 2, 4, [0.5, 0.62, 1.0]);
+    library(P, x, z) { walls(P, x + 0.5, z, 2, 2, 4, 'plaster', [0.9, 0.92, 1.0]); roof(P, x + 0.5, z, 2, 2, 4, ROOFS.library, 'plaster');
       for (const y of [1.2, 3.0]) for (const dx of [1.0, 2.0]) P.add('#ffd27a', x + dx, y, z + 2.04, 0.4, 0.6, 0.06, flat); P.add(beam, x + 1.5, 2.05, z + 2.03, 2.1, 0.16, 0.1, o); P.add(wood2, x + 1.5, 0.5, z + 2.05, 0.5, 1.0, 0.06, o); },
     // a glasshouse on a low wall, pots of green, glowing caps
     herbs(P, x, z) { walls(P, x, z, 3, 2, 1, 'rock'); for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) P.add(GLASS, x + i + 0.5, 1.5, z + k + 0.5, 0.94, 0.96, 0.94, flat);
       P.add(GLASS, x + 1.5, 2.2, z + 1, 2.2, 0.5, 1.3, flat); for (const [dx, c] of [[0.5, TEAL], [1.5, '#5aa84e'], [2.5, VIOLET]]) { P.add('#8a5c38', x + dx, 0.15, z + 2.6, 0.34, 0.3, 0.34, flat); P.add(c, x + dx, 0.45, z + 2.6, 0.3, 0.3, 0.3, flat); } },
     // a log hut under a green roof: antlers over the door, a net on the wall, a barrel of glowing pellets (the cages are added by setCaught)
-    hunter(P, x, z) { const cord = '#d8c898', horn = '#eadfc0'; walls(P, x, z, 3, 2, 2, 'plaster', [1, 0.9, 0.76]); roof(P, x, z, 3, 2, 2, [1, 0.82, 0.74]);
+    hunter(P, x, z) { const cord = '#d8c898', horn = '#eadfc0'; walls(P, x, z, 3, 2, 2, 'plaster', [1, 0.9, 0.76]); roof(P, x, z, 3, 2, 2, ROOFS.hunter);
       for (const cx of [x, x + 1.5, x + 3]) P.add(beam, cx, 1.0, z + 2.03, 0.16, 2.0, 0.16, o); P.add(beam, x + 1.5, 1.95, z + 2.03, 3.1, 0.14, 0.14, o); P.add(beam, x + 1.5, 0.08, z + 2.03, 3.1, 0.14, 0.14, o);
       P.add(wood2, x + 0.8, 0.55, z + 2.05, 0.62, 1.1, 0.06, o); P.add('#ffd27a', x + 0.8, 0.8, z + 2.1, 0.12, 0.12, 0.04, flat);
       P.add('#ffd27a', x + 2.3, 1.15, z + 2.04, 0.42, 0.42, 0.06, flat); for (const [dx, dy, w, h] of [[0, 0, 0.46, 0.05], [0, 0, 0.05, 0.46]]) P.add(beam, x + 2.3, 1.15 + dy, z + 2.08, w, h, 0.05, o);
@@ -608,7 +613,7 @@ export function buildTown() {
     S.add('#c9b98a', p.x + 1.5, 0.45, p.z + 2.9, 2.8, 0.04, 0.04, o); S.add('#c9b98a', p.x + 2.9, 0.45, p.z + 1.5, 0.04, 0.04, 2.8, o);
     S.add(wood2, p.x + 1.5, 0.5, p.z + 3.25, 0.12, 1.0, 0.12, o); S.add('planks', p.x + 1.5, 0.95, p.z + 3.27, 0.9, 0.5, 0.08, { gap: 0, bevel: 0.02 });
     if (p.building === 'hunter') { lamp(0xffc070, p.x + 0.8, 1.5, p.z + 3.6, 8, 6); lamp(0xffb040, p.x - 0.5, 1.1, p.z + 1.1 + 1, 3.5, 3.5); lamp(0xffc070, p.x + 3.4, 1.4, p.z + 2.6, 6, 5); }
-    MODELS[p.building](H, p.x, p.z + (p.building === 'hunter' ? 1 : 0));      // the hunter's hut stands a tile forward, so that it shows
+    MODELS[p.building](turned(H, p.x + 1.5, p.z + 1.5, TURN[p.building] || 0), p.x, p.z + (p.building === 'hunter' ? 1 : 0));      // the hunter's hut stands a tile forward, so that it shows
     S.build(staked, glow); H.build(built, glow); built.visible = false; group.add(staked, built);
     return { building: p.building, staked, built };
   });
