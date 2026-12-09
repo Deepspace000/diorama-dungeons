@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diorama Dungeons devlog draft</title>
+<meta name="claude:search" content="A draft devlog post for an itch.io game page, listing what changed in Diorama Dungeons from version 0.0.17 to 0.0.26. Dark blue page with a copy button for the title and for the body, plain or formatted, ready to paste into the itch.io devlog editor. Patch notes, update notes, changelog.">
+<style>
+/* VOICE: plain, literal patch notes for players
+   IDEA: a copy desk: each piece ready to lift and paste
+   PICTURE: the post itself, set as it will read on itch
+   COLOUR and TYPE: deep blue ground, pale ink, one warm gold for buttons; Inter
+   LAYOUT: one calm column: title block, body block, each with its copy buttons */
+:root{color-scheme:dark;--bg:#0f1a3a;--card:#16244f;--ink:#e8ecf8;--soft:#aab4d6;--gold:#ffcf6e;--line:#2a3a70}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:clamp(24px,4vw,56px) max(5vw,16px)}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+.note{color:var(--soft);margin:0 0 28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:22px}
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.label{color:var(--soft);font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--gold);color:#1b1608;cursor:pointer}
+button.alt{background:transparent;color:var(--gold);border:1px solid var(--gold)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#title{font-size:20px;font-weight:700}
+#body h2{font-size:19px;margin:22px 0 6px}
+#body h2:first-child{margin-top:0}
+#body ul{margin:0;padding-left:1.2em}
+#body li{margin:4px 0}
+#body p{margin:0 0 10px}
+.toast{color:var(--gold);font-size:14px;min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+<h1>Devlog draft: version 0.0.26</h1>
+<p class="note">Covers every update since the last devlog (v0.0.16). Paste the title and body into a new devlog post on itch.io. "Copy formatted" keeps the headings and bullet points.</p>
+
+<section class="card">
+  <div class="head"><span class="label">Title</span><div class="btns"><button data-copy="title">Copy title</button></div></div>
+  <div id="title">Diorama Dungeons 0.0.26: the High Crags, villages and flowers</div>
+</section>
+
+<section class="card">
+  <div class="head"><span class="label">Body</span><div class="btns"><button data-copy="body" data-rich="1">Copy formatted</button><button class="alt" data-copy="body">Copy plain text</button></div></div>
+  <div id="body">
+<p>Ten updates have come out since the last devlog (v0.0.16). This is everything that is new.</p>
+
+<h2>The High Crags</h2>
+<ul>
+<li>A third island past the Painted Hills, with five big dungeons for strong adventurers: the Glass Cathedral, the Mosaic Grottoes, the Obsidian Spire, the Verdigris Labyrinth and the Garnet Citadel.</li>
+<li>Each is built from its own stone and glass: white marble, broken-tile mosaic, black glass and gold, green copper, and red granite with ruby windows.</li>
+<li>The floors are much bigger and go up as well as down: chasms crossed by rope bridges, tower stairs up to battlements, mazes, swamps, fountain courts, caves, and halls with stained glass windows.</li>
+<li>Four new bosses: the Tile Wyrm, the Obsidian Gargoyle, the Brazen Minotaur and the Garnet King.</li>
+</ul>
+
+<h2>Dungeons can now be cleared out</h2>
+<ul>
+<li>Each dungeon has a set number of monsters. Every one killed is gone. When none are left, the dungeon is settled: flowers and lanterns at its mouth, and no more runs there.</li>
+<li>Monsters slowly come back. Once a quarter of them are back, the dungeon is open again.</li>
+<li>Villagers move into settled dungeons and build little houses. Press Visit on a settled dungeon to look round it.</li>
+<li>A settled dungeon fills with flowers, and flower trellises grow on its walls.</li>
+<li>Decorations: flower beds, hanging baskets, bushes, benches and lamps, a fountain, a statue and a flower arch. Each one adds to the town score and puts things inside the dungeon too: gardens, window boxes, hedges, street lamps, paintings and iron gates.</li>
+<li>Defences keep the monsters out for longer: a gate, walls, a lookout tower that warns you, traps, and guards paid by the day.</li>
+<li>The harder settings open once every dungeon has been settled.</li>
+</ul>
+
+<h2>The monster hunter</h2>
+<ul>
+<li>A new building. It sells pellets that thin out a dungeon, and nets and cages for bringing monsters home alive. The hunter buys them from you.</li>
+</ul>
+
+<h2>Adventurers</h2>
+<ul>
+<li>You choose your first adventurer's personality after their name.</li>
+<li>Personality changes how they walk and when they drink a healing draught. The scared stop often, the angry sulk, the optimistic hurry, and the neurotic drink early.</li>
+<li>Repeat no longer stops after a loss. The adventurer is patched up, rests until fit and goes back. "Try again for" now goes up to 8 hours.</li>
+<li>The report card closes by itself after a minute.</li>
+<li>Hiring adventurers costs three times as much.</li>
+</ul>
+
+<h2>The town</h2>
+<ul>
+<li>The farm fields are separate fenced fields of different sizes, with woods and hedges between them.</li>
+<li>Every shop has its own roof colour, and some face a different way.</li>
+<li>Click the gold pot and every plot you can afford lights up. Point at one to see what would go there.</li>
+<li>Goats go "baah" when they feel like it. Goats never die: a hurt goat goes home and grazes until it is better. An adventurer's goat is shown on their Kit page.</li>
+</ul>
+
+<h2>Prices and time away</h2>
+<ul>
+<li>Everything costs more: every building is now at least 1,000 gold, and better gear costs more. Things you already own stay yours.</li>
+<li>Sharpening, jerkins and bucklers now come only from the blacksmith and the armourer, once they are built.</li>
+<li>While the game is closed, adventurers bring home half the gold they would if you were watching. Time away counts for up to 4 hours.</li>
+<li>A finished quest is offered again after 8 hours.</li>
+</ul>
+
+<h2>Smaller things</h2>
+<ul>
+<li>The game is now simply called Diorama Dungeons.</li>
+<li>Nearly eighty lines of dialogue were reworded so that they make more sense, and nobody talks about caves or slimes in dungeons that have none.</li>
+<li>The loading screen with its numbered bar now shows before the town and the dungeons too.</li>
+</ul>
+  </div>
+</section>
+<p class="toast" id="toast" aria-live="polite"></p>
+</main>
+<script>
+{
+  const toast = document.getElementById('toast');
+  const plain = (el) => {
+    const out = [];
+    for (const n of el.children) {
+      if (n.tagName === 'UL') for (const li of n.children) out.push('- ' + li.textContent.trim().replace(/\s+/g, ' '));
+      else { if (n.tagName === 'H2' && out.length) out.push(''); out.push(n.textContent.trim().replace(/\s+/g, ' ')); if (n.tagName === 'P') out.push(''); }
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  };
+  for (const b of document.querySelectorAll('button[data-copy]')) b.addEventListener('click', async () => {
+    const el = document.getElementById(b.dataset.copy);
+    try {
+      if (b.dataset.rich && window.ClipboardItem) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([el.innerHTML], { type: 'text/html' }), 'text/plain': new Blob([plain(el)], { type: 'text/plain' }) })]);
+      } else await navigator.clipboard.writeText(el.id === 'title' ? el.textContent.trim() : plain(el));
+      toast.textContent = 'Copied: ' + b.textContent.replace('Copy ', '');
+    } catch (e) { toast.textContent = 'Copy was blocked here. Select the text and copy it by hand.'; }
+  });
+}
+</script>
+</body>
+</html>
