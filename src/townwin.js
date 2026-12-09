@@ -60,6 +60,7 @@ await loadSprites([...Array.from({ length: LOOKS }, (_, i) => (i ? 'hero' + (i +
 const spriteOf = (look) => (look > 1 ? 'hero' + look : 'hero');
 const portraits = {};                 // the same sprite sheets as flat pictures, for the posters
 for (let look = 1; look <= LOOKS; look++) { const img = new Image(); img.src = `${ASSETS}sprites/${spriteOf(look)}.png`; portraits[look] = img; }
+const DTINT = { glowcap: '#2dc8a0', burrow: '#a8743c', gallery: '#9a6ad8', web: '#e060a8', spore: '#78c040', rose: '#e8607a', peach: '#f0a070', cistern: '#40a8e0', kiln: '#f08030', lilac: '#b090e8', citrine: '#e8c030' };      // each dungeon's colour, for the hunter's shelf
 const keepers = {};                   // the shopkeepers
 for (const [id, S] of Object.entries(SHOPS)) { const img = new Image(); img.src = `${ASSETS}sprites/${S.face}.png`; keepers[id] = img; }
 const goodsImg = new Image(), goodsMeta = await fetch(`${ASSETS}sprites/goods.json`).then((r) => r.json()); goodsImg.src = `${ASSETS}sprites/goods.png`;      // everything for sale, side by side
@@ -730,7 +731,7 @@ class TownHud extends Hud {
     if (open && site.shop === 'herbs') { const have = s.materials[BREW.item] || 0, room = hero.weapons.length + hero.potions < slotsOf(hero); bring.push({ icon: 'potion', name: 'Brew a draught', gives: `${BREW.amount} ${BREW.item}s, you have ${have}`, act: `brew:${hero.id}`, label: 'Brew', ok: have >= BREW.amount && room, why: have >= BREW.amount ? 'Pack is full' : '' }); }
     if (open && site.shop === 'hunter') {                // caged monsters waiting to be sold
       const held = Object.entries(s.caught || {}), n = held.reduce((a, [, q]) => a + q.n, 0), gold = held.reduce((a, [, q]) => a + q.gold, 0);
-      bring.push({ icon: 'cage', name: n ? `Caught: ${n} in cages` : 'Nothing caught yet', gives: n ? held.map(([k, q]) => `${q.n} ${k}${q.n > 1 ? 's' : ''}`).join(', ') : 'A net and a cage turn a beaten monster into a catch', act: 'sellcaught', label: `Sell ${gold} ●`, ok: n > 0, why: n ? '' : 'None yet' });
+      bring.push({ icon: 'cage', name: n ? `Caught: ${n} in cages` : 'Nothing caught yet', gives: n ? held.map(([k, q]) => (q.n > 1 ? `${q.n} ` : '') + k).join(', ') : 'A net and a cage turn a beaten monster into a catch', act: 'sellcaught', label: `Sell ${gold} ●`, ok: n > 0, why: n ? '' : 'None yet' });
     }
     const up = upgradeOf(built, site.shop);              // building the shop up comes first on the list: it is how better things get onto the shelves
     const before = powerOf(hero), wares = shelfOf(site.shop, hero, this.pot, built, s.materials, { pop: s.pop, now }).map((i) => {
@@ -741,6 +742,7 @@ class TownHud extends Hud {
     const best = wares.filter((i) => i.ok && i.gain > 0).sort((a, b) => b.gain / b.cost - a.gain / a.cost)[0]; if (best) best.best = true;
     const order = Object.keys(PLACES); if (site.shop === 'armourer') wares.sort((a, b) => (a.tier ? 1 : 0) - (b.tier ? 1 : 0) || (a.tier || 0) - (b.tier || 0) || order.indexOf(a.place) - order.indexOf(b.place)); else if (site.shop === 'smith') wares.sort((a, b) => (a.tier || 0) - (b.tier || 0));
     if (up && open) { const lack = lacking(up.needs, s.materials); wares.unshift({ id: 'up', icon: 'up', name: `Build: ${up.name}`, gives: up.gives, cost: up.cost, needs: up.needs, ok: !lack && this.pot >= up.cost, short: !!lack, why: lack ? `Needs ${some(lack[1], lack[0])}` : `Needs ${up.cost} gold`, act: `build:${site.shop}`, label: `${up.cost} ●`, gain: 0, wide: true }); }
+    if (site.shop === 'hunter') { const goods = wares.filter((i) => !i.id.startsWith('pellet:')), pellets = wares.filter((i) => i.id.startsWith('pellet:')).map((i) => ({ ...i, tint: DTINT[DUNGEONS[Number(i.id.slice(7))].theme] })), band = [...goods, ...bring]; if (band.length % 2) band.push({ filler: true }); wares.length = 0; wares.push(...band, ...pellets); bring.length = 0; }
     const all = [...wares, ...bring], top = 62, foot = 25, rowsMax = Math.max(1, Math.floor((H - 8 - top - foot) / cellH)), per = rowsMax * cols, pages = Math.ceil(all.length / per), page = Math.min(site.page || 0, pages - 1), shown = all.slice(page * per, page * per + per);
     const rows = Math.ceil((pages > 1 ? per : all.length) / cols), h = top + rows * cellH + foot, x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2));
     this.buttons = [];                                  // the list of adventurers behind the counter is out of reach
@@ -761,7 +763,8 @@ class TownHud extends Hud {
     // the shelves
     shown.forEach((it, i) => {
       const cx = x + 8 + (i % cols) * colW, cy = y + top + Math.floor(i / cols) * cellH, r = cx + colW - 4, hot = this.mouse.x >= cx && this.mouse.x < cx + colW - 2 && this.mouse.y >= cy && this.mouse.y < cy + cellH - 2;
-      c.fillStyle = bring.includes(it) ? '#d9cfae' : '#dccfac'; c.fillRect(cx, cy, colW - 2, cellH - 2); if (hot) { c.fillStyle = '#f2e9cf'; c.fillRect(cx, cy, colW - 2, cellH - 2); }
+      if (it.filler) return;
+      c.fillStyle = bring.includes(it) ? '#d9cfae' : '#dccfac'; c.fillRect(cx, cy, colW - 2, cellH - 2); if (it.tint) { c.globalAlpha = 0.4; c.fillStyle = it.tint; c.fillRect(cx, cy, colW - 2, cellH - 2); c.globalAlpha = 1; c.fillStyle = it.tint; c.fillRect(cx, cy, 3, cellH - 2); } if (hot) { c.fillStyle = '#f2e9cf'; c.fillRect(cx, cy, colW - 2, cellH - 2); }
       c.fillStyle = '#b9a67e'; c.fillRect(cx, cy + cellH - 3, colW - 2, 1);
       if (it.icon === 'up') { c.fillStyle = '#3d7a3a'; c.fillRect(cx + 3, cy + 3, 15, 15); c.fillStyle = '#f6fff0'; for (let k = 0; k < 4; k++) c.fillRect(cx + 10 - k, cy + 6 + k, 1 + k * 2, 1); c.fillRect(cx + 9, cy + 10, 3, 5); }
       else drawGoods(c, it.icon, cx + 1, cy + 1, (!it.ok && !!it.why && !it.have && open && !it.short && !it.why.endsWith('gold')));
@@ -984,7 +987,7 @@ class TownHud extends Hud {
       if (levels && HARD[open + 1]) lines.push(...wrapText(`Beat it on ${HARD[open].name} to open ${HARD[open + 1].name}.`, w - 20));
       const there = s.runs.filter((r) => r.levelId === site.dungeon).flatMap((r) => [r.hero.name, ...(r.mates || []).map((m) => m.name)]); if (there.length) lines.push(...wrapText(`Down there now: ${there.join(', ')}.`, w - 20));
       const ready = s.heroes.filter((h) => free(h, now)); crew = (site.with || []).map((id) => ready.find((h) => h.id === id)).filter(Boolean); if (ready.length === 1) crew = ready;
-      const pel = pelletOf(site.dungeon); if (!pop.settled && (s.built || {}).hunter && view.pot >= pel.cost) buttons.push([`pellet:${site.dungeon}`, `Pellets: ${pel.amount} fewer monsters, ${pel.cost} ●`]);
+      const pel = pelletOf(site.dungeon); if (!pop.settled && (s.built || {}).hunter && view.pot >= pel.cost) buttons.push([`pellet:${site.dungeon}`, `Use pellets: ${pel.amount} fewer monsters, ${pel.cost} gold`]);
       if (pop.settled) { /* nothing to fight */ }
       else if (!ready.length) lines.push('Nobody is free to go.');
       else if (ready.length === 1) buttons.push([`send:${ready[0].id}:${site.dungeon}`, `Send ${ready[0].name} (${powerOf(ready[0])})`]);

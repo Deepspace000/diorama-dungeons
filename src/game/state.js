@@ -140,8 +140,8 @@ export function shopList(hero, gold, built = { tavern: true }, finds = {}, world
   for (const [id, t] of Object.entries(TONICS)) add('tonic:' + id, t.name, t.does, t.cost, wants('herbs') || level('herbs', t) || (hero.tonic === id ? 'Has this one' : hero.tonic ? 'One at a time' : ''), { at: ['herbs'], icon: id, have: hero.tonic === id });
   add('tea:clear', TEAS.clear.name, TEAS.clear.does, TEAS.clear.cost, wants('herbs') || (away ? 'Not in town' : !hero.drunkUntil || hero.drunkUntil <= (hero.moraleAt || 0) ? 'Not drunk' : ''), { at: ['herbs'], icon: 'clear' });
   add('tea:calm', TEAS.calm.name, TEAS.calm.does, TEAS.calm.cost, wants('herbs') || (away ? 'Not in town' : hero.morale >= MORALE.steady ? 'Mood is fine' : ''), { at: ['herbs'], icon: 'calm' });
-  for (const [id, k, name, gives, each] of [['net', 'nets', 'Nets', 'catch a monster, with a cage', HUNT.net], ['cage', 'cages', 'Cages', 'hold a catch on the way home', HUNT.cage]]) {
-    const have = hero[k] || 0; add(id, `${name} (${HUNT.bundle})`, `${gives}. Has ${have}`, each * HUNT.bundle, wants('hunter') || (have + HUNT.bundle > HUNT.max ? `Carrying the most (${HUNT.max})` : ''), { at: ['hunter'], icon: id });
+  for (const [id, k, name, gives, each] of [['net', 'nets', 'Nets', 'catch a monster', HUNT.net], ['cage', 'cages', 'Cages', 'hold a catch', HUNT.cage]]) {
+    const have = hero[k] || 0; add(id, name, `${gives}. You have ${have}`, each * HUNT.bundle, wants('hunter') || (have + HUNT.bundle > HUNT.max ? `Carrying the most (${HUNT.max})` : ''), { at: ['hunter'], icon: id });
   }
   for (const id of Object.keys(DUNGEONS)) {
     const P = pelletOf(id), p = popOf({ pop: world.pop }, id, world.now || 0);

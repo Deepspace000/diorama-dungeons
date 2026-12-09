@@ -555,7 +555,7 @@ export function buildTown() {
   const mill = new THREE.Group(), M = new Bricks(rand); M.glows = B.glows; M.near = B.near; M.far = B.far; sails(M); M.build(mill, glow); mill.position.set(yard.mill.x, SAILS.y, yard.mill.z + SAILS.dz); for (const m of mill.children) m.castShadow = false; group.add(mill);
   // ── the plots: staked out and empty, or with their building standing ──
   const FORGE = '#ff9a40', GLASS = '#9fe8d8', flat = { gap: 0, bevel: 0.02 };
-  const PELLET = '#7aff6a'; glow[PELLET] = { emissive: new THREE.Color(0x40ff60), emissiveIntensity: 1.6 };
+  const PELLET = '#ffc040'; glow[PELLET] = { emissive: new THREE.Color(0xffa020), emissiveIntensity: 1.6 };
   glow[FORGE] = { emissive: new THREE.Color(0xff7a20), emissiveIntensity: 2.6 }; glow[GLASS] = { emissive: new THREE.Color(0x2dffc8), emissiveIntensity: 0.5 };
   const MODELS = {
     // a stone forge with a glowing mouth, a chimney, an anvil outside
@@ -577,8 +577,8 @@ export function buildTown() {
     herbs(P, x, z) { walls(P, x, z, 3, 2, 1, 'rock'); for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) P.add(GLASS, x + i + 0.5, 1.5, z + k + 0.5, 0.94, 0.96, 0.94, flat);
       P.add(GLASS, x + 1.5, 2.2, z + 1, 2.2, 0.5, 1.3, flat); for (const [dx, c] of [[0.5, TEAL], [1.5, '#5aa84e'], [2.5, VIOLET]]) { P.add('#8a5c38', x + dx, 0.15, z + 2.6, 0.34, 0.3, 0.34, flat); P.add(c, x + dx, 0.45, z + 2.6, 0.3, 0.3, 0.3, flat); } },
     // a log hut under a green roof: antlers over the door, a net on the wall, a barrel of glowing pellets (the cages are added by setCaught)
-    hunter(P, x, z) { const cord = '#d8c898', horn = '#eadfc0'; walls(P, x, z, 3, 2, 2, 'bark', [1, 0.94, 0.86]);
-      for (const [k, c] of ['#2f7a48', '#3f9658', '#58b46a'].entries()) P.add(c, x + 1.5, 2.22 + k * 0.42, z + 1, 3.7, 0.42, 2.8 - k * 1.1, { gap: 0.01, bevel: 0.03, tint: shade(0.9) });
+    hunter(P, x, z) { const cord = '#d8c898', horn = '#eadfc0'; walls(P, x, z, 3, 2, 2, 'plaster', [1, 0.9, 0.76]); roof(P, x, z, 3, 2, 2, [1, 0.82, 0.74]);
+      for (const cx of [x, x + 1.5, x + 3]) P.add(beam, cx, 1.0, z + 2.03, 0.16, 2.0, 0.16, o); P.add(beam, x + 1.5, 1.95, z + 2.03, 3.1, 0.14, 0.14, o); P.add(beam, x + 1.5, 0.08, z + 2.03, 3.1, 0.14, 0.14, o);
       P.add(wood2, x + 0.8, 0.55, z + 2.05, 0.62, 1.1, 0.06, o); P.add('#ffd27a', x + 0.8, 0.8, z + 2.1, 0.12, 0.12, 0.04, flat);
       P.add('#ffd27a', x + 2.3, 1.15, z + 2.04, 0.42, 0.42, 0.06, flat); for (const [dx, dy, w, h] of [[0, 0, 0.46, 0.05], [0, 0, 0.05, 0.46]]) P.add(beam, x + 2.3, 1.15 + dy, z + 2.08, w, h, 0.05, o);
       P.add('planks', x + 0.8, 1.5, z + 2.06, 0.46, 0.14, 0.08, { bevel: 0.02 });
@@ -607,24 +607,25 @@ export function buildTown() {
     S.add('#c9b98a', p.x + 1.5, 0.45, p.z + 0.1, 2.8, 0.04, 0.04, o); S.add('#c9b98a', p.x + 0.1, 0.45, p.z + 1.5, 0.04, 0.04, 2.8, o);
     S.add('#c9b98a', p.x + 1.5, 0.45, p.z + 2.9, 2.8, 0.04, 0.04, o); S.add('#c9b98a', p.x + 2.9, 0.45, p.z + 1.5, 0.04, 0.04, 2.8, o);
     S.add(wood2, p.x + 1.5, 0.5, p.z + 3.25, 0.12, 1.0, 0.12, o); S.add('planks', p.x + 1.5, 0.95, p.z + 3.27, 0.9, 0.5, 0.08, { gap: 0, bevel: 0.02 });
-    if (p.building === 'hunter') { lamp(0xffc070, p.x + 0.8, 1.5, p.z + 2.6, 8, 6); lamp(0x5aff6a, p.x - 0.5, 1.1, p.z + 1.1, 3.5, 3.5); lamp(0xffc070, p.x + 3.4, 1.4, p.z + 1.6, 6, 5); }
-    MODELS[p.building](H, p.x, p.z);
+    if (p.building === 'hunter') { lamp(0xffc070, p.x + 0.8, 1.5, p.z + 3.6, 8, 6); lamp(0xffb040, p.x - 0.5, 1.1, p.z + 1.1 + 1, 3.5, 3.5); lamp(0xffc070, p.x + 3.4, 1.4, p.z + 2.6, 6, 5); }
+    MODELS[p.building](H, p.x, p.z + (p.building === 'hunter' ? 1 : 0));      // the hunter's hut stands a tile forward, so that it shows
     S.build(staked, glow); H.build(built, glow); built.visible = false; group.add(staked, built);
     return { building: p.building, staked, built };
   });
   // ── the monster hunter's cages: one for each monster waiting to be sold, six at most, stacked beside the hut ──
   const HUNTED = { slime: '#5aff9a', slimelet: '#5aff9a', bat: '#a890e0', spider: '#e0704a', beetle: '#9ad040', sporeling: '#ff7ac0', wasp: '#ffd830', frog: '#80e050', crab: '#ff8a68', mimic: '#d8a460', salamander: '#ff8a30', wisp: '#8ae8ff', golem: '#d8c090' };
   const hut = plots.find((p) => p.building === 'hunter'), pens = hut ? Array.from({ length: 6 }, () => ({ group: new THREE.Group(), made: {}, shown: null })) : [];
-  for (const [i, pen] of pens.entries()) { pen.group.visible = false; group.add(pen.group); pen.at = [hut.x + 3.65, (i % 3) * 0.0 + Math.floor(i / 3) * 0.6, hut.z + 0.5 + (i % 3) * 0.95]; }
+  for (const [i, pen] of pens.entries()) { pen.group.visible = false; group.add(pen.group); pen.at = [hut.x + 4.0, Math.floor(i / 3) * 0.8, hut.z + 1.9 + (i % 3) * 1.2]; }
   const makeCage = (kind, [cx, y0, cz]) => {
-    const K = new Bricks(rand), iron = '#8a8aa2', bar = '#c4c4dc'; K.glows = B.glows; K.near = B.near; K.far = B.far;
-    K.add(iron, cx, y0 + 0.04, cz, 0.76, 0.08, 0.86, o);
-    for (const s of [-1, 1]) { K.add(iron, cx + s * 0.35, y0 + 0.57, cz, 0.07, 0.07, 0.86, o); K.add(iron, cx, y0 + 0.57, cz + s * 0.4, 0.76, 0.07, 0.07, o); }
-    for (const d of [-0.12, 0.12]) K.add(bar, cx + d, y0 + 0.57, cz, 0.035, 0.05, 0.8, o);
-    for (const [dx, dz] of [[-0.35, -0.4], [0.35, -0.4], [-0.35, 0.4], [0.35, 0.4]]) K.add(iron, cx + dx, y0 + 0.3, cz + dz, 0.07, 0.5, 0.07, o);
-    for (let k = 0; k < 4; k++) { K.add(bar, cx + 0.37, y0 + 0.31, cz - 0.3 + k * 0.2, 0.035, 0.5, 0.035, o); K.add(bar, cx - 0.35 + k * 0.23, y0 + 0.31, cz + 0.42, 0.035, 0.5, 0.035, o); }
-    const col = HUNTED[kind] || '#8ac49a'; K.add(col, cx, y0 + 0.28, cz, 0.42, 0.36, 0.46, { gap: 0, bevel: 0.08 });
-    for (const s of [-1, 1]) { K.add('#fff7d0', cx + 0.2, y0 + 0.34, cz + s * 0.1, 0.03, 0.07, 0.07, flat); K.add('#2a1a22', cx + 0.22, y0 + 0.33, cz + s * 0.1, 0.02, 0.04, 0.04, flat); }
+    const K = new Bricks(rand), iron = '#8a8aa2', bar = '#c4c4dc', s = 1.35; K.glows = B.glows; K.near = B.near; K.far = B.far;
+    const add = (m, dx, y, dz, w, h, d, op) => K.add(m, cx + dx * s, y0 + y * s, cz + dz * s, w * s, h * s, d * s, op);
+    add(iron, 0, 0.04, 0, 0.76, 0.08, 0.86, o);
+    for (const k of [-1, 1]) { add(iron, k * 0.35, 0.57, 0, 0.07, 0.07, 0.86, o); add(iron, 0, 0.57, k * 0.4, 0.76, 0.07, 0.07, o); }
+    for (const d of [-0.12, 0.12]) add(bar, d, 0.57, 0, 0.035, 0.05, 0.8, o);
+    for (const [dx, dz] of [[-0.35, -0.4], [0.35, -0.4], [-0.35, 0.4], [0.35, 0.4]]) add(iron, dx, 0.3, dz, 0.07, 0.5, 0.07, o);
+    for (let k = 0; k < 4; k++) { add(bar, 0.37, 0.31, -0.3 + k * 0.2, 0.035, 0.5, 0.035, o); add(bar, -0.35 + k * 0.23, 0.31, 0.42, 0.035, 0.5, 0.035, o); }
+    const col = HUNTED[kind] || '#8ac49a'; add(col, 0, 0.28, 0, 0.42, 0.36, 0.46, { gap: 0, bevel: 0.08 });
+    for (const k of [-1, 1]) { add('#fff7d0', 0.2, 0.34, k * 0.1, 0.03, 0.07, 0.07, flat); add('#2a1a22', 0.22, 0.33, k * 0.1, 0.02, 0.04, 0.04, flat); }
     const g = new THREE.Group(); K.build(g, glow); return g;
   };
   for (const col of Object.values(HUNTED)) glow[col] = { emissive: new THREE.Color(col), emissiveIntensity: 0.55 };
@@ -700,7 +701,7 @@ export function buildTown() {
     wayToCave: ways[1], ways: { ...ways, ...hillLand.ways }, roadIn: roadOut.slice().reverse(), spriteLight, strolls, hub, door: [tx + 2.5, tz + T.d + 0.6],
     pot: new THREE.Vector3(pot.x, 1.0, pot.z), setGold(n) { const high = 0.04 + 0.5 * Math.min(1, n / 800); heap.scale.y = high; heap.position.y = 0.8 + high / 2; },
     // where someone stands when they are at a building, and which buildings are standing
-    places: Object.fromEntries(plots.map((p) => [p.building, [p.x + 1.5 + (p.building === 'park' || p.building === 'green' ? 0 : 0), p.building === 'park' || p.building === 'green' ? p.z + 1.9 : p.z + 3.5]])),
+    places: Object.fromEntries(plots.map((p) => [p.building, [p.x + 1.5, p.building === 'park' || p.building === 'green' ? p.z + 1.9 : p.z + 3.5 + (p.building === 'hunter' ? 1 : 0)]])),
     // a settled dungeon: a white flag at its mouth and flowers round it (made the first time it is needed)
     setSettled(ids = []) {
       const want = new Set(ids.map(Number)); let changed = false;

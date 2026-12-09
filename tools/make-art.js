@@ -446,6 +446,7 @@ function makeKeeper(id = 'keeper', colours = { j: '#4c4c58', h: '#8a8a96', H: '#
     if (BEARD[look.head]) stamp(f, BEARD[look.head], 9, 12 + dy);
     if (look.moustache) dots(f, [[13, 10, 'h'], [14, 10, 'H'], [15, 10, 'h'], [14, 11, 'h']], 0, dy);
     if (look.hat) stamp(f, HATS[look.hat[0]], 8, dy);
+    if (look.extra) look.extra(f, dy);
     stamp(f, NEAR_ARM, 12, 13 + dy);
     outline(f); return f;
   });
@@ -568,7 +569,7 @@ const GOODS = {
   // the monster hunter's: a hoop net, a cage with something in it, glowing pellets (new ones go on the end, so the others keep their places)
   net: ['net', ['#8a7a4a', '#c8b47a', '#f0e4b0'], ['#4a2c18', '#8a5c38', '#c0905c']],
   cage: ['cage', ['#3a3a4c', '#6a6a80', '#a8a8c0'], ['#2a7a3a', '#5ac85a', '#9af09a'], '#fff7d0'],
-  pellet: ['pellet', ['#14782a', '#3ad84a', '#b0ff98'], undefined, '#f4fff0'],
+  pellet: ['pellet', ['#7a4a08', '#d89a20', '#ffe090'], undefined, '#fffbe8'],
 };
 function makeGoods() {
   const ids = Object.keys(GOODS), frames = ids.map((id) => {
@@ -943,7 +944,7 @@ for (const [id, [colours, look]] of Object.entries(FOLK)) makeKeeper(id, colours
 makeKeeper('keeper_smith', { j: '#0e0e16', h: '#22222e', H: '#3a3a4c', ...SKIN.brown, u: '#5a5a66', t: '#8a8a96', T: '#b4b4c0', q: '#7a1f14', r: '#c23a22', R: '#ea6a3a', p: '#33302e', P: '#4a4642' }, { head: 'beard', torso: TORSO_BROAD, leg: LEG_THICK, apron: ['#3a2418', '#5a3820'] });
 makeKeeper('keeper_armourer', { j: '#8a8a96', h: '#c9c9d6', H: '#f2f2fa', ...SKIN.fair, u: '#1f3a7a', t: '#2f5ab8', T: '#5a8ae8', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#2a2a3a', P: '#44445a' }, { head: 'bob', apron: ['#6a6a7c', '#9a97ad'] });
 makeKeeper('keeper_trader', { ...SKIN.goblin, u: '#7a1f4a', t: '#b8326a', T: '#e8609a', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#3a2e52', P: '#5a4c86' }, { head: 'goblin', apron: ['#b08a2a', '#e0c050'] });
-makeKeeper('keeper_hunter', { j: '#2a1a10', h: '#4a2c18', H: '#7a4c28', ...SKIN.tan, u: '#2a3c1c', t: '#4a6a2c', T: '#78a448', q: '#4a2c18', r: '#7a4c28', R: '#a8703c', p: '#2a2a2e', P: '#44444c' }, { head: 'beard', torso: TORSO_BROAD, apron: ['#3a2418', '#6a4a2a'], hat: ['hood', ['#1e3016', '#3a5a26', '#64923a', '#3a5a26', '#3a5a26']] });
+makeKeeper('keeper_hunter', { j: '#2a1a10', h: '#4a2c18', H: '#7a4c28', ...SKIN.tan, u: '#2a3c1c', t: '#4a6a2c', T: '#78a448', q: '#4a2c18', r: '#7a4c28', R: '#a8703c', p: '#2a2a2e', P: '#44444c' }, { head: 'beard', torso: TORSO_BROAD, apron: ['#3a2418', '#6a4a2a'], hat: ['hood', ['#5a3010', '#9a5a1c', '#d8923c', '#9a5a1c', '#9a5a1c']], extra: (f, dy) => { for (let k = 0; k < 8; k++) px(f, Math.round(7 + k * 0.7), 7 + k * 1.3 + dy | 0, 'R'); for (let a = 0; a < 16; a++) px(f, Math.round(5 + 3 * Math.cos(a * Math.PI / 8)), Math.round(5 + 3 * Math.sin(a * Math.PI / 8)) + dy, 'R'); dots(f, [[4, 4], [6, 4], [5, 5], [4, 6], [6, 6], [5, 3], [5, 7]].map(([x, y]) => [x, y, '3']), 0, dy); } });
 makeKeeper('keeper_herbs', { j: '#2f5a2a', h: '#4a8a3a', H: '#8aca5a', ...SKIN.tan, u: '#5a3a7a', t: '#7a4fb0', T: '#a07adf', q: '#1f6a48', r: '#2f9a68', R: '#5fd090', p: '#3a3a2a', P: '#5a5a42' }, { head: 'frizz', torso: TORSO_SLIM, apron: ['#3a6a3a', '#5a9a52'] });
 makeGoods();
 makeAreaOne();
