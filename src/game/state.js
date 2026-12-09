@@ -14,7 +14,7 @@ import { GOAT, GRAZE, freshGoats, allGoats, goatOf, goatGoes } from './goats.js'
 import { WEAPONS, PACKS, KIT, POTION, draughtOf, roman, STYLES, CAST, NAMES, KIN, DRUNK, KNOW_AT, SKILLS, WORN, TONICS, kitCap, kitOf, gearOf } from '../sim/gear.js';
 import { MOBS, HARD } from '../sim/run.js';
 import { QUESTS, QUESTS_AT_ONCE, ASK_AGAIN, PLACES_HIDDEN, askOf, payOf, questsFor } from './quests.js';
-import { BUILDINGS, ACTIVITIES, BREW, SHOPS, TEAS, UPGRADES, findsWorth, describe, levelOf, upgradeOf, lacking, some, spend } from './buildings.js';
+import { BUILDINGS, ACTIVITIES, BREW, SHOPS, TEAS, UPGRADES, HUNT, catchWorth, findsWorth, describe, levelOf, upgradeOf, lacking, some, spend } from './buildings.js';
 
 export const HIRE_COST = 240;              // a typical price; each poster names its own
 export const LOOKS = CAST.length - 1;      // how many different-looking adventurers there are sprites for
@@ -31,6 +31,14 @@ export function popOf(game, id, now) {
   if (!p) return { n: max, left: max, max, settled: false, once: false, hours: creepHours(id) };
   const n = Math.min(max, p.n + max * Math.max(0, now - p.at) / (creepHours(id) * 3600e3)), settled = !!p.settled && n < max * CREEP.overrun;
   return { n, left: Math.floor(n), max, settled, back: settled ? Math.floor(n) : 0, overrunAt: Math.ceil(max * CREEP.overrun), hours: creepHours(id), once: !!p.once };
+}
+// An eradication pellet: how many monsters it takes off a dungeon, and what it costs. About one good trip's worth of kills.
+const goldOf = {};
+export function pelletOf(id) {
+  const L = DUNGEONS[id]; if (!L) return null;
+  if (!(id in goldOf)) { const mobs = getLevel(id).floors.flatMap((f) => f.mobs).map((m) => MOBS[m.kind]).filter((m) => m && m.rank !== 'boss'); goldOf[id] = mobs.reduce((a, m) => a + m.gold, 0) / Math.max(1, mobs.length); }
+  const amount = Math.max(1, Math.round((L.pop || 100) * HUNT.share));
+  return { amount, cost: Math.max(10, Math.round(amount * goldOf[id] * HUNT.pay)) };
 }
 export const AWAY_PAY = 0.5;                 // and a run that ends while it is closed brings home only this share of its gold
 const PATCH_UP = 90;                         // seconds of bandaging after being carried home
@@ -107,7 +115,7 @@ export const planIndex = (hero, built) => { const p = hero.plan || {}; return Ma
 //   at: the shops that stock it   icon: its picture   have: they already have it   old: what is traded in for it
 //   tier: how good it is, 1 to 5   needs: finds it takes besides the gold (finds: what the town has of them)
 //   past: they have something better of the same sort, so there is no reason to show it
-export function shopList(hero, gold, built = { tavern: true }, finds = {}) {
+export function shopList(hero, gold, built = { tavern: true }, finds = {}, world = {}) {
   const out = [], kit = hero.kit || {}, cap = kitCap(hero.level), pack = { ...PACKS[hero.pack || 0], slots: slotsOf(hero) }, carried = hero.weapons.length + (hero.potions || 0);
   const add = (id, name, gives, cost, why, more = {}) => {
     const short = why ? null : lacking(more.needs, finds); if (short) why = `Needs ${some(short[1], short[0])}`;
@@ -132,6 +140,13 @@ export function shopList(hero, gold, built = { tavern: true }, finds = {}) {
   for (const [id, t] of Object.entries(TONICS)) add('tonic:' + id, t.name, t.does, t.cost, wants('herbs') || level('herbs', t) || (hero.tonic === id ? 'Has this one' : hero.tonic ? 'One at a time' : ''), { at: ['herbs'], icon: id, have: hero.tonic === id });
   add('tea:clear', TEAS.clear.name, TEAS.clear.does, TEAS.clear.cost, wants('herbs') || (away ? 'Not in town' : !hero.drunkUntil || hero.drunkUntil <= (hero.moraleAt || 0) ? 'Not drunk' : ''), { at: ['herbs'], icon: 'clear' });
   add('tea:calm', TEAS.calm.name, TEAS.calm.does, TEAS.calm.cost, wants('herbs') || (away ? 'Not in town' : hero.morale >= MORALE.steady ? 'Mood is fine' : ''), { at: ['herbs'], icon: 'calm' });
+  for (const [id, k, name, gives, each] of [['net', 'nets', 'Nets', 'catch a monster', HUNT.net], ['cage', 'cages', 'Cages', 'hold a catch', HUNT.cage]]) {
+    const have = hero[k] || 0; add(id, name, `${gives}. You have ${have}`, each * HUNT.bundle, wants('hunter') || (have + HUNT.bundle > HUNT.max ? `Carrying the most (${HUNT.max})` : ''), { at: ['hunter'], icon: id });
+  }
+  for (const id of Object.keys(DUNGEONS)) {
+    const P = pelletOf(id), p = popOf({ pop: world.pop }, id, world.now || 0);
+    add('pellet:' + id, `Pellets: ${DUNGEONS[id].name}`, p.settled ? 'settled already' : `${P.amount} fewer monsters (${p.left} left)`, P.cost, wants('hunter') || (p.settled ? 'Settled' : ''), { at: ['hunter'], icon: 'pellet', amount: P.amount });
+  }
   const next = PACKS[(hero.pack || 0) + 1];
   if (next) add('pack', next.name, `${next.slots + pack.slots - PACKS[hero.pack || 0].slots} slots (now ${pack.slots})`, next.cost, (hero.pack || 0) >= 1 ? wants('trader') || level('trader', next) : '', { needs: next.needs, at: (hero.pack || 0) >= 1 && built.trader ? ['trader'] : ['tavern', 'trader'], icon: 'pack' });
   return out;
@@ -150,10 +165,12 @@ export function giveTo(hero, id) {
   else if (kind === 'tea') { if (name === 'clear') hero.drunkUntil = 0; else hero.morale = Math.max(hero.morale, MORALE.steady); }
   else if (kind === 'potion') hero.potions++;
   else if (kind === 'pack') hero.pack++;
+  else if (kind === 'net') hero.nets = (hero.nets || 0) + HUNT.bundle;
+  else if (kind === 'cage') hero.cages = (hero.cages || 0) + HUNT.bundle;
 }
 // What stands on the shelves of one shop. Before it is built you can still see what it would sell, at its prices.
-export function shelfOf(shop, hero, gold, built = { tavern: true }, finds = {}) {
-  const open = !!built[shop], list = shopList(hero, gold, open ? built : { ...built, [shop]: true }, finds).filter((i) => i.at.includes(shop) && !i.past);
+export function shelfOf(shop, hero, gold, built = { tavern: true }, finds = {}, world = {}) {
+  const open = !!built[shop], list = shopList(hero, gold, open ? built : { ...built, [shop]: true }, finds, world).filter((i) => i.at.includes(shop) && !i.past);
   return open ? list : list.map((i) => ({ ...i, ok: false, why: /^Needs (level|[a-z])/.test(i.why) && !i.short ? i.why : '' }));
 }
 export const shopsOpen = (built) => Object.keys(SHOPS).filter((id) => built[id]);
@@ -181,7 +198,7 @@ export function summarise(done) {
 export class Game {
   constructor(save, now) {
     const s = save && save.version === 2 ? save : Game.fromOldSave(save);
-    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {} }, s); this.goats = allGoats(this.goats);
+    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {}, caught: {} }, s); this.goats = allGoats(this.goats);
     this.sims = new Map();                   // run id → the worked-out run so far (not saved)
     for (const h of this.heroes) Game.fit(h, now);
     if (!this.offers) this.offers = [];
@@ -202,7 +219,7 @@ export class Game {
     h.kin ??= (CAST[h.look] || {}).kin || null;
     if (!STYLES[h.style]) h.style = STYLE_NAMES[nameNumber(h.name + ' at work') % STYLE_NAMES.length];
     h.kit ||= {}; h.owned ||= ['sword']; h.weapons ||= ['sword']; h.potions ||= 0; h.pack ||= 0; h.knows ||= {};
-    h.worn ||= {}; h.tonic ??= null;
+    h.worn ||= {}; h.tonic ??= null; h.nets ||= 0; h.cages ||= 0;
     h.health ??= 1; h.drunkUntil ??= 0; h.heard ??= false; h.craft ??= 0; h.limberUntil ??= 0; h.haul ??= null; h.traits ||= ['Kind', 'Curious']; h.said ??= null;
     if (h.plan && h.plan.fall === 'drink') h.plan = { fall: 'do', activity: 'drink' };
     h.morale ??= MORALE.start; h.moraleAt ??= now; h.shaken ??= false; h.plan ||= { fall: 'rest' }; h.auto ??= true;
@@ -276,7 +293,7 @@ export class Game {
   stats(hero) { return heroStats(hero.level, hero.traits, kitOf(hero), moodOf(hero)); }
 
   // What both kinds of window need to see of this, besides what they list for themselves.
-  shared() { return { hard: this.hard, found: this.found, quests: this.quests, goats: this.goats }; }
+  shared() { return { hard: this.hard, found: this.found, quests: this.quests, goats: this.goats, caught: this.caught }; }
   // ── quests ──
   // quest: accept (who asks), drop (quest id) or handin (quest id, the adventurer who gets what is given to wear)
   quest(what, id, heroId, now) {
@@ -322,6 +339,14 @@ export class Game {
       g.with = args[1] || null; return true;
     }
     if (what === 'quest') return this.quest(args[0], args[1], args[2], now);
+    if (what === 'pellet') {                            // a pellet scattered in a dungeon, straight from the dungeon's card
+      const P = pelletOf(args[0]); if (!P || !this.built.hunter || popOf(this, args[0], now).settled || this.gold < P.cost) return false;
+      this.gold -= P.cost; this.lower(args[0], P.amount, now); return true;
+    }
+    if (what === 'sellcaught') {                        // every caged monster at home goes to the hunter
+      const sum = Object.values(this.caught).reduce((a, c) => a + c.gold, 0); if (!this.built.hunter || !sum) return false;
+      this.gold += sum; this.caught = {}; return sum;
+    }
     if (what === 'explore') {                           // somebody has looked behind the trees
       const P = PLACES_HIDDEN[args[0]]; if (!P || this.found.includes(args[0])) return false;
       this.found.push(args[0]); this.gold += P.gold || 0; this.gems += P.gems || 0; for (const [k, v] of Object.entries(P.finds || {})) this.materials[k] = (this.materials[k] || 0) + v;
@@ -337,8 +362,9 @@ export class Game {
     if (what === 'dismiss') { if (this.heroes.length < 2 || hero.runId || hero.haul) return false; this.heroes = this.heroes.filter((h) => h !== hero); for (const g of this.goats) if (g.with === hero.id) g.with = null; return true; }
     const slots = slotsOf(hero);
     if (what === 'buy') {
-      const item = shopList(hero, this.gold, this.built, this.materials).find((i) => i.id === args[1]); if (!item || !item.ok) return false;
+      const item = shopList(hero, this.gold, this.built, this.materials, { pop: this.pop, now }).find((i) => i.id === args[1]); if (!item || !item.ok) return false;
       this.gold -= item.cost; spend(item.needs, this.materials);
+      if (item.id.startsWith('pellet:')) { this.lower(Number(item.id.slice(7)), item.amount, now); return true; }
       giveTo(hero, item.id); this.mark(hero);
       return true;
     }
@@ -427,7 +453,7 @@ export class Game {
     const snap = (h) => ({
       name: h.name, level: h.level, xp: h.xp, traits: h.traits, look: h.look, voice: h.voice, style: h.style, kin: h.kin, voiceKnown: !!h.last || h.heard || h.id === this.heroes[0].id,
       health: h.health, drunk: Math.max(0, (h.drunkUntil - now) / 1000), limber: h.limberUntil > now,
-      kit: { ...h.kit }, worn: { ...h.worn }, tonic: h.tonic || null, mood: moodOf(h), weapons: [...h.weapons], potions: h.potions, heals: draughtOf(this.built).heals, slots: slotsOf(h), knows: { ...h.knows }, auto: h.auto, said: h.said || null,
+      kit: { ...h.kit }, worn: { ...h.worn }, tonic: h.tonic || null, mood: moodOf(h), weapons: [...h.weapons], potions: h.potions, nets: h.nets || 0, cages: h.cages || 0, heals: draughtOf(this.built).heals, slots: slotsOf(h), knows: { ...h.knows }, auto: h.auto, said: h.said || null,
     });
     for (const h of crew) { h.doing = null; h.treat = null; if (!own) h.tryingSince = now; if (mates.length) h.repeat = null; }      // a standing order is for someone going alone
     const rec = {
@@ -515,6 +541,7 @@ export class Game {
     this.gold += h.gold || 0; this.gems += h.gems || 0;
     for (const [id, n] of Object.entries(h.quests || {})) { const e = this.quests.active.find((q) => q.id === id); if (e) e.got = Math.min(QUESTS[id].n, e.got + n); }      // ready to be handed in once it is home
     for (const [k, v] of Object.entries(h.materials || {})) this.materials[k] = (this.materials[k] || 0) + v;
+    for (const [k, v] of Object.entries(h.caught || {})) { const c = (this.caught[k] ||= { n: 0, gold: 0 }); c.n += v.n; c.gold += v.gold; }      // caged monsters wait at the hunter's to be sold
     hero.banked = { gold: h.gold || 0, at: h.until };
   }
   mark(hero) { if (hero.morale < MORALE.low) hero.shaken = true; else if (hero.morale >= MORALE.steady) hero.shaken = false; }
@@ -550,6 +577,26 @@ export class Game {
     }
     return false;
   }
+  // Take monsters off a dungeon's count, at once (pellets) or when a run ends (kills). Returns true if that settled it.
+  lower(L, n, at) {
+    const was = popOf(this, L, at), left = Math.max(0, was.n - n), settledNow = !was.settled && left <= 0;
+    this.pop[L] = { n: left, at, settled: was.settled || settledNow, ...(was.once || settledNow ? { once: true } : {}) };
+    return settledNow;
+  }
+  // Which of a run's kills were catches: each net and empty cage carried (as they were when the run began) turns one beaten monster
+  // into a catch, the dearest kinds first. Nothing is caught if the leader was carried home. One entry for each of the crew.
+  catches(rec, result, crew) {
+    const out = crew.map(() => null); if (result.kind === 'failed' || !result.killed) return out;
+    const snaps = [rec.hero, ...(rec.mates || [])], pay = (HARD[rec.hard || 0] || HARD[0]).pay;
+    const kinds = Object.entries(result.killed).flatMap(([k, n]) => Array(n).fill(k)).filter((k) => MOBS[k]).sort((a, b) => MOBS[b].gold - MOBS[a].gold || (a < b ? -1 : 1));
+    crew.forEach((hero, i) => {
+      const me = i ? (result.mates || [])[i - 1] : result.hero, s = snaps[i] || {}; if (!hero || (i && me && me.out)) return;
+      for (let n = Math.min(s.nets || 0, s.cages || 0); n > 0 && kinds.length; n--) {
+        const k = kinds.shift(), t = (out[i] ||= { n: 0, kinds: {} }), c = (t.kinds[k] ||= { n: 0, gold: 0 }); t.n++; c.n++; c.gold += catchWorth(MOBS[k].gold, pay);
+      }
+    });
+    return out;
+  }
   // A run is over. Nothing is in the pot yet: each one who went carries their share back along the
   // trail (hero.haul), and it counts when they tip it in. Whatever they do next starts after that.
   finish(rec, result, at) {
@@ -566,8 +613,7 @@ export class Game {
     this.fame += fame;
     for (const r of result.goats || []) { const g = this.goats.find((q) => q.id === r.id); if (g) { g.fed = Math.max(0, g.fed - GOAT.trip - (r.out ? GOAT.hurt : 0)); g.health = r.out ? GRAZE.home : r.health; g.grazed = at; } }      // hungry work, and they come home as hurt as they were
     this.runs = this.runs.filter((r) => r.id !== rec.id); this.sims.delete(rec.id);
-    const was = popOf(this, L, at), left = Math.max(0, was.n - (result.kills || 0)), settledNow = !was.settled && left <= 0;      // fewer monsters live there now
-    this.pop[L] = { n: left, at, settled: was.settled || settledNow, ...(was.once || settledNow ? { once: true } : {}) };
+    const settledNow = this.lower(L, result.kills || 0, at), took = this.catches(rec, result, crew);      // fewer monsters live there now; some of the beaten ones may be caught
     if (this.closed && at > this.closed.from && at <= this.closed.to) { result.loot.gold = Math.floor(result.loot.gold * AWAY_PAY); result.halfPay = true; }      // nobody was watching: half pay
     const there = crew.filter(Boolean).length || 1, each = Math.floor(result.loot.gold / there);
     let again = false, morale = 0, given = 0;
@@ -590,7 +636,9 @@ export class Game {
       if (hero.stash) {                                     // and what was left at the mouth the last time
         const s = hero.stash, add = (to, from) => { for (const [k, v] of Object.entries(from || {})) to[k] = (to[k] || 0) + v; return to; }; hero.stash = null;
         hero.haul.gold += s.gold || 0; hero.haul.gems += s.gems || 0; add(hero.haul.materials, s.materials); if (s.quests) hero.haul.quests = add(hero.haul.quests || {}, s.quests);
+        for (const [k, v] of Object.entries(s.caught || {})) { const t = (hero.haul.caught ||= {}); t[k] = { n: (t[k] ? t[k].n : 0) + v.n, gold: (t[k] ? t[k].gold : 0) + v.gold }; }
       }
+      if (took[i]) { hero.nets = Math.max(0, (hero.nets || 0) - took[i].n); hero.cages = Math.max(0, (hero.cages || 0) - took[i].n); hero.haul.caught = took[i].kinds; }
       hero.banked = null;
       if (fell) hero.doing = { what: 'rest', until: at + walk + PATCH_UP * 1000, why: 'patch', retry: solo ? L : null };
       else if (solo && hero.repeat && (result.kind === 'won' || result.kind === 'retreat')) {     // a standing order: rest until fit, then out again
@@ -604,7 +652,7 @@ export class Game {
     const errands = (result.quests || []).filter((q) => q.got >= q.n).map((q) => q.title);
     const names = crew.filter(Boolean).map((h) => h.name);
     return { runId: rec.id, heroId: rec.heroId, heroName: names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : rec.hero.name, levelName: result.level.name, kind: result.kind, letter: result.letter, gold: result.loot.gold, fame, at,
-      level: result.hero.level, levelUp: result.hero.levelsGained > 0, again, morale, ...(result.halfPay ? { halfPay: true } : {}), ...(settledNow ? { settled: true } : {}), ...(errands.length ? { quests: errands } : {}) };
+      level: result.hero.level, levelUp: result.hero.levelsGained > 0, again, morale, ...(took.some(Boolean) ? { caught: took.reduce((a, t) => a + (t ? t.n : 0), 0) } : {}), ...(result.halfPay ? { halfPay: true } : {}), ...(settledNow ? { settled: true } : {}), ...(errands.length ? { quests: errands } : {}) };
   }
 }
 
