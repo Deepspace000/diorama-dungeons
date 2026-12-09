@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { againWhy, startOver, Game, AWAY_CAP, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
-import { SKILLS, gearOf } from '../src/sim/gear.js';
+import { SKILLS, gearOf, KIT } from '../src/sim/gear.js';
 import { DUNGEONS, getLevel } from '../src/levels.js';
 import { makeFloor } from '../src/sim/gen.js';
 import { tongue, misplaced, VOICES, VOICE_LINES } from '../src/sim/barks.js';
@@ -87,7 +87,7 @@ const price = (id) => shopList(pim, g.gold, g.built).find((i) => i.id === id);
 { const can = shopList(pim, 99999, { tavern: true }).filter((i) => i.ok).map((i) => i.id).sort().join(); check('with no shops built, the innkeeper has only draughts and a satchel', can === 'pack,potion' && /blacksmith/.test(price('kit:atk').why) && /armourer/.test(price('kit:hp').why) && !g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'weapon:club'], T0), can); }
 g.built.smith = g.built.armourer = g.built.trader = true;
 check('kit can be bought up to the cap for their level', g.act('buy', [pim.id, 'kit:atk'], T0) && g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'kit:atk'], T0) && pim.kit.atk === 2 && /level 2/.test(price('kit:atk').why), price('kit:atk').why);
-check('buying costs gold', g.gold === 1000 - 30 - 55, `gold ${g.gold}`);
+check('buying costs gold', g.gold === 1000 - KIT.atk.costs[0] - KIT.atk.costs[1], `gold ${g.gold}`);
 check('a new weapon goes in the pack if there is room', g.act('buy', [pim.id, 'weapon:club'], T0) && pim.weapons.join() === 'sword,club' && g.power(pim) > 6);
 check('draughts need a free slot', g.act('buy', [pim.id, 'potion'], T0) && !g.act('buy', [pim.id, 'potion'], T0) && price('potion').why === 'Pack is full');
 check('a bigger pack makes room', g.act('buy', [pim.id, 'pack'], T0) && g.act('buy', [pim.id, 'potion'], T0) && pim.potions === 2 && pim.pack === 1);
@@ -174,7 +174,7 @@ check('a building costs quite a bit', !g.act('build', ['park'], T0) && (g.gold =
 check('no pastime without its building', !g.act('treat', [h.id, 'read'], T0) && !g.act('treat', [h.id, 'shop'], T0) && g.act('treat', [h.id, 'walk'], T0) && h.doing.what === 'walk' && !g.canSend(h, 1, sec(5)).ok);
 h.morale = 50; h.moraleAt = T0; g.advance(sec(250));
 check('a walk in the park lifts morale', !h.doing && h.morale > 62, `morale ${Math.round(h.morale)}`);
-g.gold = 5000; for (const id of ['library', 'green', 'trader', 'smith', 'herbs', 'loft']) g.act('build', [id], sec(250));
+g.gold = 50000; for (const id of ['library', 'green', 'trader', 'smith', 'herbs', 'loft']) g.act('build', [id], sec(250));
 check('the loft adds two beds: five adventurers at most', g.beds() === 5 && MAX_HEROES === 5 && g.canHire().ok);
 g.act('treat', [h.id, 'read'], sec(260)); g.advance(sec(600));
 check('reading teaches about a creature', h.read && h.knows[h.read] >= 2, `${h.read} ${h.knows[h.read]}`);
@@ -187,7 +187,7 @@ g.advance(sec(1600)); g.materials = { glowcap: 7, 'spider silk': 2 }; const befo
 check('the herbatorium brews from glowcaps', g.act('brew', [h.id], sec(1600)) && h.potions === 1 && g.materials.glowcap === 4 && shopList(h, g.gold, g.built).find((i) => i.id === 'potion').cost === 12);
 check('the trader buys finds', g.act('sellfinds', [], sec(1600)) === 4 * 4 + 2 * 12 && g.gold === before2 + 40 && Object.keys(g.materials).length === 0);
 g.act('buy', [h.id, 'weapon:club'], sec(1600)); const purse2 = g.gold;
-check('the blacksmith buys weapons back', g.act('sell', [h.id, 'club'], sec(1600)) && g.gold === purse2 + 27 && h.owned.join() === 'sword' && !g.act('sell', [h.id, 'sword'], sec(1600)));
+check('the blacksmith buys weapons back', g.act('sell', [h.id, 'club'], sec(1600)) && g.gold === purse2 + Math.floor(WEAPONS.club.cost / 2) && h.owned.join() === 'sword' && !g.act('sell', [h.id, 'sword'], sec(1600)));
 check('new buildings give new plans', plansFor(g.built).length > PLANS.length && plansFor(g.built).some((p) => p.activity === 'walk') && g.act('plan', [h.id, plansFor(g.built).findIndex((p) => p.activity === 'walk')], sec(1600)) && h.plan.activity === 'walk');
 
 // ── carrying it home: nothing counts until it is tipped into the pot ──
@@ -220,7 +220,7 @@ check('a new building raises the score and brings new faces', g.score() === 2 &&
 check('one of them has a skill nobody had before, and one is a level up', g.offers.some((o) => o.traits.includes('Strong')) && g.offers.some((o) => o.level === 2) && g.act('seenboard', [], sec(11)) && g.newFaces === 0, g.offers.map((o) => `${o.name} L${o.level} ${o.traits} ${o.cost}g`).join(', '));
 const seasoned = g.hire(sec(12), g.offers.find((o) => o.level === 2).id);
 check('a seasoned newcomer starts at their level', seasoned && seasoned.level === 2 && seasoned.xp === xpForLevel(2) && g.power(seasoned) > 5, seasoned && `power ${g.power(seasoned)}`);
-g.gold = 9000; for (const id of ['green', 'trader', 'smith', 'armourer', 'herbs', 'library', 'loft']) g.act('build', [id], sec(20));
+g.gold = 90000; for (const id of ['green', 'trader', 'smith', 'armourer', 'herbs', 'library', 'loft']) g.act('build', [id], sec(20));
 check('a full town scores nine, and draws old hands', g.score() === 9 && g.offers.every((o) => o.level >= 3) && Object.values(SKILLS).every((k) => (k.score || 1) <= 9), g.offers.map((o) => `L${o.level} ${o.traits}`).join(', '));
 const base = heroStats(1, []), reader = g.addHero('Quill', { traits: ['Scholar', 'Packhorse'] });
 check('the new skills do something', heroStats(1, ['Strong']).atk === base.atk + 1 && heroStats(1, ['Veteran']).def === base.def + 1 && reader.knows.slime >= 3 && !reader.knows.boss && slotsOf(reader) === 5 && shopList(reader, 0, g.built).find((i) => i.id === 'potion').ok === false);
@@ -292,11 +292,11 @@ g = new Game(null, T0); h = g.addHero('Osric'); g.gold = 5000; const second3 = g
 const shelf = (id, who = h) => shelfOf(id, who, g.gold, g.built), ware = (shop, id) => shelf(shop).find((i) => i.id === id), buy = (id, at = T0) => g.act('buy', [h.id, id], at);
 check('every shop has goods on its shelves, every one with a price, a picture and a use', Object.keys(SHOPS).every((id) => shelf(id).length >= (id === 'tavern' ? 2 : 5) && shelf(id).every((i) => i.name && i.gives && i.icon && i.cost > 0)), Object.keys(SHOPS).map((id) => `${id} ${shelf(id).length}`).join(', '));
 check('you can look before it is built, but not buy', shelf('smith').every((i) => !i.ok) && !buy('weapon:mace') && !buy('worn:cap') && !buy('tonic:fire') && g.gold === 5000);
-check('the loft is cheaper than it was', BUILDINGS.loft.cost === 750);
+check('every building costs at least 1000 gold', Object.entries(BUILDINGS).every(([id, B]) => id === 'tavern' || B.cost >= 1000));
 for (const id of ['smith', 'armourer', 'trader', 'herbs']) g.built[id] = true;
 const plain = g.power(h), hpWas = g.stats(h).hpMax;
 check('a cap is worn, and adds health', buy('worn:cap') && h.worn.head === 'cap' && g.stats(h).hpMax === hpWas + 3 && ware('armourer', 'worn:cap').have && !buy('worn:cap'));
-{ const was = g.gold; check('another for the same place trades the old one in at half price', ware('armourer', 'worn:mask').cost === 90 - 22 && buy('worn:mask') && g.gold === was - 68 && h.worn.head === 'mask' && g.stats(h).hpMax === hpWas); }
+{ const was = g.gold; check('another for the same place trades the old one in at half price', ware('armourer', 'worn:mask').cost === WORN.mask.cost - Math.floor(WORN.cap.cost / 2) && buy('worn:mask') && g.gold === was - (WORN.mask.cost - Math.floor(WORN.cap.cost / 2)) && h.worn.head === 'mask' && g.stats(h).hpMax === hpWas); }
 check('the best things need a higher level', /level 2/.test(ware('armourer', 'worn:helm').why) && /level 3/.test(ware('smith', 'weapon:hammer').why) && !buy('worn:helm') && (h.level = 3, buy('worn:helm')) && (h.level = 1, true));
 check('a better sword takes the place of the old one in the pack', buy('weapon:ironSword') && h.weapons.join() === 'ironSword' && h.owned.join() === 'sword,ironSword' && g.power(h) > plain, `power ${plain} to ${g.power(h)}`);
 check('two swords are not worth more than one', heroPower({ level: 1, weapons: ['sword', 'ironSword'] }) === heroPower({ level: 1, weapons: ['ironSword'] }));

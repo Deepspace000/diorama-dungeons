@@ -130,9 +130,9 @@ How often a typical adventurer of each tier gets through, 12 runs each (`node to
 
 | | Step 1 | Step 2 | Step 3 | Step 4 | Step 5 | Step 6 | Step 7 |
 |---|---|---|---|---|---|---|---|
-| Sharpening (+1 attack) | 30 | 55 | 90 | 140 | 200 | 280 | 380 |
-| Padded jerkin (+6 health) | 30 | 55 | 90 | 140 | 200 | 280 | 380 |
-| Buckler (+1 defence) | 45 | 80 | 130 | 200 | 290 | 400 | 540 |
+| Sharpening (+1 attack) | 45 | 95 | 180 | 320 | 500 | 770 | 1,150 |
+| Padded jerkin (+6 health) | 45 | 95 | 180 | 320 | 500 | 770 | 1,150 |
+| Buckler (+1 defence) | 70 | 140 | 260 | 450 | 720 | 1,100 | 1,600 |
 
 Oak club 55, short spear 55, healing draught 18.
 
@@ -141,11 +141,11 @@ Oak club 55, short spear 55, healing draught 18.
 | Pack | Slots | Price | Most gold home with one weapon |
 |---|---|---|---|
 | Belt pouch | 3 | given | 80 |
-| Satchel | 5 | 40 | 160 |
-| Backpack | 8 | 110 | 280 |
-| Explorer's pack | 12 | 280 | 440 |
-| Carrying frame | 16 | 650 and 3 spider silk (trader improved once) | 600 |
-| Travelling trunk | 20 | 1,300 and 5 frog skin (trader improved twice) | 760 |
+| Satchel | 5 | 60 | 160 |
+| Backpack | 8 | 280 | 280 |
+| Explorer's pack | 12 | 700 | 440 |
+| Carrying frame | 16 | 1,600 and 3 spider silk (trader improved once) | 600 |
+| Travelling trunk | 20 | 3,250 and 5 frog skin (trader improved twice) | 760 |
 
 **Morale** runs from 0 to 100 and starts at 70.
 
@@ -163,19 +163,19 @@ Under 45 they are shaken: 12% weaker until back up to 60. Under 20 they are worn
 
 ## What buildings cost
 
-Buildings are dear on purpose: each is several good runs' worth of gold. A run of the first dungeon brings home at most 80 gold with a belt pouch; the long dungeons bring 300 or more once the pack is big enough.
+Buildings are dear on purpose: each is several good runs' worth of gold, and none costs under 1,000 (since 0.0.22: before that, a few hours away paid for several at once). With one adventurer the whole town takes 8 to 10 hours of play; with three, about 7. A run of the first dungeon brings home at most 80 gold with a belt pouch; the long dungeons bring 300 or more once the pack is big enough.
 
 | Building | Cost | What it gives |
 |---|---|---|
-| Outdoor area | 300 | Sketching: a restful skill that improves with practice and leaves them calmer for good |
-| Park | 400 | A walk (morale, a little health), exercise (limber for 20 minutes), the park cat (morale) |
-| Trader | 500 | Buys finds; sells the backpack, explorer's pack and charms; retail therapy |
-| Blacksmith | 650 | Sharpening past the first step; nine weapons, bought back at half price |
-| Armourer | 650 | Padded jerkin and buckler past the first step; helmets, gloves and boots |
-| Herbatorium | 800 | Draughts for 12 gold instead of 18; brews one from 3 glowcaps; tonics and teas |
-| Library | 900 | Reading: knowledge of a creature without fighting it |
-| Tavern loft | 750 | Two more beds, so two more adventurers |
-| **Everything** | **4,950** | |
+| Outdoor area | 1,000 | Sketching: a restful skill that improves with practice and leaves them calmer for good |
+| Blacksmith | 1,000 | Sharpening past the first step; nine weapons, bought back at half price |
+| Armourer | 1,200 | Padded jerkin and buckler past the first step; helmets, gloves and boots |
+| Park | 1,200 | A walk (morale, a little health), exercise (limber for 20 minutes), the park cat (morale) |
+| Trader | 1,400 | Buys finds; sells the backpack, explorer's pack and charms; retail therapy |
+| Herbatorium | 1,800 | Draughts for 12 gold instead of 18; brews one from 3 glowcaps; tonics and teas |
+| Tavern loft | 2,000 | Two more beds, so two more adventurers |
+| Library | 2,200 | Reading: knowledge of a creature without fighting it |
+| **Everything** | **11,800** | |
 
 The tavern itself is there from the start: bed (free), a hot meal (8 gold), a drink (6), an evening of talk (free). The innkeeper sells draughts and the satchel (until 0.0.19 also the first step of each kind of kit, which now needs the blacksmith or armourer).
 
@@ -187,27 +187,27 @@ The lists are in `src/sim/gear.js` (`WEAPONS`, `WORN`, `TONICS`) and `src/game/b
 
 | Shop | Goods |
 |---|---|
-| Blacksmith | Oak club, short spear 55. Iron sword 120, iron mace and boar spear 150 (+1 attack). Quick dagger 200 (swings 19% faster, level 2). Steel sword 340, war hammer and long pike 380 (+2 attack, level 3) |
-| Armourer | Leather cap 45 (+3 health), spore mask 90 (spores do no harm), iron helm 160 (+8 health, level 2). Grip gloves 80 (swings 6% faster), iron gauntlets 170 (+1 defence, level 2). Walking boots 60 (8% faster), studded boots 75 (webs hold half as long) |
-| Trader | One charm each: lucky coin 110, spyglass 90, warm scarf 70, field guide 100, hidden purse 85 |
+| Blacksmith | Oak club, short spear 80. Iron sword 240, iron mace and boar spear 300 (+1 attack). Quick dagger 400 (swings 19% faster, level 2). Steel sword 850, war hammer and long pike 950 (+2 attack, level 3) |
+| Armourer | Leather cap 70 (+3 health), spore mask 135 (spores do no harm), iron helm 320 (+8 health, level 2). Grip gloves 120 (swings 6% faster), iron gauntlets 340 (+1 defence, level 2). Walking boots 90 (8% faster), studded boots 110 (webs hold half as long) |
+| Trader | One charm each: lucky coin 165, spyglass 135, warm scarf 105, field guide 150, hidden purse 130 |
 | Herbatorium | Tonics for one run: stone, fire, bear 25, swift 15. Clear-head tea 5 (sobers), calming tea 18 (low mood up to 60) |
 
 Weapons and armour by tier:
 
 | Tier | Level | Shop must be | Weapons | Armour |
 |---|---|---|---|---|
-| I Plain | 1 | built | club, spear 55 | cap 45, gloves 80, boots 60, wool cloak 50 |
-| II Iron | 1 or 2 | built | 120 to 200, +1 attack | helm 160, gauntlets 170, soft boots 150, quilted cloak 170 |
-| III Steel | 3 or 4 | built | 340 to 480, +2 attack | helm 300, gauntlets 330, boots 310, waxed cloak 310 |
-| IV Fire-steel | 4 | improved once | 1,350 to 1,450 and finds, +3.5 attack | 1,150 to 1,300 and finds |
-| V Citrine | 5 | improved twice | 4,500 to 4,800 and finds, +5.5 attack | 3,600 to 3,900 and finds |
+| I Plain | 1 | built | club, spear 80 | cap 70, gloves 120, boots 90, wool cloak 75 |
+| II Iron | 1 or 2 | built | 240 to 400, +1 attack | helm 320, gauntlets 340, soft boots 300, quilted cloak 340 |
+| III Steel | 3 or 4 | built | 850 to 1,200, +2 attack | helm 750, gauntlets 820, boots 780, waxed cloak 780 |
+| IV Fire-steel | 4 | improved once | 3,400 to 3,600 and finds, +3.5 attack | 2,900 to 3,250 and finds |
+| V Citrine | 5 | improved twice | 13,500 to 14,400 and finds, +5.5 attack | 10,800 to 11,700 and finds |
 
 | Shop | First improvement | Second improvement |
 |---|---|---|
-| Blacksmith | 1,800, 4 beetle shell, 6 crystal shard: fire-steel weapons | 6,000, 4 golem brick, 4 fire scale: citrine weapons |
-| Armourer | 1,800, 4 spider silk, 4 beetle shell: fire-steel armour | 6,000, 4 golem brick, 4 crab claw: citrine armour |
-| Trader | 1,600, 4 bat wing, 3 wasp wing: 16-slot pack, better charms | 5,000, 3 lamp glass, 4 frog skin: 20-slot pack, phoenix feather |
-| Herbatorium | 1,600, 4 spore cap, 8 glowcap: draughts heal 22, strong tonics | 5,000, 3 lamp glass, 4 wasp wing: draughts heal 32, hero's tonic |
+| Blacksmith | 4,500, 4 beetle shell, 6 crystal shard: fire-steel weapons | 15,000, 4 golem brick, 4 fire scale: citrine weapons |
+| Armourer | 4,500, 4 spider silk, 4 beetle shell: fire-steel armour | 15,000, 4 golem brick, 4 crab claw: citrine armour |
+| Trader | 4,000, 4 bat wing, 3 wasp wing: 16-slot pack, better charms | 12,500, 3 lamp glass, 4 frog skin: 20-slot pack, phoenix feather |
+| Herbatorium | 4,000, 4 spore cap, 8 glowcap: draughts heal 22, strong tonics | 12,500, 3 lamp glass, 4 wasp wing: draughts heal 32, hero's tonic |
 
 Five things to wear are only given for quests: the beekeeper's hat, wayfarer's boots, patchwork cloak, little brass bell, and ring of the seven hills.
 
