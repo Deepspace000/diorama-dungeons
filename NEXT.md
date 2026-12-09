@@ -210,7 +210,7 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
-## Not released yet: half pay while closed
+## Version 0.0.23: half pay while closed
 
 A run that ends while the game is closed brings home half its gold (`AWAY_PAY` in `src/game/state.js`); gems, finds, experience and fame are untouched. The "While you were away" notice says so. Time away still counts for at most 8 hours (`AWAY_CAP`), which the user was told is the recommendation: a night's sleep or a working day. The notice's new line has not been looked at on screen yet.
 
