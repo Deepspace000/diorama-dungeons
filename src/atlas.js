@@ -35,6 +35,7 @@ export const CREATURES = {
   bossGargoyle: ['The Obsidian Gargoyle', 'Boss of The Obsidian Spire. A crowned figure of black glass; pounds the floor with both fists.'],
   bossGolem: ['The Keep Warden', 'Boss of Citrine Keep. Pounds the floor with both fists.'],
   bossMinotaur: ['The Brazen Minotaur', 'Boss of the Verdigris Labyrinth. A bull of green copper that walks the maze; pounds the floor and hurls rubble.'],
+  bossGarnet: ['The Garnet King', 'Boss of the Garnet Citadel. A crowned giant in red armour; slams the floor with both fists.'],
 };
 const MARK = {        // colours on the maps
   rock: '#1d1833', air: '#5d568a', step: '#8f88b8', ladder: '#c79a5a', crack: '#ff8a3a',

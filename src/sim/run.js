@@ -93,6 +93,8 @@ export const MOBS = {
   bossGargoyle: { hp: 60, atk: 3.6, r: 1.2, xp: 34, gold: 100, weak: 'bash', resist: 'stab', speed: 0.65, atkCd: 2.2, crush: 1.8, among: 1.3, rank: 'boss', mind: 'golem' },
   bossGolem:  { hp: 60, atk: 3.6, r: 1.2, xp: 28, gold: 80, weak: 'bash', resist: 'stab', speed: 0.6, atkCd: 2.4, crush: 1.6, among: 1.3, rank: 'boss', mind: 'golem' },
   bossMinotaur: { hp: 56, atk: 3.4, r: 1.3, xp: 36, gold: 110, weak: 'stab', resist: 'slash', speed: 0.7, atkCd: 2.2, crush: 1.8, among: 1.3, rank: 'boss', mind: 'golem' },       // area three, dungeon 15 (sheet in tools/area3-art/d15.js)
+  // area three
+  bossGarnet: { hp: 95, atk: 4.6, r: 1.25, xp: 60, gold: 160, weak: 'stab', resist: 'bash', speed: 0.65, atkCd: 2.1, crush: 1.8, among: 1.3, rank: 'boss', mind: 'golem' },
 };
 
 // Traps. live: the seconds out of each round (every) that a trap on a timer is dangerous.

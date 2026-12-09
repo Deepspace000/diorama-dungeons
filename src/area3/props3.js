@@ -31,6 +31,9 @@ export function plan3(args) {
     else if (f.kind === 'water' && !f.deep) addLight(new THREE.Color(A.water || 0x8ad8ff), (f.x + f.x1 + 1) / 2, f.y + 1.1, 0.4, 2.2, 7);
     else if (f.kind === 'bridge') for (const [k, s] of [[0, -1], [f.hs.length - 1, 1]]) { const lx = f.x + k + 0.5 + s * 0.3, ly = f.hs[k] + 1.3; addLight('lemon', lx, ly, 1.0, 5, 8); halos.push({ color: 'lemon', x: lx, y: ly, z: 0.9, size: 3 }); }
     else if (f.kind === 'rampart') for (const X of braziersOf(f)) { addLight('orange', X + 0.5, f.y + 1.5, -0.5, 5.5, 9); halos.push({ color: 'orange', x: X + 0.5, y: f.y + 1.5, z: -0.5, size: 2.4 }); }
+    // the Garnet Citadel (d16.js): braziers on the floor and slits of cold moonlight
+    else if (f.kind === 'brazier') { addLight(new THREE.Color(A.candle || 0xffb060), f.x + 0.5, f.y + 1.5, 0.5, 8, 9); halos.push({ color: 'gold', x: f.x + 0.5, y: f.y + 1.3, z: 0.2, size: 2.6 }); }
+    else if (f.kind === 'moonslit') { addLight(new THREE.Color(0x8ab4ff), f.x + 0.5, f.y + f.tall / 2, 0.4, 9, 9); halos.push({ color: new THREE.Color(0x9ac0ff), x: f.x + 0.5, y: f.y + f.tall / 2, z: -1.2, size: 2.2 }); }
     else if (A.lights && A.lights[f.kind]) A.lights[f.kind](f, { addLight, halos, THREE, dice });           // a dungeon's own kinds of scenery (see d15.js)
   }
 
@@ -267,6 +270,14 @@ export function plan3(args) {
           const z = -0.55; add(iron, new THREE.CylinderGeometry(0.34, 0.16, 0.26, 8), X + 0.5, y + 1.0, z); B(iron, 0.06, 0.9, 0.06, X + 0.5, y + 0.5, z); for (const s of [-1, 1]) B(iron, 0.05, 0.5, 0.05, X + 0.5 + s * 0.18, y + 0.25, z, E(0, 0, -s * 0.5));
           for (let k = 0; k < 4; k++) B(flame, 0.12 + (k & 1) * 0.06, 0.22 + (k % 3) * 0.08, 0.12, X + 0.5 + (k - 1.5) * 0.1, y + 1.28 + (k % 2) * 0.05, z + (k & 1) * 0.04, E(0, k, 0.2 * (k - 1.5)));
         }
+      // the Garnet Citadel (d16.js): a brazier, a long ruby banner, a slit of moonlight
+      } else if (f.kind === 'brazier') {
+        const cx = f.x + 0.5; B(gold, 0.1, 0.9, 0.1, cx - 0.22, f.y + 0.45, 0.4); B(gold, 0.1, 0.9, 0.1, cx + 0.22, f.y + 0.45, 0.4); cyl(gold, 0.16, 0.34, 0.32, cx, f.y + 0.85, 0.4); B(flame, 0.34, 0.42, 0.3, cx, f.y + 1.4, 0.4, E(0, 0.7, 0));
+      } else if (f.kind === 'rubybanner') {
+        const cx = f.x + 0.5, drop = f.drop || 4, ruby = plain(0x9c1a36, { side: THREE.DoubleSide, emissive: 0x2a0610, emissiveIntensity: 0.5 });
+        B(gold, 1.5, 0.1, 0.12, cx, f.y + 0.95, -1.3); B(ruby, 1.2, drop, 0.04, cx, f.y + 0.9 - drop / 2, -1.28); B(gold, 1.2, 0.12, 0.05, cx, f.y + 0.9 - drop, -1.26); B(gold, 0.18, drop * 0.55, 0.05, cx, f.y + 0.9 - drop * 0.45, -1.25); B(flame, 0.5, 0.5, 0.05, cx, f.y + 0.9 - drop * 0.3, -1.24, E(0, 0, Math.PI / 4));
+      } else if (f.kind === 'moonslit') {
+        const cx = f.x + 0.5, tall = f.tall || 4, moon = lit(0xa8c4ff, 1.5); B(lead, 1.1, tall + 0.3, 0.14, cx, f.y + tall / 2, -1.3); B(moon, 0.6, tall, 0.14, cx, f.y + tall / 2, -1.27); B(lead, 0.6, 0.08, 0.16, cx, f.y + tall * 0.55, -1.26);
       }
     }
     if (A.draw) A.draw(feats, { THREE, tools, dice, grounds, ceilings, plain, lit, B, seg, cyl });         // a dungeon's own kinds of scenery (see d15.js)
