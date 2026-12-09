@@ -25,6 +25,7 @@ import { sfx, setMuted, isMuted } from './audio.js';
 import { touch, onPinch } from './touch.js';
 import { villageLine } from './game/villagers.js';
 import { Game, popOf, pelletOf, questNeeds, moodOf, moodWord, shelfOf, shopsOpen, giveTo, plansFor, planIndex, slotsOf, MORALE, LOOKS, HEALTH, isDrunk, REWARD, rewardWait, hardestOpen } from './game/state.js';
+import { decorOf, DECOR, DECOR_SCORE } from './game/decor.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, MATERIAL_PRICE, describe, UPGRADES, FOUND_AT, levelOf, upgradeOf, lacking, some, needsList } from './game/buildings.js';
 import { heroStats, heroPower, partyPower, MOBS, HARD, CROWD, ratedOf } from './sim/run.js';
 import { GIVERS, QUESTS, PLACES_HIDDEN, QUESTS_AT_ONCE, askOf, payOf, taskOf } from './game/quests.js';
@@ -1002,6 +1003,14 @@ class TownHud extends Hud {
         else if (crew.length) { const p = powerOf(crew[0]); after = [[`${crew[0].name} alone: power ${p}.`, p < P[0] ? '#a8322a' : p < P[1] ? '#b8741a' : '#3d7a3a']]; buttons.push([`send:${crew[0].id}:${site.dungeon}`, `Send ${crew[0].name}`]); }
         else after = [['Pick one or more of them.', '#7a5a3a']];
       }
+      // ── decorating: what is placed, and the next thing to buy ──
+      const D = decorOf(s, site.dungeon, pop.settled);
+      if (pop.settled) {
+        lines.push(['Decorations'], ...wrapText(D.n ? `${D.n} of ${DECOR.length} placed, adding ${D.score} to the town score: ${D.placed.map((d) => d.name.toLowerCase()).join(', ')}.` : 'None yet. Settled dungeons can be dressed with flowers and gardens, and each one adds to the town score.', w - 20));
+        if (!D.next) lines.push('Fully decorated. Nothing more to buy here.');
+        else if (s.gold >= D.price) { lines.push(...wrapText(`Next: ${D.next.name}. ${D.next.blurb} Score +${D.next.score}, ${D.price} gold.`, w - 20)); buttons.push([`decorate:${site.dungeon}`, `Buy ${D.next.name.toLowerCase()} (${D.price})`]); }
+        else lines.push(...wrapText(`Next: ${D.next.name}. ${D.next.blurb} Score +${D.next.score}, ${D.price} gold. ${D.price - s.gold} more gold needed.`, w - 20));
+      } else if (D.n) lines.push(...wrapText(`${D.n} decorations are put away while monsters hold the place. They count for nothing until it is settled again.`, w - 20));
       const bare = crew.map(fitted), on = crew.length ? wrapText(`${TIERS[want].name} armour worn: ${crew.map((h, i) => `${h.name} ${bare[i]} of 4`).join(', ')}.`, w - 20) : [], tint = Math.min(...bare) >= 4 ? '#3d7a3a' : Math.max(...bare) > 0 ? '#b8741a' : '#a8322a';
       if (who) after.push(...on.map((t) => [t, tint])); else lines.push(...on);
     } else if (site.secret) {
@@ -1140,6 +1149,7 @@ async function press(hit) {
   else if (what === 'pick') chosen = { id: 'where', name: 'Where to?', heroId: Number(a), at: town.sites[0].at };
   else if (what === 'poster') hud.posterAt = (hud.posterAt || 0) + Number(a);
   else if (what === 'closecard') chosen = null;
+  else if (what === 'decorate') { if (await desk.act('decorate', Number(a))) sfx('chime'); }
   else if (what === 'repeat') { const h = state.heroes.find((q) => q.id === Number(a)); desk.repeat(Number(a), h.repeat ? null : (h.last ? h.last.levelId : 1)); }
   else if (what === 'defend') { if (await desk.act('defend', a, Number(b))) sfx(a === 'dismiss' ? 'thud' : 'chime'); }
   else if (what === 'awayok') desk.awaySeen();
@@ -1319,7 +1329,7 @@ function mindGuards() {
   }
 }
 const quiet = () => Object.keys(DUNGEONS).filter((id) => popOf(state, id, Date.now()).settled);      // settled dungeons
-const settled = () => { town.setSettled(quiet()); town.setBuilt(state.built); town.setCaught(state.caught); mindGuards(); town.setFound(state.found, state.quests.done); for (const f of folk) f.sprite.group.visible = f.shadow.visible = here(f); };
+const settled = () => { town.setSettled(quiet(), state.decor); town.setBuilt(state.built); town.setCaught(state.caught); mindGuards(); town.setFound(state.found, state.quests.done); for (const f of folk) f.sprite.group.visible = f.shadow.visible = here(f); };
 desk.onChange((s) => {
   for (const h of s.heroes) { const was = state.heroes.find((q) => q.id === h.id), a = actors.get(h.id); if (h.treat && h.treat.done && was && was.treat && !was.treat.done && was.treat.at === h.treat.at) { sfx('heal'); if (a && a.shown) sparks.burst(a.sx, 1.4, a.sz, [1.2, 2.4, 0.8], { count: 18, speed: 1.0, up: 1.8, gravity: -0.6, life: 1.1 }); } }      // a treat is over
   state = s; useWords(s.settings); settled(); sync(false); tabs(); });

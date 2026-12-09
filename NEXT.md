@@ -218,6 +218,19 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 
 Released as version 0.0.24.
 
+## Not released yet: decorations for settled dungeons (step 4 of 4, the decorating part)
+
+The user: "the player spends money adding decorations and flowers to the dungeon, which lifts the town score"; "we want the dungeons to keep their beautiful light".
+
+- Rules in `src/game/decor.js`: seven decorations per dungeon, bought in order from the dungeon card (`act('decorate', [id])`, `game.decor[id] = how many`, saved): flower beds 300 (+1 score), hanging baskets 800 (+1), clipped bushes 2,000 (+2), benches and lamps 4,500 (+2), a fountain 9,000 (+3), a statue 18,000 (+4), a flower arch 36,000 (+5). Price x `DEAR(id)` = 1 + 0.2 per dungeon after the first (Glowcap Hollow x1, Citrine Keep x3), so a full set is 18 score and 70,600 to 211,800 gold; all eleven dungeons about 1.55 million (about 39 days at 40,000 a day). Only a settled dungeon can be decorated.
+- `game.score(now)` = `buildScore()` (buildings) + decorations in dungeons that are settled right now. Overrun: they stay in the save, count for nothing, are hidden with the rest of the dressing, and cannot be added to. Who turns up at the notice board still uses `buildScore()` only (else hiring levels would run away).
+- Pictures in `src/dressing.js` (`settledMark`, moved out of `src/town.js`): always wild flowers, a leafy garland on the lintel, a tall banner pole with bunting on the left, a lantern post on the right; then one thing per decoration. Per-dungeon colours in `PALETTE` (two or three blooms for the ground plus one contrasting accent; edging tinted toward the ground). Layout keeps `|u| < half door + 0.35` clear in front, for gates and walls. Big pieces (fountain, statue) pick the first spot with level ground and nothing over it. `town.setSettled(ids, decor)` rebuilds a dungeon's dressing when its count changes.
+- The woods leave a wide lawn in front of every mouth (`roomFor` in `src/town.js`, `room` in `src/hills.js`): that moves some trees.
+- Card: a "Decorations" block in `card()` in `src/townwin.js` (what is placed, the next one with price and score, a buy button, or how much more gold).
+- Testing: screenshots of the hills need a long wait (`wait:25000`) on a busy machine, or they are still fading in.
+
+## Not released yet: monsters run out (step 1 of 4)
+
 The user's design: each dungeon has a population; kills lower it; at none it is settled (flowers, homes, later quests, shops and decorations that lift the town score); monsters creep back unless kept out. Steps: (1) population, settling, creep-back [this]; (2) defences built per dungeon: gate, fortifications, lookout tower, traps, guards on a daily wage; (3) monster hunter shop: eradication pellets, nets, cages (caught monsters sell for more); (4) decorations, town score, quests and shops in settled dungeons. The user chose creeping back over rent: earning comes from new dungeons and clearing reinfested ones.
 
 - `pop:` in `src/levels.js`: about 40 trips' worth of kills (Glowcap Hollow 400). 10 and 20 trips' worth stalled `tools/playthrough.mjs` with three adventurers (no Blacksmith for 11+ hours); 40 keeps the old pace.
