@@ -28,6 +28,17 @@ export function xpForLevel(level) { let total = 0; for (let l = 1; l < level; l+
 // The worried drink early; the hopeful and the furious leave it late.
 export const DRINK_AT = { scared: 0.3, neurotic: 0.25, depressed: 0.22, rigid: 0.2, quiet: 0.19, chatty: 0.17, funny: 0.15, dark: 0.14, optimistic: 0.12, angry: 0.1 };
 export const drinkAt = (voice) => DRINK_AT[voice] ?? 0.2;
+// How they walk, by personality. walk: pace. every: [seconds, give or take] between stops on the way; stop: how long one lasts;
+// say: what they say when they stop (barks.js). The scared stop often and briefly, the neurotic stop to think it over,
+// the chatty stop to talk to whatever is there, the angry sulk along slowly; the dark and the optimistic step out briskly.
+export const PACE = {
+  scared:     { walk: 0.96, every: [9, 7], stop: 1.2, say: 'startle' },
+  neurotic:   { every: [15, 9], stop: 2.2, say: 'think' },
+  chatty:     { every: [17, 10], stop: 2.0, say: 'chatter' },
+  angry:      { walk: 0.86, every: [26, 14], stop: 1.6, say: 'sulk' },
+  dark:       { walk: 1.12 },
+  optimistic: { walk: 1.12 },
+};
 export function heroStats(level, traits = [], kit = {}, mood = 0) {
   const L = Math.max(1, level), grow = Math.pow(1.2, L - 1), more = kit.more || {};
   const hpMax = Math.round((30 * grow + (traits.includes('Sturdy') ? 4 : 0) + 6 * (kit.hp || 0) + (more.hp || 0)) * (1 + Math.min(0, mood)));
@@ -130,7 +141,7 @@ export class DungeonRun {
       name: heroSave.name || 'Adventurer', x: 0, y: 0, px: 0, py: 0, face: 1,
       hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, level: heroSave.level || 1, xp: Math.max(heroSave.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
       gold: 0, gems: 0, materials: {}, weapons, wield: weapons[0], weapon: WEAPONS[weapons[0]].blow, traits, kit, gear, mood, power: powerOf(s, weapons, heroSave.potions || 0), potions: heroSave.potions || 0, heals: heroSave.heals || POTION.heals,
-      shield: armourOf(heroSave.worn, armourFor(level, opts.hard || 0)), slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, drinkAt: drinkAt(heroSave.voice), knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', kin: heroSave.kin || null, speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1) * gear.walk,
+      shield: armourOf(heroSave.worn, armourFor(level, opts.hard || 0)), slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, drinkAt: drinkAt(heroSave.voice), knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', kin: heroSave.kin || null, speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1) * gear.walk * ((PACE[heroSave.voice] || {}).walk || 1),
       state: 'climb', node: null, vy: 0, falling: false, cd: 0.4, hurt: 0, web: 0, act: null, attack: null, dodge: null, guard: 0, stepT: 0,
     };
     if (level.goldStack || this.hard.pay > 1) this.hero.goldStack = Math.round((level.goldStack || STACK.gold) * this.hard.pay);
@@ -157,7 +168,7 @@ export class DungeonRun {
       for (const s of secretsOf(f)) this.stats.goldPossible += this.paid(s.gold) + s.gems * this.many * 15;
     }
     this.flags = { arrived: false, stairs: false, bossHalf: false, full: false };
-    this.fight = null; this.replan = false; this.nextIdle = 9; this.nextMuse = 18 + this.rand() * 14;
+    this.fight = null; this.replan = false; this.nextIdle = 9; this.nextMuse = 18 + this.rand() * 14; this.nextPause = 9;      // the first stop on the way (PACE); no draw from rand here, so a run's dice fall as before
     this.mobs = [];
     this.enterFloor(0);
     this.say(this.mates.length ? 'together' : this.repeat ? 'startAgain' : 'start');
@@ -455,6 +466,10 @@ export class DungeonRun {
       if (!this.route) { h.state = 'idle'; return; }
     }
     this.follow(dt);
+    const pace = PACE[this.voice.voice];
+    if (pace && pace.every && this.t > this.nextPause && h.state === 'walk' && h.node && h.node.floor && !h.node.ladder && !this.fight) {      // their personality stops them on the way
+      this.nextPause = this.t + pace.every[0] + this.rand() * pace.every[1]; this.say(pace.say); this.doAct('muse', pace.stop, () => {}); return;
+    }
     if (this.style.muse && this.t > this.nextMuse && h.state === 'walk' && h.node && h.node.floor && !h.node.ladder && !this.fight) {      // a dreamer stops to look at something
       this.nextMuse = this.t + 22 + this.rand() * 16; this.say('muse'); this.doAct('muse', 2.4, () => {}); return;
     }

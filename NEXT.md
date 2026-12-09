@@ -352,3 +352,10 @@ Sound was muted in the two copies of the game that were open in Claude's browser
 | `npx electron . --shots=_shots/x --save=_shots/save7.json` | A picture of a five-adventurer town (the fixtures in `_shots/` are not in the repository) |
 | `... "--do=go:1:3:5;wait:14000" --js=_shots/dockall.js` | Sends adventurer 1 to dungeon 3 with adventurer 5, then docks every run |
 | `... --solo "--query=dungeon=3&ff=40&mates=5,7&mute=1"` | A stand-alone run with two companions |
+
+## Not released yet: personalities
+
+- The player picks the first adventurer's personality after their name (`PERSONALITIES` in `src/hud.js`, `picked` in `src/dungeon.js`, `desk.begin(name, voice)`).
+- With "they manage it", a healing draught is drunk below a share of health set by personality (`DRINK_AT` in `src/sim/run.js`: scared 30% down to angry 10%, every one different).
+- Walking by personality (`PACE` in `src/sim/run.js`): optimistic and dark walk 12% faster; angry 14% slower and stops to sulk; scared stops often and briefly; neurotic stops to think; chatty stops to talk to things nearby. New line kinds `startle`, `chatter`, `sulk` in `src/sim/barks.js`. `nextPause` starts at a fixed 9 s so no extra dice are drawn when a run begins (an extra draw changed every run's outcome and broke the party test).
+- The report card shuts by itself after 60 seconds, counting down on its Close button; a click or scroll starts the minute again (`SHUT_AFTER` in `src/dungeon.js`).
