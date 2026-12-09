@@ -30,12 +30,13 @@ export const DRINK_AT = { scared: 0.3, neurotic: 0.25, depressed: 0.22, rigid: 0
 export const drinkAt = (voice) => DRINK_AT[voice] ?? 0.2;
 // How they walk, by personality. walk: pace. every: [seconds, give or take] between stops on the way; stop: how long one lasts;
 // say: what they say when they stop (barks.js). The scared stop often and briefly, the neurotic stop to think it over,
-// the chatty stop to talk to whatever is there, the angry sulk along slowly; the dark and the optimistic step out briskly.
+// the chatty stop to talk to whatever is there, the angry sulk along slowly, the depressed trudge; the dark and the optimistic step out briskly.
 export const PACE = {
   scared:     { walk: 0.96, every: [9, 7], stop: 1.2, say: 'startle' },
   neurotic:   { every: [15, 9], stop: 2.2, say: 'think' },
   chatty:     { every: [17, 10], stop: 2.0, say: 'chatter' },
   angry:      { walk: 0.86, every: [26, 14], stop: 1.6, say: 'sulk' },
+  depressed:  { walk: 0.8 },
   dark:       { walk: 1.12 },
   optimistic: { walk: 1.12 },
 };
