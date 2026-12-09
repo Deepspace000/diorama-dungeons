@@ -2,6 +2,7 @@
 // their time off. The tavern is there from the start; the rest go up on the staked plots.
 // They are dear on purpose: each is several good runs' worth of gold (docs/progression.md has the chart).
 import { DRUNK } from '../sim/gear.js';
+import { SHOP_COST } from './pets.js';
 
 export const BUILDINGS = {
   tavern:   { name: 'The tavern', cost: 0, blurb: 'Socialise, booze, sleep.' },
@@ -15,9 +16,10 @@ export const BUILDINGS = {
   hunter:   { name: 'Monster hunter', cost: 1600, blurb: 'Sells eradication pellets, nets and cages, and buys the monsters your adventurers catch.' },
   hall:     { name: 'Dungeon Hiring Hall', cost: 40000, blurb: 'Hires dungeon folk: dwellers who grow and sell flowers and herbs, designers who make a dungeon beautiful, and painters. Send them to dungeons that have no monsters left.' },
   creatures: { name: 'Creature Shop', cost: 30000, blurb: 'Sells peaceful animals to let loose in a settled dungeon: butterflies, rabbits, cats, dogs, deer and more.' },
+  pets:     { name: 'Pet shop', cost: SHOP_COST, blurb: 'Sells battle pets that go down dungeons with an adventurer: up to 3 each. They need feeding on every run.' },
   loft:     { name: 'Tavern loft', cost: 2000, blurb: 'Two more beds under the roof, so room for two more adventurers.' },
 };
-export const PLOTS = ['park', 'trader', 'smith', 'armourer', 'green', 'library', 'herbs', 'hunter', 'hall', 'creatures'];      // one staked plot for each, in this order
+export const PLOTS = ['park', 'trader', 'smith', 'armourer', 'green', 'library', 'herbs', 'hunter', 'hall', 'creatures', 'pets'];      // one staked plot for each, in this order
 
 // The shops, in the order their names are shown. face: the shopkeeper's sprite.
 export const SHOPS = {
@@ -26,6 +28,7 @@ export const SHOPS = {
   armourer: { name: 'Armourer', tab: 'Armourer', face: 'keeper_armourer', hello: 'Head, hands and feet. I take old pieces in trade, at half price.', sold: 'A good fit.' },
   trader:   { name: 'Trader', tab: 'Trader', face: 'keeper_trader', hello: 'Packs and charms. I buy finds, and take old charms in trade.', sold: 'A pleasure.' },
   herbs:    { name: 'Herbatorium', tab: 'Herbs', face: 'keeper_herbs', hello: 'Draughts, tonics and teas, all fresh.', sold: 'Drink it all. It tastes awful.' },
+  pets:     { name: 'Pet shop', tab: 'Pets', face: 'keeper_pets', hello: 'Battle pets. Each adventurer can have 3. They eat on every run, and a pet that is badly hurt goes home to rest.', sold: 'Look after it.' },
   hunter:   { name: 'Monster hunter', tab: 'Hunter', face: 'keeper_hunter', hello: 'Pellets thin a dungeon out. Nets and cages bring monsters home alive. I pay well for those.', sold: 'Good hunting.' },
 };
 // The monster hunter's goods. Pellets lower a dungeon's monsters at once by a share of all that live there (cost: that many

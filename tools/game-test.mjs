@@ -18,6 +18,7 @@ import { WEAPONS, WORN, TIERS } from '../src/sim/gear.js';
 import { HARD, ratedOf } from '../src/sim/run.js';
 import { HOUSES, HOUSE_COUNT, residentsOf, populationOf, BASE_POPULATION } from '../src/game/houses.js';
 import { buildTown } from '../src/town.js';
+import { PETS, PET_KINDS, PET_XP, companionsOf } from '../src/game/pets.js';
 
 let failed = 0;
 const check = (what, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${detail ? '  (' + detail + ')' : ''}`); };
@@ -714,6 +715,58 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
     check('an old save with no dungeon folk loads and carries on', old.folk && old.folk.hired.length === 0 && old.gold === 55 && FK.viewOf(old, 1, T0).people.length === 0);
     const k2 = new Game(JSON.parse(JSON.stringify(k)), T0); check('offers and gardens come back from a save', JSON.stringify(k2.folk.offers) === JSON.stringify(k.folk.offers));
     check('the folk are in what is shared with the windows', !!new Game(null, T0).shared().folk); }
+}
+
+// ── the Pet shop: battle pets, up to three companions for each adventurer ──
+{
+  const cost = (k) => PETS[k].price, q = new Game(null, T0), h = q.addHero('Bram'), k = q.addHero('Pim'); h.kit = { ...STRONG }; h.level = 12; k.level = 12; q.gold = 2_000_000;
+  const buy = (hero, kind, at = T0) => q.act('buy', [hero.id, 'pet:' + kind], at);
+  check('the Pet shop is a building with a plot, a shop and a keeper, and costs tens of thousands', !!BUILDINGS.pets && PLOTS.includes('pets') && SHOPS.pets.face === 'keeper_pets' && BUILDINGS.pets.cost >= 40000, `${BUILDINGS.pets.cost}`);
+  check('every kind has a sprite, a price, a level to unlock and food money', PET_KINDS.every((kind) => (kind === 'goat' || fs.existsSync(new URL(`../assets/sprites/pet_${kind}.png`, import.meta.url))) && PETS[kind].price >= 3000 && PETS[kind].need >= 1 && PETS[kind].keep > 0 && PETS[kind].says.length > 10) && PET_KINDS.length >= 14, `${PET_KINDS.length} kinds`);
+  check('the dearest cost hundreds of thousands, and the cheapest a few thousand', cost('griffin') >= 300000 && cost('drake') >= 200000 && cost('unicorn') >= 100000 && cost('cat') <= 5000 && cost('dog') <= 5000 && cost('goat') <= 5000);
+  check('nothing can be bought before the shop is built', !buy(h, 'cat') && q.pets.length === 0);
+  const before = q.gold; check('it can be built, for gold', q.act('build', ['pets'], T0) && q.built.pets && q.gold === before - BUILDINGS.pets.cost);
+  const gold0 = q.gold; check('a pet is bought for an adventurer, who takes it along', buy(h, 'cat') && q.gold === gold0 - cost('cat') && q.pets.length === 1 && q.pets[0].with === h.id && !!q.pets[0].name, q.pets[0].name);
+  { const low = shelfOf('pets', q.addHero('Tam'), q.gold, q.built).find((i) => i.id === 'pet:griffin'); check('the stronger kinds need a higher level', !low.ok && low.why === `Needs level ${PETS.griffin.need}`); q.heroes.pop(); }
+  check('and the pets they have are counted', companionsOf(q, h.id).length === 1);
+  check('a second and third can be had', buy(h, 'dog') && buy(h, 'fox') && companionsOf(q, h.id).length === 3);
+  const gold1 = q.gold; check('but not a fourth: three is the most for one adventurer', !buy(h, 'cat') && q.gold === gold1 && q.pets.length === 3, shelfOf('pets', h, q.gold, q.built, {}, { have: 3 }).find((i) => i.id === 'pet:cat').why);
+  check('one can be taken off them, to the pens', q.act('petwith', ['p1', 0], T0) && q.pets[0].with === null && companionsOf(q, h.id).length === 2);
+  check('and given to someone else', q.act('petwith', ['p1', k.id], T0) && q.pets[0].with === k.id);
+  check('but not to someone who has three already', buy(k, 'badger') && buy(k, 'snake') && !q.act('petwith', ['p2', k.id], T0) && q.pets[1].with === h.id);
+  q.pets.push({ id: 'px', kind: 'cat', name: 'X', with: null, health: 1, xp: 0 }); q.pets.push({ id: 'py', kind: 'cat', name: 'Y', with: null, health: 1, xp: 0 });
+  check('the pens hold three for each adventurer: none can be bought once they are full', q.pets.length >= 3 * q.heroes.length && !shelfOf('pets', k, q.gold, q.built, {}, { owned: q.pets.length, heroes: q.heroes.length, have: 0 }).find((i) => i.id === 'pet:cat').ok);
+  // goats: a village goat that follows an adventurer is one of their three
+  const r = new Game(null, T0), a = r.addHero('Ann'); r.gold = 1_000_000; r.built.pets = true; a.level = 12; r.goats[0].fed = 100; r.goats[0].tame = true; r.goats[0].with = a.id;
+  check('a village goat that follows someone counts as one of their three', companionsOf(r, a.id).length === 1 && r.act('buy', [a.id, 'pet:cat'], T0) && r.act('buy', [a.id, 'pet:dog'], T0) && !r.act('buy', [a.id, 'pet:fox'], T0));
+  const old = new Game(JSON.parse(JSON.stringify(r)), sec(5)); check('an old save with a goat following someone keeps it', old.goats[0].with === a.id && old.goats[0].tame && companionsOf(old, a.id).length === 3);
+  { const t = new Game(null, T0), b = t.addHero('Bea'); t.gold = 1_000_000; t.built.pets = true; b.level = 12; t.act('buy', [b.id, 'pet:cat'], T0); t.act('buy', [b.id, 'pet:dog'], T0); t.act('buy', [b.id, 'pet:fox'], T0); t.goats[2].fed = 100; t.goats[2].tame = true;
+    check('a goat cannot be sent to follow someone who has three companions', !t.act('goatwith', [3, b.id], T0) && t.goats[2].with === null); t.act('petwith', ['p3', 0], T0); check('but can when there is room', t.act('goatwith', [3, b.id], T0) && t.goats[2].with === b.id); }
+  { const json = JSON.parse(JSON.stringify(new Game(null, T0))); delete json.pets; delete json.nextPet; const u = new Game(json, T0); check('a save from before pets loads, with none', Array.isArray(u.pets) && u.pets.length === 0 && u.nextPet === 1); }
+  // in a run
+  const w = new Game(null, T0), x = w.addHero('Wyn'); x.kit = { ...STRONG }; x.level = 4; w.gold = 100000; w.built.pets = true; w.act('buy', [x.id, 'pet:dog'], T0); w.act('buy', [x.id, 'pet:snake'], T0); w.act('buy', [x.id, 'pet:spider'], T0);
+  const g1 = w.gold, rec = w.send(x.id, 1, T0), P1 = Game.play(rec, 900).run, P2 = Game.play(rec, 900).run, alone = new DungeonRun(getLevel(1), rec.hero, rec.seed, {});
+  check('they go down with them, are written into the run, and the dungeon is no harder', rec.goats.length === 3 && rec.goats.every((p) => PETS[p.kind]) && P1.many === 1 && alone.many === P1.many);
+  check('and they eat: each costs its upkeep for the run', g1 - w.gold === PETS.dog.keep + PETS.snake.keep + PETS.spider.keep, `${g1 - w.gold} gold`);
+  check('they fight, and the run replays identically', P1.finished && P1.result.goats.reduce((n, p) => n + p.hits, 0) > 0 && JSON.stringify(P1.result) === JSON.stringify(P2.result), P1.result.goats.map((p) => `${p.kind} ${p.hits}`).join(', '));
+  const at = w.lastSeen + 1000; w.finish(rec, { ...P1.result, kind: 'won', goats: [{ id: 'p1', name: 'x', kind: 'dog', out: true, hits: 2, health: 0 }, { id: 'p2', name: 'y', kind: 'snake', out: false, hits: 5, health: 0.7 }, { id: 'p3', name: 'z', kind: 'spider', out: false, hits: 5, health: 1 }] }, at);
+  const dog = w.pets[0], snake = w.pets[1];
+  check('a pet that is beaten does not die: it goes home hurt, and is kept', w.pets.length === 3 && dog.health > 0 && dog.health < 0.2 && dog.with === x.id);
+  check('another comes home as hurt as it was, and every one earns experience', Math.abs(snake.health - 0.7) < 1e-9 && w.pets.every((p) => p.xp >= 1) && w.pets[0].xp === PET_XP.win, `xp ${w.pets.map((p) => p.xp)}`);
+  x.health = 1; x.morale = 80; x.haul = null; x.doing = null; x.runId = null; w.runs = []; const gold2 = w.gold, r2 = w.send(x.id, 1, at + 61000);
+  check('a hurt pet stays at home, and eats nothing', r2 && r2.goats.length === 2 && !r2.goats.some((p) => p.kind === 'dog') && gold2 - w.gold === PETS.snake.keep + PETS.spider.keep);
+  w.runs = []; x.runId = null; w.advance(at + 61000 + 12 * 60000); check('resting makes it well again', dog.health === 1, `${dog.health}`);
+  { x.health = 1; x.morale = 80; x.haul = null; x.doing = null; w.runs = []; x.runId = null; w.gold = PETS.dog.keep + 5; const r3 = w.send(x.id, 1, at + 20 * 60000); check('a pet that cannot be fed stays at home', r3 && r3.goats && r3.goats.length === 1 && r3.goats[0].kind === 'dog' && w.gold === 5, `${(r3.goats || []).map((p) => p.kind)}`); }
+  { const y = new Game(null, T0), z = y.addHero('Zed'); y.gold = 1_000_000; y.built.pets = true; z.level = 12; y.act('buy', [z.id, 'pet:cat'], T0); y.act('buy', [z.id, 'pet:wolf'], T0); y.act('buy', [z.id, 'pet:owl'], T0); y.addHero('Other');
+    check('letting an adventurer go sends their pets to the pens', y.act('dismiss', [z.id], T0) && y.pets.length === 3 && y.pets.every((p) => p.with === null)); }
+  // balance: pets help, but three of them are not three adventurers
+  const mine = { name: 'A', level: 5, kit: { atk: 2, hp: 2, def: 2 }, slots: 12, weapons: ['sword'], potions: 2 };
+  const rate = (opts) => { let won = 0; for (let s = 1; s <= 24; s++) { const run = new DungeonRun(getLevel(8), structuredClone(mine), s * 17, opts); let t = 0; while (!run.finished && t++ < 30 * 3600) run.tick(); if (run.result && run.result.kind === 'won') won++; } return won; };
+  const one = rate({ goats: [{ id: 'p9', name: 'c', coat: 'pet_cat', kind: 'cat', health: 1, xp: 0 }] }), none = rate({}), three = rate({ goats: ['bear', 'drake', 'griffin'].map((kind, i) => ({ id: 'p' + i, name: kind, coat: 'pet_' + kind, kind, health: 1, xp: 0 })) }), mate = rate({ mates: [{ name: 'M', level: 5, look: 2, weapons: ['sword'], health: 1 }] });
+  check('three strong pets help a lone hero, and one cat helps less than three strong ones (the win-rate table is tools/pets-balance.mjs)', three > none && one <= three, `won of 24: none ${none}, one cat ${one}, three pets ${three}, one more adventurer ${mate}`);
+  const every = PET_KINDS; let ended = 0;
+  for (const kind of every) { const run = new DungeonRun(getLevel(2), { name: 'A', level: 6, kit: { ...STRONG }, slots: 12 }, 5, { goats: [{ id: 'p1', name: kind, coat: 'pet_' + kind, kind, health: 1, xp: 0 }] }); let t = 0; while (!run.finished && t++ < 30 * 3600) run.tick(); if (run.finished) ended++; }
+  check('a run with each kind of pet comes to an end', ended === every.length, `${ended} of ${every.length}`);
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

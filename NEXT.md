@@ -15,6 +15,62 @@ Two new town buildings, for settled dungeons. Code: `src/game/folk.js` (rules), 
 - **Testing aids.** Visit demo: `visit.html?demo=1&dungeon=3&dw=3&de=4&pa=2&decor=7&beauty=94&bought=rabbit:2,cat:1&paint=wall:%237a2a3a,floor:%23c8a870&zoom=0.85&floor=0`. Town: `?folk=hall|critters:<dungeon>|garden:<dungeon>` with `tab=`, `pick=`, and `see=hall|creatures` to look at a building. `tools/folk-sheet.html` shows every sprite.
 - **Not done / ideas.** Show paint in runs (dungeon.js). The dungeon card is tall and can run off the top of a small screen (it did already). Paint is subtle on the dark stone; a stronger multiply could help.
 - **news.js draft (not added):** "New: the Dungeon Hiring Hall and the Creature Shop. Hire dwellers, designers and painters for a settled dungeon, and let animals loose in it.", "Dwellers grow flowers and herbs and sell them. Designers make a dungeon more beautiful, which opens new flowers. Painters paint it in the colours you pick."
+## Not released yet: battle pets
+
+Battle pets from a new Pet shop. Not released: no version bump and no `news.js` entry yet. The rules are in `src/game/pets.js`, the shop and ownership in `src/game/state.js` (`addPet`, `petwith`, `shopList` entries `pet:<kind>`, `send`, `finish`, `advance`), the fighting in `tickGoats` / `buttBy` / `petHit` in `src/sim/run.js`, the sprites in `tools/pets-art.js` (called from `make-art.js`; `tools/pets-sheet.html` draws the contact sheet), the building model `MODELS.pets` in `src/town.js`, the Kit page and shop pictures in `src/townwin.js`.
+
+Decisions made without asking:
+
+- The user asked for the prices to be high ("the player will have lots of money"): the shop costs 45,000 (`SHOP_COST`; the houses run 2,500 to 490,000) and pets run from 3,000 to 400,000.
+- Pets ride on the existing goat code. A run's `rec.goats` holds village goats (numeric id, no `kind`) and pets (id `p1`, `p2`..., a `kind`, and `xp`). Nothing about a goat-only run changed: no extra random numbers are drawn, so old replays stay identical.
+- Up to 3 companions per adventurer (`PET_LIMIT`): pets plus a tame village goat that follows them (`companionsOf`). Old saves: a goat that follows someone keeps doing so and counts as one of the 3. `game.pets` and `game.nextPet` are new and default to nothing.
+- Bought for a particular adventurer (the shop's "For:" row), who needs the kind's level (`need`) and a free place. Taking one off them (Kit page, "Stable" button) puts it in the stable; "Take" puts it on another adventurer who has room. The stable holds at most 3 pets for each adventurer in town in total. No selling and no renaming (names are made from `names` per kind). Letting an adventurer go sends their pets to the stable.
+- Food: each pet that goes costs its `keep` in gold from the pot when the run is sent. A pet that cannot be paid for, or that is hurt (under 60% health), stays at home. Dungeons pay a few hundred to about 2,500 gold a run, so the dear pets' food is a real cost.
+- Like goats they never die. One that falls goes home at 10% health and rests at 10% a minute; it goes out again from 60%.
+- Experience: 1 per run, 2 per win; every 4 is a level, to level 5; each level adds 7% to health and strength.
+- Abilities (`how`): bite; poison (the bite adds a quarter of itself each second for 4 seconds); web (the creature's next attack is delayed 1 second, at most once in 3 seconds for each creature); first (owl, griffin: from further away, the first blow on each creature does double); fire (drake: breathes from where it stands, the target and creatures within 2 of it take 60%); heal (unicorn: heals the leader and companions 5% of their health every 6 seconds when hurt). Goats, boars, bears and beetles hit as "bash" (weak and resist apply); the others have no weak or resist.
+- A pet takes a share of the leader's health and attack (`hp`, `might`), like a goat. It never counts as a party member, so a dungeon is no harder for it.
+- Building: it is the 9th plot (`PLOTS` gets `pets` at the end). Adding a plot changes where the later random things in the town go (houses are laid out after the plots), so the town looks a little different from 0.0.27. The model is a shed with hay, a fenced yard and a trough, under a brown roof.
+
+| Pet | Price | Needs level | Food a run | Health / strength (share of the leader) | What it does |
+|---|---|---|---|---|---|
+| Cat | 3,000 | 1 | 10 | 0.18 / 0.12, every 1.2 s | Quick scratches |
+| Dog | 4,500 | 1 | 14 | 0.25 / 0.17, 1.6 s | Bites; gets in the way of 14% of blows |
+| Goat | 3,500 | 1 | 12 | 0.45 / 0.30, 2.4 s | Butts (same as a village goat) |
+| Fox | 7,000 | 2 | 22 | 0.22 / 0.14, 1.3 s | Fast, little health |
+| Snake | 9,000 | 3 | 28 | 0.18 / 0.12, 1.6 s | Poison |
+| Owl | 12,000 | 4 | 36 | 0.18 / 0.16, 1.5 s | Reaches 4.6, first blow doubled |
+| Spider | 15,000 | 4 | 45 | 0.22 / 0.13, 1.6 s | Webs |
+| Badger | 20,000 | 5 | 60 | 0.43 / 0.22, 1.8 s | Tough |
+| Wolf | 30,000 | 6 | 90 | 0.32 / 0.22, 1.4 s | Fast bites |
+| Boar | 38,000 | 7 | 115 | 0.40 / 0.32, 1.9 s | Charges, knocks creatures back |
+| Giant beetle | 48,000 | 8 | 145 | 0.58 / 0.22, 1.6 s | Most health; takes 20% of blows |
+| Bear | 80,000 | 9 | 240 | 0.45 / 0.45, 2.2 s | Slow heavy blows |
+| Unicorn | 160,000 | 10 | 480 | 0.26 / 0.16, 2.0 s | Heals |
+| Drake | 260,000 | 11 | 780 | 0.32 / 0.36, 2.0 s | Fire from reach 5 |
+| Griffin | 400,000 | 12 | 1,200 | 0.40 / 0.43, 1.8 s | Reaches 5, first blow doubled |
+
+(`src/game/pets.js` is the truth: the health and strength shares in this table are from before the last retune and are now about 0.7 to 0.9 times these for the top tier and 0.8 for the rest.)
+
+Balance results (wins of 40, `node tools/pets-balance.mjs 40`; hero level in brackets):
+
+| Dungeon | none | 1 goat | 1 bear | dog+fox+snake | unicorn+spider+owl | bear+drake+griffin | one more adventurer |
+|---|---|---|---|---|---|---|---|
+| 3 (2) | 14 | 23 | 19 | 30 | 27 | 26 | 24 |
+| 5 (4) | 34 | 35 | 34 | 35 | 40 | 38 | 34 |
+| 8 (6) | 6 | 20 | 15 | 21 | 24 | 27 | 2 |
+| 11 (8) | 25 | 28 | 22 | 32 | 33 | 31 | 28 |
+| 14 (10) | 25 | 32 | 30 | 33 | 39 | 36 | 37 |
+
+Three of the strongest pets (bear, drake, griffin) land near the "one more adventurer" column; a single pet is a modest help. (d8 is an outlier: a second adventurer makes that dungeon much harder.) If it needs adjusting, scale `hp` and `might` in `PETS`. Pets are drawn in a line behind the leader (`size`, `room`, `fly` per kind in `LOOK` in pets.js; the line-up is in view.js), so they do not pile up.
+
+Pictures: `tools/pets-sheet.html` (contact sheet); Kit page: `--page=src/town.html "--query=area=1&mute=1&sheet=<heroId>" --save=<fixture>`; shop: `shop=pets&for=<heroId>`; dungeon: `--solo "--query=dungeon=2&mute=1&nosave&pets=drake,unicorn,spider&ff=60"`. The fixture was made with a small script that makes a `Game`, builds the pets plot, `addPet`s and writes JSON (set `settings.notify = false` to avoid the question at the top).
+
+Not done: pets are not drawn walking about the town; the Pet shop has no visit activity; no rename; the shop building has no hanging sign yet; only the dungeon report mentions pets by name.
+
+Draft for `news.js` (do not add until released):
+
+> You can build a Pet shop. It sells battle pets: cats, dogs, goats, foxes, snakes, owls, spiders, badgers, wolves, boars, giant beetles, bears, unicorns, drakes and griffins. Each adventurer can have up to 3 companions, set on the adventurer's Kit page. Pets fight beside them in the dungeons, never die (a badly hurt one goes home to rest), earn experience, and need feeding on every run. The stronger ones need a higher level.
 
 ## Residents' houses
 
