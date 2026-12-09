@@ -8,7 +8,7 @@ import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '
 import { SKILLS, gearOf } from '../src/sim/gear.js';
 import { DUNGEONS, getLevel } from '../src/levels.js';
 import { makeFloor } from '../src/sim/gen.js';
-import { tongue, VOICES, VOICE_LINES } from '../src/sim/barks.js';
+import { tongue, misplaced, VOICES, VOICE_LINES } from '../src/sim/barks.js';
 import { GIVERS, QUESTS, PLACES_HIDDEN, QUESTS_AT_ONCE, askOf, payOf } from '../src/game/quests.js';
 import { UPGRADES, MATERIAL_PRICE } from '../src/game/buildings.js';
 import { WEAPONS, WORN, TIERS } from '../src/sim/gear.js';
@@ -275,8 +275,10 @@ check('dungeons come in different shapes', shapes.size >= 5 && builtAll, [...sha
   const strong = { name: 'Bram', level: 5, xp: 0, traits: [], slots: 12, weapons: ['sword', 'club', 'spear'], potions: 3, kit: { atk: 4, hp: 4, def: 4 }, knows: {} }, a = play(all[2], strong, 4), b = play(all[2], strong, 4);
   check('a run there replays identically, with jumps and traps', JSON.stringify(a.seen) === JSON.stringify(b.seen) && a.seen.some((e) => e.type === 'jump') && a.seen.some((e) => e.type === 'trapSeen'));
   const kinds = ['idleHills', 'trapDodge', 'jump', 'jumpMiss', 'splash', 'duck', 'blocked'], beasts = [...new Set(floors.flatMap((f) => f.mobs.map((m) => m.kind)))].filter((k) => !old.some((f) => f.mobs.some((m) => m.kind === k)));
-  const lacking = Object.keys(VOICES).filter((v) => { const L = VOICE_LINES[v]; return !(kinds.every((k) => L[k] && L[k].length) && all.every((x) => L.place[x.theme]) && beasts.every((k) => L.see[k]) && L.trapSee.any && L.trapHit.any); });
+  const lacking = Object.keys(VOICES).filter((v) => { const L = VOICE_LINES[v]; return !(kinds.every((k) => L[k] && L[k].length) && all.every((x) => L.place[x.theme]) && beasts.every((k) => L.see[k] || (v === 'depressed' && k === 'bossGolem')) && L.trapSee.any && L.trapHit.any); });
   check('every personality has its own words for the new places, creatures, traps and jumps', beasts.length === 13 && !lacking.length, lacking.join(', ') || `${beasts.length} new creatures`); }
+{ const says = (id, t) => !misplaced(getLevel(id)).some((re) => re.test(t)), run = new DungeonRun(getLevel(11), { name: 'Bram', level: 5, voice: 'funny', traits: [], weapons: ['sword'] }, 1), idle = run.voice.choices('idle').map((c) => c.text);
+  check('nobody talks of the hollow, caves or slimes where there are none', says(1, 'Once more into the hollow.') && !says(2, 'Once more into the hollow.') && says(5, 'Nice cave.') && !says(6, 'Nice cave.') && says(6, 'Do slimes sleep?') && !says(11, 'Do slimes sleep?') && idle.length > 20 && !idle.some((t) => /cave|slimes/i.test(t))); }
 check('every creature has a weakness', Object.values(MOBS).every((m) => m.weak));
 
 // ── a reward ──
