@@ -2,6 +2,7 @@
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
 import fs from 'node:fs';
+import { villagersOf, houseCap, VILLAGE } from '../src/game/villagers.js';
 import { againWhy, startOver, Game, popOf, CREEP, hardestOpen, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
@@ -192,6 +193,24 @@ check('and then they go', h.runId !== null || g.clears[1].count > 1);
   check('monsters creep back, and once there are enough it can be cleared again', popOf(g5, 1, at5 + 3600e3).settled && !popOf(g5, 1, later5).settled && g5.canSend(v, 1, later5).ok, `${popOf(g5, 1, later5).left} back`);
   check('harder settings stay shut until every dungeon has been settled', hardestOpen(g5.clears[1], g5) === 0 && !g5.act('hard', [1, 1], at5) && (Object.keys(DUNGEONS).forEach((id) => { g5.pop[id] = { ...(g5.pop[id] || { n: 0, at: at5, settled: true }), once: true }; }), hardestOpen(g5.clears[1], g5) === 1 && g5.act('hard', [1, 1], at5)));
   check('a settled dungeon is named in the news from away', summarise([last5])[0].settled?.[0] === DUNGEONS[1].name); }
+
+// ── villagers move into settled dungeons, and leave when it is overrun ──
+{ const gv = new Game(null, T0), S = sec(100);
+  gv.pop[1] = { n: 0, at: S, settled: true, once: true }; gv.advance(S);
+  check('a dungeon with no monsters left is settled, with nobody living there yet', popOf(gv, 1, S).settled && villagersOf(gv, 1, S).houses === 0 && villagersOf(gv, 1, S).people === 0 && gv.villagers[1].since === S);
+  check('the first family comes ten minutes after, to one house of two to four', villagersOf(gv, 1, S + 9 * 60e3).houses === 0 && villagersOf(gv, 1, S + 10 * 60e3).houses === 1 && villagersOf(gv, 1, S + 10 * 60e3).people >= 2 && villagersOf(gv, 1, S + 10 * 60e3).people <= 4);
+  check('another family comes every 25 minutes more', villagersOf(gv, 1, S + 34 * 60e3).houses === 1 && villagersOf(gv, 1, S + 35 * 60e3).houses === 2 && villagersOf(gv, 1, S + 60 * 60e3).houses === 3, JSON.stringify(villagersOf(gv, 1, S + 60 * 60e3)));
+  const cap = houseCap(1), many = villagersOf(gv, 1, S + 100 * 60e3);
+  check('there are only so many houses, by how many floors it has', cap === 2 + getLevel(1).floors.length && houseCap(11) === VILLAGE.most && many.houses === cap && many.people >= cap * 2, `${many.houses} houses of at most ${cap}`);
+  const when = S + 40 * 60e3, kept = new Game(JSON.parse(JSON.stringify(gv)), when);
+  check('they are saved with the game', villagersOf(kept, 1, when).houses === 2 && kept.villagers[1].since === S);
+  const over = S + Math.ceil(popOf(gv, 1, S).hours * 3600e3 * CREEP.overrun) + 1000;
+  check('the monsters creep back until it is overrun, and the villagers leave at once', popOf(gv, 1, over - 60e3).settled && !popOf(gv, 1, over).settled && villagersOf(gv, 1, over).houses === 0 && villagersOf(gv, 1, over).people === 0);
+  gv.advance(over); check('and the town stops counting them', !gv.villagers[1]);
+  gv.pop[1] = { n: 0, at: over + 1000, settled: true, once: true }; gv.advance(over + 1000);
+  check('settled again, it begins with a first family again', villagersOf(gv, 1, over + 1000 + 5 * 60e3).houses === 0 && villagersOf(gv, 1, over + 1000 + 11 * 60e3).houses === 1);
+  const shutSave = JSON.parse(JSON.stringify(gv)); shutSave.pop = { 2: { n: 0, at: S, settled: true, once: true } }; shutSave.villagers = {}; const shut = new Game(shutSave, S + 100 * 60e3);
+  check('settled while the game was closed, they have moved in by the time it opens', shut.advance(S + 100 * 60e3) && villagersOf(shut, 2, S + 100 * 60e3).houses === houseCap(2) && shut.villagers[2].since === S, JSON.stringify(villagersOf(shut, 2, S + 100 * 60e3))); }
 
 // ── buildings, and what there is to do at them ──
 g = new Game(null, T0); h = g.addHero('Isolde'); const mate = g.addHero('Alban'); g.gold = 100;

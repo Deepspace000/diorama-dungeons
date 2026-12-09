@@ -21,6 +21,7 @@ import { GOATS, GOAT, goatGoes, goatWell } from './game/goats.js';
 import { TAVERN_TALK, HOME_AGAIN, AT_PLACE, THANKS, SAYINGS, TALES } from './game/talk.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import { touch, onPinch } from './touch.js';
+import { villageLine } from './game/villagers.js';
 import { Game, popOf, questNeeds, moodOf, moodWord, shelfOf, shopsOpen, giveTo, plansFor, planIndex, slotsOf, MORALE, LOOKS, HEALTH, isDrunk, REWARD, rewardWait, hardestOpen } from './game/state.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, MATERIAL_PRICE, describe, UPGRADES, FOUND_AT, levelOf, upgradeOf, lacking, some, needsList } from './game/buildings.js';
 import { heroStats, heroPower, partyPower, MOBS, HARD, CROWD, ratedOf } from './sim/run.js';
@@ -966,7 +967,7 @@ class TownHud extends Hud {
       const L = DUNGEONS[site.dungeon], cl = s.clears[site.dungeon], P = ratingOf(L), open = hardestOpen(cl, s), set = hardOf(L.id), finds = Object.keys(FOUND_AT).filter((k) => FOUND_AT[k].includes(L.id));
       lines.push(...wrapText(L.blurb, w - 20));
       const pop = popOf(s, site.dungeon, now);
-      if (pop.settled) lines.push(...wrapText(`Settled: no monsters left, so nobody can be sent. Monsters are creeping back: ${pop.back} so far. At ${pop.overrunAt} it is overrun and can be cleared again, in about ${hoursText((pop.overrunAt - pop.n) / pop.max * pop.hours)}.`, w - 20));
+      if (pop.settled) { lines.push(...wrapText(`Settled: no monsters left, so nobody can be sent. Monsters are creeping back: ${pop.back} so far. At ${pop.overrunAt} it is overrun and can be cleared again, in about ${hoursText((pop.overrunAt - pop.n) / pop.max * pop.hours)}.`, w - 20)); lines.push(...wrapText(villageLine(s, site.dungeon, now), w - 20)); }
       else lines.push(...wrapText(`Monsters: ${pop.left} of ${pop.max}. Each one beaten is one fewer. At none the dungeon is settled.`, w - 20));
       lines.push(...wrapText(`Rated power ${P[0]} to ${P[1]}. Under ${P[0]} is hopeless.`, w - 20));
       const want = armourFor(L, set), fitted = (h) => ['head', 'hands', 'feet', 'back'].filter((p) => ((WORN[(h.worn || {})[p]] || {}).tier || 0) >= want).length;
@@ -980,7 +981,7 @@ class TownHud extends Hud {
       if (levels && HARD[open + 1]) lines.push(...wrapText(`Beat it on ${HARD[open].name} to open ${HARD[open + 1].name}.`, w - 20));
       const there = s.runs.filter((r) => r.levelId === site.dungeon).flatMap((r) => [r.hero.name, ...(r.mates || []).map((m) => m.name)]); if (there.length) lines.push(...wrapText(`Down there now: ${there.join(', ')}.`, w - 20));
       const ready = s.heroes.filter((h) => free(h, now)); crew = (site.with || []).map((id) => ready.find((h) => h.id === id)).filter(Boolean); if (ready.length === 1) crew = ready;
-      if (pop.settled) { /* nothing to fight */ }
+      if (pop.settled) buttons.push([`visit:${site.dungeon}`, 'Visit']);      // nothing to fight: look at the village instead (src/visit.js)
       else if (!ready.length) lines.push('Nobody is free to go.');
       else if (ready.length === 1) buttons.push([`send:${ready[0].id}:${site.dungeon}`, `Send ${ready[0].name} (${powerOf(ready[0])})`]);
       else {
@@ -1118,6 +1119,7 @@ async function press(hit) {
   else if (what === 'dismiss') { if (await desk.act('dismiss', Number(a))) { sfx('thud'); chosen = null; } }
   else if (what === 'mini') { const id = Number(b); if (a === 'shut') { minis.delete(id); const f = frames.get(id); if (f) f.shut(); else layout(); } else openFrame(id, a === 'side' ? 'dock' : 'float'); }
   else if (what === 'watch') openFrame(Number(a));
+  else if (what === 'visit') { chosen = null; openFrame('visit' + a, 'float', Number(a)); }       // the village in a settled dungeon, in a frame like a run's
   else if (what === 'hire') { const h = await desk.hire(Number(a)); if (h) { sfx('chime'); chosen = null; } }
   else if (what === 'pick') chosen = { id: 'where', name: 'Where to?', heroId: Number(a), at: town.sites[0].at };
   else if (what === 'poster') hud.posterAt = (hud.posterAt || 0) + Number(a);
@@ -1220,18 +1222,19 @@ function setMode(box, mode) {
   if (box.mode === 'float') box.float = { left: box.offsetLeft, top: box.offsetTop, width: box.offsetWidth, height: box.offsetHeight };       // remember where it was floating
   box.mode = mode; box.style.zIndex = ++topZ; layout();
 }
-function openFrame(runId, mode = 'float') {
+function openFrame(runId, mode = 'float', visit = 0) {
   minis.delete(runId);
   const had = frames.get(runId); if (had) { setMode(had, mode !== 'float' ? mode : had.mode === 'min' ? had.was : had.mode); return; }
-  const rec = state.runs.find((r) => r.id === runId), n = [...frames.values()].filter((b) => b.mode === 'float').length, W = window.innerWidth, H = window.innerHeight;
+  const rec = visit ? null : state.runs.find((r) => r.id === runId), n = [...frames.values()].filter((b) => b.mode === 'float').length, W = window.innerWidth, H = window.innerHeight;
   const make = (tag, cls, text, title) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (title) e.title = title; return e; };
   const box = make('div', 'runframe'), bar = make('div', 'bar'), name = make('span'), tools = make('span', 'tools'), frame = make('iframe');
   const small = make('button', '', '_', 'Minimise: just the facts'), side = make('button'), big = make('button'), shut = make('button', 'shut', 'x', 'Close (the run carries on)');
   const share = touch.on ? 0.66 : 0.5, bw = Math.max(320, Math.min(touch.on ? 940 : 720, Math.round(W * share))), bh = Math.max(230, Math.min(touch.on ? 740 : 470, Math.round(H * (touch.on ? 0.68 : 0.56))));       // bigger on a tablet, so that its buttons are
   Object.assign(box, { mode, side, big, who: rec ? rec.hero.name : 'Your adventurer', float: { width: bw, height: bh, left: Math.max(4, Math.min(W - bw - 6, Math.round(W * 0.4) + n * 26)), top: Math.max(4, Math.min(H - bh - 6, headRoom() + n * 26)) } });
   if (touch.on && upright()) box.float = { width: W - 24, height: Math.min(bh, Math.round(H * 0.5)), left: 12, top: Math.max(4, H - Math.min(bh, Math.round(H * 0.5)) - 58 - n * 26) };       // a tablet held upright: across the foot of the page
-  name.textContent = rec ? runTitle(rec) : 'A dungeon run';
-  frame.src = new URL(`./dungeon.html?run=${runId}` + (params.get('slot') ? `&slot=${params.get('slot')}` : ''), location.href).href;
+  name.textContent = visit ? `A visit to ${DUNGEONS[visit].name}` : rec ? runTitle(rec) : 'A dungeon run';
+  frame.src = new URL((visit ? `./visit.html?dungeon=${visit}` : `./dungeon.html?run=${runId}`) + (params.get('slot') ? `${visit ? '&' : '&'}slot=${params.get('slot')}` : ''), location.href).href;
+  if (visit) small.style.display = 'none';
   tools.append(small, side, big, shut); bar.append(name, tools); box.append(bar, frame); document.body.append(box); frames.set(runId, box);
   const idOf = () => [...frames].find(([, v]) => v === box)[0];
   const close = () => { box.remove(); frames.delete(idOf()); layout(); };
