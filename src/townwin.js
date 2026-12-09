@@ -9,6 +9,8 @@ import { softTex } from './assets.js';
 import { Sparks } from './fx.js';
 import { Lens } from './post.js';
 import { Governor } from './pace.js';
+import { defenceRows, defenceHeight, drawDefences } from './defcard.js';
+import { defOf } from './game/defences.js';
 import { Hud, drawText, textWidth, wrapText, drawIcon, drawSlot } from './hud.js';
 import { DUNGEONS, AREAS, sizeFeel } from './levels.js';
 import { PITCHES, POSTER_STYLE, STRENGTHS } from './game/posters.js';
@@ -96,6 +98,7 @@ let state = await desk.state(); useWords(state.settings);
 if (state.settings.muted || params.has('mute')) setMuted(true);
 
 let chosen = null, hover = null, hoverWho = null, hoverGoat = null;
+const guardsAll = [], guardsAt = new Map();      // the guards at the gates (see mindGuards)
 // Gold reaches the pot when the one carrying it does: the game counts it at that moment, and here it spills in with a jingle.
 const pour = (amount) => { sfx(amount >= 60 ? 'jinglebig' : 'jingle'); sparks.burst(town.pot.x, town.pot.y + 0.4, town.pot.z, [2.4, 1.7, 0.4], { count: 12 + Math.min(40, Math.round(amount / 3)), speed: 2.6, up: 3.2, life: 1.2 }); };
 const exactPower = (h) => heroPower({ ...h, mood: moodOf(h) }, true);
@@ -143,7 +146,7 @@ function wanderTo(a, hero) {
 }
 let yaw = YAW + rad(Number(params.get('turn') || 0)), spin = null;                        // which way the town is seen from: turned with the right mouse button
 const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));        // which way is "right" on screen, on the ground
-function turnTo(a) { yaw = a; right.set(Math.cos(yaw), 0, -Math.sin(yaw)); town.turn(yaw); for (const f of folk) f.sprite.group.rotation.y = yaw; }
+function turnTo(a) { yaw = a; right.set(Math.cos(yaw), 0, -Math.sin(yaw)); town.turn(yaw); for (const f of folk) f.sprite.group.rotation.y = yaw; for (const g of guardsAll) g.sprite.group.rotation.y = yaw; }
 turnTo(yaw);
 function freeSpot(but) {
   const taken = [...actors.values()].filter((a) => a !== but && a.spot !== undefined).map((a) => a.spot);
@@ -966,8 +969,9 @@ class TownHud extends Hud {
       const L = DUNGEONS[site.dungeon], cl = s.clears[site.dungeon], P = ratingOf(L), open = hardestOpen(cl, s), set = hardOf(L.id), finds = Object.keys(FOUND_AT).filter((k) => FOUND_AT[k].includes(L.id));
       lines.push(...wrapText(L.blurb, w - 20));
       const pop = popOf(s, site.dungeon, now);
-      if (pop.settled) lines.push(...wrapText(`Settled: no monsters left, so nobody can be sent. Monsters are creeping back: ${pop.back} so far. At ${pop.overrunAt} it is overrun and can be cleared again, in about ${hoursText((pop.overrunAt - pop.n) / pop.max * pop.hours)}.`, w - 20));
+      if (pop.settled) lines.push(...wrapText(`Settled: no monsters left, so nobody can be sent. ${pop.tower ? (pop.eta === Infinity ? `The guards are keeping the monsters out. ${pop.back} are back.` : `Monsters are creeping back: ${pop.back} so far. At ${pop.overrunAt} it is overrun and can be cleared again, in about ${hoursText(pop.eta)}.`) : pop.guarded ? 'The guards are keeping the monsters out.' : 'Monsters are creeping back, but nobody is watching. A lookout tower would show how many.'}`, w - 20));
       else lines.push(...wrapText(`Monsters: ${pop.left} of ${pop.max}. Each one beaten is one fewer. At none the dungeon is settled.`, w - 20));
+      if (pop.warn) lines.push([`Warning: overrun in about ${hoursText(pop.eta)}.`]);
       lines.push(...wrapText(`Rated power ${P[0]} to ${P[1]}. Under ${P[0]} is hopeless.`, w - 20));
       const want = armourFor(L, set), fitted = (h) => ['head', 'hands', 'feet', 'back'].filter((p) => ((WORN[(h.worn || {})[p]] || {}).tier || 0) >= want).length;
       lines.push(...wrapText(`The boss can beat anyone on a bad day. ${TIERS[want].name} armour (${TIERS[want].mark})${want < TIERS.length - 1 ? ' or better' : ''} softens its blows.`, w - 20));
@@ -1014,10 +1018,11 @@ class TownHud extends Hud {
     }
     else lines.push(...wrapText(`An empty plot, staked out for a ${site.name.toLowerCase()}. Nothing can be built yet.`, w - 20));
     // the names to pick from, as many to a line as fit
+    const defRows = site.dungeon && popOf(s, site.dungeon, now).once ? defenceRows(s, site.dungeon, w) : [], defH = defRows.length ? defenceHeight(defRows) : 0;      // the Defences block, once the dungeon has been settled
     const picks = []; let across = 10, down = 0;
     for (const q of who || []) { const label = `${q.name} (${powerOf(q)})`, lw = textWidth(label) + 8; if (across + lw > w - 8) { across = 10; down++; } picks.push([q, label, across, down]); across += lw + 3; }
     const whoH = who ? 13 + (down + 1) * 15 + after.length * 10 + 3 : 0;
-    const lvH = levels ? 17 : 0, h = 26 + lines.length * 10 + lvH + whoH + (buttons.length ? 20 : 4), x = site.id === 'pot' ? W - w - 10 : Math.round((W - w) / 2), y = H - h - 10;
+    const lvH = levels ? 17 : 0, h = 26 + lines.length * 10 + lvH + whoH + defH + (buttons.length ? 20 : 4), x = site.id === 'pot' ? W - w - 10 : Math.round((W - w) / 2), y = H - h - 10;
     this.panel(x, y, w, h, 'closecard');
     if (who) {
       const wy = y + 24 + lines.length * 10 + lvH; drawText(c, 'Who goes?', x + 10, wy, '#3d2c22', 1, false);
@@ -1032,6 +1037,7 @@ class TownHud extends Hud {
       drawText(c, l[0], x + 18, y + 22 + i * 10, '#3d2c22', 1, false); drawText(c, l[1], x + 146 - textWidth(l[1]), y + 22 + i * 10, l[1] === 'built' ? '#3d7a3a' : l[2] && s.gold >= parseInt(l[1], 10) ? '#b8641a' : '#9a8460', 1, false);
       if (l[2]) { const tx = x + 154, ty = y + 21 + i * 10, tw = textWidth('Show'), hot = this.mouse.x >= tx - 2 && this.mouse.x < tx + tw + 2 && this.mouse.y >= ty && this.mouse.y < ty + 10; drawText(c, 'Show', tx, ty + 1, hot ? '#e0702a' : '#7a5a3a', 1, false); c.fillStyle = hot ? '#e0702a' : '#b9a67e'; c.fillRect(tx, ty + 9, tw, 1); this.buttons.push({ id: l[2], x: tx - 2, y: ty, w: tw + 4, h: 10 }); }
     });
+    if (defH) drawDefences(this, c, s, site.dungeon, x, y + h - (buttons.length ? 20 : 4) - defH, w, defRows);
     let bx = x + 10;
     for (const [id, label] of buttons) bx += this.button(id, label, bx, y + h - 19, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' }) + 5;
     this.buttons.push({ id: 'nothing', x, y, w, h });
@@ -1123,6 +1129,7 @@ async function press(hit) {
   else if (what === 'poster') hud.posterAt = (hud.posterAt || 0) + Number(a);
   else if (what === 'closecard') chosen = null;
   else if (what === 'repeat') { const h = state.heroes.find((q) => q.id === Number(a)); desk.repeat(Number(a), h.repeat ? null : (h.last ? h.last.levelId : 1)); }
+  else if (what === 'defend') { if (await desk.act('defend', a, Number(b))) sfx(a === 'dismiss' ? 'thud' : 'chime'); }
   else if (what === 'awayok') desk.awaySeen();
   else if (what === 'notify') desk.setting('notify', a === 'yes');
   else if (what === 'mute') { setMuted(!isMuted()); desk.setting('muted', isMuted()); }
@@ -1280,8 +1287,26 @@ window.__frameRun = (el, rec) => {
 if (desk.setViewer) desk.setViewer(openFrame);
 if (params.has('frame')) { const r = state.runs[0]; if (r) { if (params.get('frame') === 'min') { minis.set(r.id, {}); layout(); } else openFrame(r.id, params.get('frame')); } }       // testing aid: float, dock, max or min
 
+// Guards, hired for a dungeon: two sprites standing at its gate (spots from town.setDefences; the rules are in game/defences.js)
+const defsNow = () => Object.fromEntries(Object.keys(DUNGEONS).map((id) => { const d = defOf(state, id), p = popOf(state, id, Date.now()); return [id, { gate: d.gate, fort: d.fort, tower: d.tower, traps: d.traps, guards: !!d.guards && p.guarded, warn: p.warn }]; }));
+function mindGuards() {
+  town.setDefences(defsNow());
+  for (const site of town.sites) {
+    if (!site.dungeon) continue;
+    const have = guardsAt.get(site.dungeon) || [], want = site.guardSpots;
+    if (have.length && (!want || have.spots !== want)) { for (const g of have) { scene.remove(g.sprite.group, g.shadow); guardsAll.splice(guardsAll.indexOf(g), 1); } guardsAt.delete(site.dungeon); have.length = 0; }
+    if (want && !guardsAt.has(site.dungeon)) {
+      const list = want.map(([x, y, z], i) => {
+        const sprite = new PixelSprite('folk_captain', { glow: 2.4 }), shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.8), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.55 }));
+        sprite.group.position.set(x, y + 0.02, z); sprite.group.rotation.set(-0.3, yaw, 0, 'YXZ'); sprite.clock = Math.random() * 2; sprite.face(i ? -1 : 1, true); sprite.setLight(town.spriteLight(x, 0.9, z, [0, 0, 0])); shadow.rotation.x = -Math.PI / 2; shadow.position.set(x, y + 0.04, z); scene.add(sprite.group, shadow);
+        const g = { sprite, shadow }; guardsAll.push(g); return g;
+      });
+      list.spots = want; guardsAt.set(site.dungeon, list);
+    }
+  }
+}
 const quiet = () => Object.keys(DUNGEONS).filter((id) => popOf(state, id, Date.now()).settled);      // settled dungeons
-const settled = () => { town.setSettled(quiet()); town.setBuilt(state.built); town.setFound(state.found, state.quests.done); for (const f of folk) f.sprite.group.visible = f.shadow.visible = here(f); };
+const settled = () => { town.setSettled(quiet()); town.setBuilt(state.built); town.setFound(state.found, state.quests.done); mindGuards(); for (const f of folk) f.sprite.group.visible = f.shadow.visible = here(f); };
 desk.onChange((s) => {
   for (const h of s.heroes) { const was = state.heroes.find((q) => q.id === h.id), a = actors.get(h.id); if (h.treat && h.treat.done && was && was.treat && !was.treat.done && was.treat.at === h.treat.at) { sfx('heal'); if (a && a.shown) sparks.burst(a.sx, 1.4, a.sz, [1.2, 2.4, 0.8], { count: 18, speed: 1.0, up: 1.8, gravity: -0.6, life: 1.1 }); } }      // a treat is over
   state = s; useWords(s.settings); settled(); sync(false); tabs(); });
@@ -1298,7 +1323,7 @@ function frame(now) {
   if (open && turn++ % 4) return;
   if (!open) governor.frame((now - last) / 1000);
   const dt = Math.min(open ? 0.2 : 0.05, (now - last) / 1000); last = now; t += dt;
-  moveActors(dt); moveGoats(dt); glowPlots(t, dt); for (const f of folk) f.sprite.update(dt);
+  moveActors(dt); moveGoats(dt); glowPlots(t, dt); for (const f of folk) f.sprite.update(dt); for (const g of guardsAll) g.sprite.update(dt);
   smoke -= dt;
   if (Math.random() < dt * 1.6 && place !== 'inside') { const s = town.sites.filter((q) => q.secret && !foundIt(q.secret)); if (s.length) { const q = s[Math.floor(Math.random() * s.length)]; sparks.burst(q.at.x + (Math.random() - 0.5) * 5, 3.4, q.at.z + (Math.random() - 0.5) * 5, [2.2, 2.0, 1.0], { count: 3, speed: 0.4, up: 0.8, gravity: -0.3, life: 1.6, spread: 0.6 }); } }      // now and then something glints behind the trees
   if (smoke <= 0 && area === 2) { const k = town.hills.chimney; sparks.burst(k.x, k.y, k.z, [0.6, 0.42, 0.34], { count: 1, speed: 0.25, up: 1.0, gravity: -0.35, life: 3.2, spread: 0.2, size: 3 }); }
@@ -1308,7 +1333,7 @@ function frame(now) {
   town.update(t, dt, renderer.domElement.height, FOV); inside.update(t, dt);
   fade = Math.max(0, fade - dt * 2.5);
   lens.render(scene, camera, (place === 'inside' ? 0.5 : 0.52) - (upright() ? LOWER : 0), place === 'inside' ? 0.24 : 0.15 + Math.max(0, 1 - zoom) * 0.75);
-  town.setGold(state.gold); if ((window.__frames || 0) % 600 === 0) town.setSettled(quiet());      // monsters creep back in over time
+  town.setGold(state.gold); if ((window.__frames || 0) % 600 === 0) { town.setSettled(quiet()); mindGuards(); }      // monsters creep back in over time
   hud.drawTown(dt, { state, now: Date.now(), chosen, hover, muted: isMuted(), pot: state.gold });
   window.__frames = (window.__frames || 0) + 1; if (window.__frames === 2) ready();
 }

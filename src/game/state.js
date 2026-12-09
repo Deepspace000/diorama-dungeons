@@ -14,6 +14,7 @@ import { GOAT, GRAZE, freshGoats, allGoats, goatOf, goatGoes } from './goats.js'
 import { WEAPONS, PACKS, KIT, POTION, draughtOf, roman, STYLES, CAST, NAMES, KIN, DRUNK, KNOW_AT, SKILLS, WORN, TONICS, kitCap, kitOf, gearOf } from '../sim/gear.js';
 import { MOBS, HARD } from '../sim/run.js';
 import { QUESTS, QUESTS_AT_ONCE, ASK_AGAIN, PLACES_HIDDEN, askOf, payOf, questsFor } from './quests.js';
+import { DEF, defOf, span, overrunIn, priceOf, wageOf, TRAP, WARN_HOURS } from './defences.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, TEAS, UPGRADES, findsWorth, describe, levelOf, upgradeOf, lacking, some, spend } from './buildings.js';
 
 export const HIRE_COST = 240;              // a typical price; each poster names its own
@@ -27,10 +28,11 @@ export const AWAY_CAP = 8 * 3600;            // runs make at most this many seco
 export const CREEP = { perLevel: 8, overrun: 0.25 };
 export const creepHours = (id) => CREEP.perLevel * ((DUNGEONS[id] || {}).level || 1);
 export function popOf(game, id, now) {
-  const max = (DUNGEONS[id] || {}).pop || 100, p = (game.pop || {})[id];
-  if (!p) return { n: max, left: max, max, settled: false, once: false, hours: creepHours(id) };
-  const n = Math.min(max, p.n + max * Math.max(0, now - p.at) / (creepHours(id) * 3600e3)), settled = !!p.settled && n < max * CREEP.overrun;
-  return { n, left: Math.floor(n), max, settled, back: settled ? Math.floor(n) : 0, overrunAt: Math.ceil(max * CREEP.overrun), hours: creepHours(id), once: !!p.once };
+  const max = (DUNGEONS[id] || {}).pop || 100, p = (game.pop || {})[id], hours = creepHours(id), tower = defOf(game, id).tower;
+  if (!p) return { n: max, left: max, max, settled: false, once: false, hours, tower, eta: Infinity, warn: false, guarded: false };
+  const r = span(game, id, p, now, max, hours), n = r.n, settled = !!p.settled && n < max * CREEP.overrun, overrunAt = Math.ceil(max * CREEP.overrun);      // defences.js: gate, fortifications, traps and guards change the pace
+  const eta = settled ? overrunIn(game, id, n, max, hours, overrunAt) : Infinity;
+  return { n, left: Math.floor(n), max, settled, back: settled ? Math.floor(n) : 0, overrunAt, hours, once: !!p.once, tower, eta, warn: tower && settled && eta <= WARN_HOURS, guarded: r.guarded };
 }
 export const AWAY_PAY = 0.5;                 // and a run that ends while it is closed brings home only this share of its gold
 const PATCH_UP = 90;                         // seconds of bandaging after being carried home
@@ -181,7 +183,7 @@ export function summarise(done) {
 export class Game {
   constructor(save, now) {
     const s = save && save.version === 2 ? save : Game.fromOldSave(save);
-    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {} }, s); this.goats = allGoats(this.goats);
+    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {}, defs: {} }, s); this.goats = allGoats(this.goats);
     this.sims = new Map();                   // run id → the worked-out run so far (not saved)
     for (const h of this.heroes) Game.fit(h, now);
     if (!this.offers) this.offers = [];
@@ -322,6 +324,7 @@ export class Game {
       g.with = args[1] || null; return true;
     }
     if (what === 'quest') return this.quest(args[0], args[1], args[2], now);
+    if (what === 'defend') return this.defend(args[0], Number(args[1]), now);
     if (what === 'explore') {                           // somebody has looked behind the trees
       const P = PLACES_HIDDEN[args[0]]; if (!P || this.found.includes(args[0])) return false;
       this.found.push(args[0]); this.gold += P.gold || 0; this.gems += P.gems || 0; for (const [k, v] of Object.entries(P.finds || {})) this.materials[k] = (this.materials[k] || 0) + v;
@@ -460,6 +463,27 @@ export class Game {
     }
     return sim;
   }
+  // ── defences (rules in game/defences.js) ──
+  // Bring a dungeon's defences up to a moment: pay the guards for the time that has gone (they leave if the pot runs dry),
+  // take the gold the traps made, and store the monsters as they stand now, so a later change starts a fresh stretch.
+  mind(id, now) {
+    const p = this.pop[id], d = (this.defs || {})[id]; if (!p || !d) return;
+    const at = Math.max(now, p.at), r = span(this, id, p, at, DUNGEONS[id].pop, creepHours(id));
+    if (d.guards) { d.owe = (d.owe || 0) + r.wage; const due = Math.min(this.gold, Math.floor(d.owe)); this.gold -= due; d.owe -= due; if (r.quit) { d.guards = null; d.left = r.quit; d.owe = 0; } }
+    if (r.gold) { d.coin = (d.coin || 0) + r.gold; const whole = Math.floor(d.coin); this.gold += whole; d.coin -= whole; }
+    this.pop[id] = { ...p, n: r.n, at };
+  }
+  mindAll(now) { for (const id of Object.keys(this.defs || {})) { const d = this.defs[id]; if (d.guards || d.traps) this.mind(id, now); } }
+  // defend: (kind, dungeon) buy it for a dungeon that has been settled: tower, gate, fort, trap, guards (hire), dismiss (guards go)
+  defend(kind, id, now) {
+    const L = DUNGEONS[id], p = this.pop[id]; if (!L || !p || !p.once) return false;
+    this.defs ||= {}; const d = this.defs[id] ||= {}; this.mind(id, now); const have = defOf(this, id);
+    if (kind === 'dismiss') { if (!have.guards) return false; d.guards = null; d.owe = 0; return true; }
+    if (kind === 'guards') { if (have.guards || this.gold < wageOf(id)) return false; d.guards = { since: now }; d.left = 0; return true; }
+    const cost = DEF[kind] && kind !== 'guards' ? priceOf(kind, id) : 0;
+    if (!cost || this.gold < cost || (kind === 'tower' && have.tower) || (kind === 'gate' && have.gate) || (kind === 'fort' && (have.fort || !have.gate)) || (kind === 'trap' && have.traps >= TRAP.max)) return false;
+    this.gold -= cost; if (kind === 'trap') d.traps = have.traps + 1; else d[kind] = 1; return true;
+  }
   // Bring every run, and everyone at the tavern, up to the present. Returns the runs that finished since last time.
   advance(now) {
     for (const g of this.goats) { if (!this.runs.some((r) => (r.goats || []).some((q) => q.id === g.id))) g.health = Math.min(1, (g.health ?? 1) + GRAZE.perMin * Math.max(0, now - (g.grazed ?? now)) / 60000); g.grazed = now; }      // grazing
@@ -477,6 +501,7 @@ export class Game {
       }
       for (const hero of this.heroes) if (this.settle(hero, now)) again = true;
     }
+    this.mindAll(now);                 // wages and traps, also for the time the game was closed
     this.lastSeen = now;
     return done;
   }
@@ -566,7 +591,7 @@ export class Game {
     this.fame += fame;
     for (const r of result.goats || []) { const g = this.goats.find((q) => q.id === r.id); if (g) { g.fed = Math.max(0, g.fed - GOAT.trip - (r.out ? GOAT.hurt : 0)); g.health = r.out ? GRAZE.home : r.health; g.grazed = at; } }      // hungry work, and they come home as hurt as they were
     this.runs = this.runs.filter((r) => r.id !== rec.id); this.sims.delete(rec.id);
-    const was = popOf(this, L, at), left = Math.max(0, was.n - (result.kills || 0)), settledNow = !was.settled && left <= 0;      // fewer monsters live there now
+    this.mind(L, at); const was = popOf(this, L, at), left = Math.max(0, was.n - (result.kills || 0)), settledNow = !was.settled && left <= 0;      // fewer monsters live there now
     this.pop[L] = { n: left, at, settled: was.settled || settledNow, ...(was.once || settledNow ? { once: true } : {}) };
     if (this.closed && at > this.closed.from && at <= this.closed.to) { result.loot.gold = Math.floor(result.loot.gold * AWAY_PAY); result.halfPay = true; }      // nobody was watching: half pay
     const there = crew.filter(Boolean).length || 1, each = Math.floor(result.loot.gold / there);

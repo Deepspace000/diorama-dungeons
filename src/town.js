@@ -10,6 +10,7 @@ import { bevelBoxTris, takesBakedLight } from './world.js';
 import { PixelSprite } from './sprite.js';
 import { BUILDINGS, PLOTS } from './game/buildings.js';
 import { buildHills, FIELD } from './hills.js';
+import { defenceMark } from './defmark.js';
 import { CROPS, SOIL, plant, scarecrow, cottage, garden, tools, well, windmill, sails, SAILS, barn, hives, HIDDEN } from './country.js';
 
 export const YAW = Math.PI / 4;              // the camera looks along the diagonal of the island
@@ -192,7 +193,7 @@ function settledMark(root, site, kind, glow, extra = []) {
       put('leaves_pale', a, y - 0.12, b, 0.26, 0.24, 0.05, glowy(c)); put('leaves_pale', a, y - 0.29, b, 0.15, 0.12, 0.05, glowy(c)); put('leaves_pale', a, y - 0.39, b, 0.05, 0.08, 0.05, glowy(c));
     }
   }
-  const mark = new THREE.Group(); B.build(mark, { [lampMat]: { emissive: new THREE.Color(0xffb050), emissiveIntensity: 3.0 } }); root.add(mark); return mark;
+  const mark = new THREE.Group(); mark.userData.dress = true; B.build(mark, { [lampMat]: { emissive: new THREE.Color(0xffb050), emissiveIntensity: 3.0 } }); root.add(mark); return mark;
 }
 
 export function buildTown() {
@@ -471,7 +472,7 @@ export function buildTown() {
   };
   const roomFor = (x, z, r) => land(Math.floor(x), Math.floor(z)) && edge(Math.floor(x), Math.floor(z)) >= 1 && !nearTrail(x, z, r) && !inTavern(x, z, 1.4) && !inPlot(x, z, 0.6) && !yardAt(x, z, 0.4) && !secretAt(x, z, 0.9) && !laneCells.has(key(Math.floor(x), Math.floor(z))) && (out(x, z) < FIELDS[0] - 1 || out(x, z) > FIELDS[1] + 1.6) && !rockAt(Math.floor(x), Math.floor(z))
     && !ponds.some((p) => within(p, x, z, 0.5)) && Math.hypot(x - fire.x, z - fire.z) > 3.4 && Math.hypot(x - hub[0], z - hub[1]) > 2.6
-    && !field.some((f) => Math.abs(x - f.x - 0.5) < 1.6 && z > f.z + 1 && z < f.z + 5) && !(Math.abs(z - hollow.z - 0.5) < 1.8 && x > hollow.x && x < hollow.x + 4);
+    && !field.some((f) => Math.abs(x - f.x - 0.5) < 6.2 && z > f.z + 1 && z < f.z + 11) && !(Math.abs(z - hollow.z - 0.5) < 6.2 && x > hollow.x && x < hollow.x + 11);      // room in front of each mouth for its flowers and defences
   const trunks = [];
   for (let tries = 0; tries < 26000 && trunks.length < 620; tries++) {
     const x = X0 + 1.5 + rand() * (W - 3), z = Z0 + 1.5 + rand() * (D - 3), s = 0.7 + rand() * 0.6;
@@ -676,6 +677,22 @@ export function buildTown() {
         if (!site.dungeon) continue;
         if (!site.flag && want.has(site.dungeon)) site.flag = settledMark(group, site, site.id === 'cave' ? 'hollow' : site.area === 2 ? 'hills' : 'town', site.id === 'cave' ? '#2dffc8' : (field.find((f) => f.dungeon === site.dungeon) || FIELD.find((f) => f.dungeon === site.dungeon) || {}).glow, (FIELD.find((f) => f.dungeon === site.dungeon) || {}).leaf ? [FIELD.find((f) => f.dungeon === site.dungeon).other, ...FIELD.find((f) => f.dungeon === site.dungeon).leaf] : []);
         if (site.flag && site.flag.visible !== want.has(site.dungeon)) { site.flag.visible = want.has(site.dungeon); changed = true; }
+      }
+      if (changed) sun.shadow.needsUpdate = true;
+    },
+    // what has been put up to keep monsters out (defmark.js): by dungeon, { gate, fort, tower, traps, guards, warn }. Rebuilt only when something new is bought.
+    setDefences(map = {}) {
+      let changed = false;
+      for (const site of this.sites) {
+        if (!site.dungeon) continue;
+        const h = map[site.dungeon] || {}, any = h.gate || h.tower || h.traps || h.guards, key = any ? [h.gate, h.fort, h.tower, h.traps, !!h.guards].join() : '';
+        if (site.defKey !== key) {
+          if (site.def) { group.remove(site.def); site.def.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); site.def = null; }
+          site.defKey = key; changed = true;
+          if (any) { const f = field.find((q) => q.dungeon === site.dungeon) || FIELD.find((q) => q.dungeon === site.dungeon) || {}; site.def = defenceMark(group, site, site.id === 'cave' ? 'hollow' : site.area === 2 ? 'hills' : 'town', h, site.id === 'cave' ? '#2dffc8' : f.glow, site.area === 2 ? f.ground : null); }
+        }
+        site.guardSpots = site.def && h.guards ? site.def.userData.spots : null;
+        if (site.def && site.def.userData.beacon.visible !== !!h.warn) { site.def.userData.beacon.visible = !!h.warn; changed = true; }
       }
       if (changed) sun.shadow.needsUpdate = true;
     },
