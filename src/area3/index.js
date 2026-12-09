@@ -3,8 +3,9 @@
 import d12 from './d12.js';
 import d13 from './d13.js';
 import d14 from './d14.js';
+import d15 from './d15.js';
 
-export const MODULES = [d12, d13, d14];
+export const MODULES = [d12, d13, d14, d15];
 // the island's mouths, in the order of the dungeons: what each is called and meant to look like, whether or not its dungeon is built yet
 export const SLOTS = {
   12: { name: 'The Glass Cathedral', hint: 'white marble and stained glass: cathedrals, atriums, fountain courts' },

@@ -25,6 +25,7 @@ export function plan3(args) {
     else if (f.kind === 'altar') { addLight(new THREE.Color(0xffd080), f.x + 0.5, f.y + 1.2, 0.2, 6, 7); }
     else if (f.kind === 'gaudiPillar') { n++; addLight(col(n), f.x + 0.5, f.y + 1.6, 0.8, 3.5, 6); }
     else if (f.kind === 'water' && !f.deep) addLight(new THREE.Color(A.water || 0x8ad8ff), (f.x + f.x1 + 1) / 2, f.y + 1.1, 0.4, 3, 7);
+    else if (A.lights && A.lights[f.kind]) A.lights[f.kind](f, { addLight, halos, THREE, dice });           // a dungeon's own kinds of scenery (see d15.js)
   }
 
   const draw = (tools) => {
@@ -162,6 +163,7 @@ export function plan3(args) {
         for (let X = f.x + 4; X < f.x1 - 2; X += 9) { const Y = f.y; B(wood, 0.07, 2.4, 0.07, X + 0.5, Y + 1.2, -0.9); B(cloth, 0.8, 0.45, px(1), X + 0.9, Y + 2.1, -0.9); }
       }
     }
+    if (A.draw) A.draw(feats, { THREE, tools, dice, grounds, ceilings, plain, lit, B, seg, cyl });         // a dungeon's own kinds of scenery (see d15.js)
   };
   draw.taken = base.taken;
   return draw;
