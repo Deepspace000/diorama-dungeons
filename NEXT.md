@@ -210,7 +210,7 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
-## Not released yet: dialogue that makes sense
+## Version 0.0.21: dialogue that makes sense
 
 The user went through 106 doubtful lines (`dialogue-check.html`); their answers are in. `misplaced` in `src/sim/barks.js` keeps talk of the hollow, caves and slimes to the dungeons that have them. The user chose to LEAVE: the way orcs, goblins and the restless dead change borrowed lines, dungeon lines said in town, and the leader speaking when a feather saves somebody else.
 
