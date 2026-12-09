@@ -13,7 +13,7 @@ const SPARK = {            // spark colours; values above 1 glow
   beetle: [0.5, 0.8, 1.6], sporeling: [1.7, 0.5, 1.3], bossBeetle: [0.5, 0.8, 1.6], bossBat: [1.1, 0.5, 1.7], bossSpider: [1.2, 0.3, 0.9], bossSpore: [1.7, 0.5, 1.3],
   white: [2.2, 2.0, 1.6], gold: [2.4, 1.7, 0.4], dust: [0.5, 0.48, 0.56], stone: [0.42, 0.4, 0.5], heal: [0.5, 2.2, 2.0], web: [1.5, 1.5, 1.7], moth: [2.4, 2.2, 1.0],
   wasp: [2.0, 1.4, 0.4], frog: [0.5, 1.3, 2.0], crab: [2.0, 0.8, 0.6], mimic: [1.6, 1.0, 0.4], salamander: [0.6, 0.8, 2.0], wisp: [2.2, 2.0, 1.0], golem: [1.6, 1.3, 0.5],
-  bossWasp: [2.2, 0.8, 1.1], bossFrog: [0.5, 1.3, 2.0], bossCrab: [2.0, 0.8, 0.6], bossSalamander: [2.2, 1.0, 0.4], bossWisp: [2.2, 2.0, 1.0], bossGolem: [1.6, 1.3, 0.5],
+  bossWasp: [2.2, 0.8, 1.1], bossFrog: [0.5, 1.3, 2.0], bossCrab: [2.0, 0.8, 0.6], bossSalamander: [2.2, 1.0, 0.4], bossWisp: [2.2, 2.0, 1.0], bossGolem: [1.6, 1.3, 0.5], bossGarnet: [2.4, 0.5, 0.7],
   fire: [2.6, 1.1, 0.3], water: [0.5, 1.6, 2.2], steel: [1.8, 1.8, 2.2],
   spores: [0.7, 1.6, 0.5], teal: [0.4, 2.0, 1.6], cyan: [0.6, 1.6, 2.4],
 };

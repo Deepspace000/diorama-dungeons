@@ -25,6 +25,9 @@ export function plan3(args) {
     else if (f.kind === 'altar') { addLight(new THREE.Color(0xffd080), f.x + 0.5, f.y + 1.2, 0.2, 6, 7); }
     else if (f.kind === 'gaudiPillar') { n++; addLight(col(n), f.x + 0.5, f.y + 1.6, 0.8, 3.5, 6); }
     else if (f.kind === 'water' && !f.deep) addLight(new THREE.Color(A.water || 0x8ad8ff), (f.x + f.x1 + 1) / 2, f.y + 1.1, 0.4, 3, 7);
+    // the Garnet Citadel (d16.js): braziers on the floor and slits of cold moonlight
+    else if (f.kind === 'brazier') { addLight(new THREE.Color(A.candle || 0xffb060), f.x + 0.5, f.y + 1.5, 0.5, 8, 9); halos.push({ color: 'gold', x: f.x + 0.5, y: f.y + 1.3, z: 0.2, size: 2.6 }); }
+    else if (f.kind === 'moonslit') { addLight(new THREE.Color(0x8ab4ff), f.x + 0.5, f.y + f.tall / 2, 0.4, 9, 9); halos.push({ color: new THREE.Color(0x9ac0ff), x: f.x + 0.5, y: f.y + f.tall / 2, z: -1.2, size: 2.2 }); }
   }
 
   const draw = (tools) => {
@@ -160,6 +163,14 @@ export function plan3(args) {
         const w = f.x1 - f.x + 1; for (const [z, hh, yy] of [[0.7, 1.6, 0.9], [-0.4, 2.4, 1.6], [0.2, 1.2, 0.2]]) add(fog, new THREE.PlaneGeometry(w, hh), f.x + w / 2, f.y + yy, z);
       } else if (f.kind === 'rampart') {
         for (let X = f.x + 4; X < f.x1 - 2; X += 9) { const Y = f.y; B(wood, 0.07, 2.4, 0.07, X + 0.5, Y + 1.2, -0.9); B(cloth, 0.8, 0.45, px(1), X + 0.9, Y + 2.1, -0.9); }
+      // the Garnet Citadel (d16.js): a brazier, a long ruby banner, a slit of moonlight
+      } else if (f.kind === 'brazier') {
+        const cx = f.x + 0.5; B(gold, 0.1, 0.9, 0.1, cx - 0.22, f.y + 0.45, 0.4); B(gold, 0.1, 0.9, 0.1, cx + 0.22, f.y + 0.45, 0.4); cyl(gold, 0.16, 0.34, 0.32, cx, f.y + 0.85, 0.4); B(flame, 0.34, 0.42, 0.3, cx, f.y + 1.4, 0.4, E(0, 0.7, 0));
+      } else if (f.kind === 'rubybanner') {
+        const cx = f.x + 0.5, drop = f.drop || 4, ruby = plain(0x9c1a36, { side: THREE.DoubleSide, emissive: 0x2a0610, emissiveIntensity: 0.5 });
+        B(gold, 1.5, 0.1, 0.12, cx, f.y + 0.95, -1.3); B(ruby, 1.2, drop, 0.04, cx, f.y + 0.9 - drop / 2, -1.28); B(gold, 1.2, 0.12, 0.05, cx, f.y + 0.9 - drop, -1.26); B(gold, 0.18, drop * 0.55, 0.05, cx, f.y + 0.9 - drop * 0.45, -1.25); B(flame, 0.5, 0.5, 0.05, cx, f.y + 0.9 - drop * 0.3, -1.24, E(0, 0, Math.PI / 4));
+      } else if (f.kind === 'moonslit') {
+        const cx = f.x + 0.5, tall = f.tall || 4, moon = lit(0xa8c4ff, 1.5); B(lead, 1.1, tall + 0.3, 0.14, cx, f.y + tall / 2, -1.3); B(moon, 0.6, tall, 0.14, cx, f.y + tall / 2, -1.27); B(lead, 0.6, 0.08, 0.16, cx, f.y + tall * 0.55, -1.26);
       }
     }
   };

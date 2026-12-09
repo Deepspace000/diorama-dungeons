@@ -1,8 +1,9 @@
 // Area three, the high crags: dungeons 12 to 16. Each is a module with a default export { dungeon, theme, mouth }.
 // To add one, import it and put it in the list. Nothing else outside the module has to change (see README.md).
 import d12 from './d12.js';
+import d16 from './d16.js';
 
-export const MODULES = [d12];
+export const MODULES = [d12, d16];
 // the island's mouths, in the order of the dungeons: what each is called and meant to look like, whether or not its dungeon is built yet
 export const SLOTS = {
   12: { name: 'The Glass Cathedral', hint: 'white marble and stained glass: cathedrals, atriums, fountain courts' },

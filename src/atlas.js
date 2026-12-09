@@ -32,6 +32,7 @@ export const CREATURES = {
   bossSalamander: ['The Kilnmother', 'Boss of Orange Kilns. Spits fire; calls salamanders at half health.'],
   bossWisp: ['The Pale Lamp', 'Boss of Lilac Vaults. Can only be hit while it is bright; calls wisps at half health.'],
   bossGolem: ['The Keep Warden', 'Boss of Citrine Keep. Pounds the floor with both fists.'],
+  bossGarnet: ['The Garnet King', 'Boss of the Garnet Citadel. A crowned giant in red armour; slams the floor with both fists.'],
 };
 const MARK = {        // colours on the maps
   rock: '#1d1833', air: '#5d568a', step: '#8f88b8', ladder: '#c79a5a', crack: '#ff8a3a',

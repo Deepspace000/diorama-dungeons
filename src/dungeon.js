@@ -64,7 +64,7 @@ if (level.area === 3) { camera.far = 520; camera.updateProjectionMatrix(); }    
 // testing aids: ?floor=N starts the run on floor N, ?cam=x,y holds the camera there
 const showOnly = null, holdCam = params.has('cam') ? params.get('cam').split(',').map(Number) : null;
 await loadSprites([...Array.from({ length: LOOKS }, (_, i) => (i ? 'hero' + (i + 1) : 'hero')), ...GOATS.map((g) => g.coat), 'slime', 'slimelet', 'bat', 'spider', 'boss', 'beetle', 'sporeling', 'bossBeetle', 'bossBat', 'bossSpider', 'bossSpore',
-  ...(level.area >= 2 ? ['wasp', 'frog', 'crab', 'mimic', 'salamander', 'wisp', 'golem', 'bossWasp', 'bossFrog', 'bossCrab', 'bossSalamander', 'bossWisp', 'bossGolem', 'jet', 'blade', 'boulder', 'dart', 'ember', 'brickbat'] : []),
+  ...(level.area >= 2 ? ['wasp', 'frog', 'crab', 'mimic', 'salamander', 'wisp', 'golem', 'bossWasp', 'bossFrog', 'bossCrab', 'bossSalamander', 'bossWisp', 'bossGolem', ...(level.area === 3 ? ['bossGarnet'] : []), 'jet', 'blade', 'boulder', 'dart', 'ember', 'brickbat'] : []),
   'chest', 'cocoon', 'spring', 'slash', 'glowcap', 'vein', 'fire', 'folk_brother']);
 await loadGoods();
 const lens = new Lens(renderer), governor = new Governor(renderer, lens);
