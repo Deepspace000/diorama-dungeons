@@ -100,7 +100,7 @@ const MIX = ['golem', 'salamander', 'mimic', 'wisp', 'crab', 'golem', 'wasp', 'm
 
 export default {
   dungeon: {
-    id: 16, area: 3, level: 6, name: 'The Garnet Citadel', dangers: ['trap', 'fall', 'fire'], goldStack: 360, walk: 70, par: 3600, clearXp: 220, power: [26, 34], pop: 6200, armour: 5, tough: 2.4, theme: 'garnet',
+    id: 16, area: 3, level: 6, name: 'The Garnet Citadel', dangers: ['trap', 'fall', 'fire'], goldStack: 360, walk: 70, par: 3600, clearXp: 220, power: [26, 34], pop: 6200, armour: 5, tough: 2.92, theme: 'garnet',
     blurb: 'A fortress of dark red granite buried deep under the crags. Wall walks, towers with long stairs, huge ravines crossed by rope bridges, a great hall with a ruby window, and the throne hall of the Garnet King at the bottom.',
     build: () => FLOORS.map((F, i) => { try { return makeCastle({
       seed: 16200 + i * 997, legs: F.legs, rooms: ROOMS, traps: ['spikes', 'dart', 'blade', 'rock', 'flame'], pit: i % 2 ? 'spikes' : 'embers', widest: 170, tallest: 125,
