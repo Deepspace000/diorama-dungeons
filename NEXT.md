@@ -210,6 +210,10 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
+## Version 0.0.17: the loading screen everywhere
+
+`src/loading.js` now starts the town and dungeon pages as well as the title page. Test windows open off the screen and silent. The cover is made by `tools/make-cover.py` from a photograph of the real game.
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.
