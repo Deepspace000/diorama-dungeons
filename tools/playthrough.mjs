@@ -1,7 +1,7 @@
 // Plays the whole game from the start with a simple, sensible player, and prints when each thing was reached.
 // Times are hours of the game's own clock with somebody there to send people out at once.
 //   node tools/playthrough.mjs [adventurers 1-5] [hours] [seed] [late]      late: hidden places are only explored after 3 hours
-import { Game, shopList, hardestOpen } from '../src/game/state.js';
+import { Game, shopList, hardestOpen, popOf } from '../src/game/state.js';
 import { BUILDINGS, UPGRADES, MATERIAL_PRICE, FOUND_AT, upgradeOf } from '../src/game/buildings.js';
 import { GIVERS, QUESTS, PLACES_HIDDEN, askOf } from '../src/game/quests.js';
 import { WORN, WEAPONS, TIERS } from '../src/sim/gear.js';
@@ -54,12 +54,14 @@ while (now - T0 < hours * 3600e3) {
     if (hero.health < 0.75 || hero.morale < 45) { if (!(hero.health < 0.75 && g.act('treat', [hero.id, 'meal'], now))) g.act('treat', [hero.id, 'rest'], now); continue; }
     const p = g.power(hero); let pick = null;
     const busy = new Set(g.runs.map((r) => r.levelId));
-    for (const d of Object.values(DUNGEONS)) for (let h = 0; h <= hardestOpen(g.clears[d.id]); h++) {
-      const [lo, hi] = ratedOf(d, h); if (p < (lo + hi) / 2) continue;
+    let easy = null;                                      // if nothing is comfortable, the easiest place that is not hopeless
+    for (const d of Object.values(DUNGEONS)) for (let h = 0; h <= hardestOpen(g.clears[d.id], g); h++) {
+      if (popOf(g, d.id, now).settled) continue;
+      const [lo, hi] = ratedOf(d, h); if (p >= lo && (!easy || hi < easy.hi)) easy = { id: d.id, h, hi }; if (p < (lo + hi) / 2) continue;
       const fresh = !g.clears[d.id] || !g.clears[d.id].count || (g.clears[d.id].hard || 0) < h, job = g.quests.active.some((e) => QUESTS[e.id].level === d.id && e.got < QUESTS[e.id].n);
       const score = hi * (busy.has(d.id) ? 0.5 : 1) + (fresh ? 12 : 0) + (job && !busy.has(d.id) ? 15 : 0) + (holds.has(d.id) && !busy.has(d.id) ? 25 : 0); if (!pick || score > pick.score) pick = { id: d.id, h, score };
     }
-    pick = pick || { id: 1, h: 0 }; g.act('hard', [pick.id, pick.h], now); g.send(hero.id, pick.id, now);
+    pick = pick || easy; if (!pick) continue; g.act('hard', [pick.id, pick.h], now); g.send(hero.id, pick.id, now);
   }
   now += 10e3; if ((now - T0) % 3600e3 === 0 && [1, 2, 3, 5, 8, 12, 20].includes((now - T0) / 3600e3)) console.log(at(), `  -- ${tally.gold} gold from dungeons so far, ${g.gold} in the pot`);
 }

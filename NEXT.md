@@ -210,6 +210,22 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
+## Not released yet: monsters run out (step 1 of 4)
+
+The user's design: each dungeon has a population; kills lower it; at none it is settled (flowers, homes, later quests, shops and decorations that lift the town score); monsters creep back unless kept out. Steps: (1) population, settling, creep-back [this]; (2) defences built per dungeon: gate, fortifications, lookout tower, traps, guards on a daily wage; (3) monster hunter shop: eradication pellets, nets, cages (caught monsters sell for more); (4) decorations, town score, quests and shops in settled dungeons. The user chose creeping back over rent: earning comes from new dungeons and clearing reinfested ones.
+
+- `pop:` in `src/levels.js`: about 40 trips' worth of kills (Glowcap Hollow 400). 10 and 20 trips' worth stalled `tools/playthrough.mjs` with three adventurers (no Blacksmith for 11+ hours); 40 keeps the old pace.
+- `popOf(game, id, now)`, `CREEP`, `creepHours` in `src/game/state.js`: monsters creep back linearly, a full dungeon in 8 hours per dungeon level (near ones fastest, so the start never stalls for long); settled until a quarter are back (overrun), then open again. `finish` takes `result.kills` off; `canSend` refuses a settled dungeon, which also ends a standing order. Stored as `game.pop[id] = { n, at, settled }`, sent to the town in the state (`main.js`, `src/webdesk.js`).
+- The dungeon card says how many are left, or that it is settled and when it will be overrun. The away notice names dungeons settled while away. `town.setSettled(ids)` dresses a settled mouth (`settledMark` in `src/town.js`).
+- Runs still spawn their full set of monsters; the last trip may kill more than were left (clamped at 0).
+- Harder settings are locked until every dungeon has been settled at least once (`allSettledOnce`, `hardestOpen(clear, game)`; `pop[id].once`). A setting chosen before counts as Normal (`hardNow` in `send`). The user asked for this.
+- A finished quest is asked for again only after 8 hours (`ASK_AGAIN`, per quest in `quests.back`); new quests still come at once. The user asked for this.
+- Still open: with 3 adventurers `tools/playthrough.mjs` still makes about 200,000 gold from runs on Normal by hour 20 (Painted Hills pay).
+
+## Not released yet: Repeat keeps going after a loss
+
+A loss (or a retreat) no longer switches Repeat off: the adventurer is patched up, rests until fit (spirits back to steady, `MORALE.steady`), and goes out again, whatever their "if it goes badly" plan says. Repeat ends only when called off, or when they cannot be sent. "Try again for" now also has 8 hours, and rests until fit before going back. Code: `onward` and `finish` in `src/game/state.js`; checks in `tools/game-test.mjs`.
+
 ## Not released yet: dearer adventurers
 
 Hiring costs three times what it did: 180 gold, plus 45 for each better skill, plus 210 for each level above the first. Posters already up keep the price they were put up with. In `tools/playthrough.mjs` (3 adventurers) the second is hired at 0.4 hours and the third at 0.8 (were 0.0 and 0.1).

@@ -21,7 +21,7 @@ import { GOATS, GOAT, goatGoes, goatWell } from './game/goats.js';
 import { TAVERN_TALK, HOME_AGAIN, AT_PLACE, THANKS, SAYINGS, TALES } from './game/talk.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import { touch, onPinch } from './touch.js';
-import { Game, questNeeds, moodOf, moodWord, shelfOf, shopsOpen, giveTo, plansFor, planIndex, slotsOf, MORALE, LOOKS, HEALTH, isDrunk, REWARD, rewardWait, hardestOpen } from './game/state.js';
+import { Game, popOf, questNeeds, moodOf, moodWord, shelfOf, shopsOpen, giveTo, plansFor, planIndex, slotsOf, MORALE, LOOKS, HEALTH, isDrunk, REWARD, rewardWait, hardestOpen } from './game/state.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, MATERIAL_PRICE, describe, UPGRADES, FOUND_AT, levelOf, upgradeOf, lacking, some, needsList } from './game/buildings.js';
 import { heroStats, heroPower, partyPower, MOBS, HARD, CROWD, ratedOf } from './sim/run.js';
 import { GIVERS, QUESTS, PLACES_HIDDEN, QUESTS_AT_ONCE, askOf, payOf, taskOf } from './game/quests.js';
@@ -32,6 +32,7 @@ window.addEventListener('unhandledrejection', (e) => console.error('page error:'
 
 const params = new URLSearchParams(location.search);
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), rad = THREE.MathUtils.degToRad;
+const hoursText = (h) => (h >= 1.5 ? `${Math.round(h)} hours` : `${Math.max(1, Math.round(h * 60))} minutes`);
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 // Opened in a plain browser there is no desktop app behind the window, so show a sample town.
@@ -79,7 +80,7 @@ const folk = Object.entries(GIVERS).map(([id, G]) => ({ id: 'folk:' + id, giver:
 const foundIt = (id) => (state.found || []).includes(id), here = (s) => !s.giver || !GIVERS[s.giver].place || foundIt(GIVERS[s.giver].place);
 const sitesNow = () => (place === 'inside' ? inside.sites : [...folk.filter(here), ...town.sites]);
 const nameOf = (s) => (s.secret ? (foundIt(s.secret) ? PLACES_HIDDEN[s.secret].name : 'Something behind the trees') : s.name);
-const hardOf = (L) => (state.hard && state.hard[L]) || 0, ratingOf = (d, many = 1) => ratedOf(d, hardOf(d.id), many);        // how hard a dungeon is set, and what that makes it for so many going together
+const hardOf = (L) => Math.min((state.hard && state.hard[L]) || 0, hardestOpen(state.clears[L], state)), ratingOf = (d, many = 1) => ratedOf(d, hardOf(d.id), many);        // how hard a dungeon is set, and what that makes it for so many going together
 const TIMES = ['', '', 'twice', 'three times', 'four times', 'five times', 'six times'];
 const wantedAt = (L) => state.quests.active.filter((e) => QUESTS[e.id] && QUESTS[e.id].level === L && e.got < QUESTS[e.id].n);
 // The town and the Painted Hills are one picture: going from one to the other slides the view along the road.
@@ -410,7 +411,7 @@ class TownHud extends Hud {
       const rated = site.dungeon && ratingOf(DUNGEONS[site.dungeon]), wanted = site.dungeon && wantedAt(site.dungeon).length > 0, title = (wanted ? '★ ' : '') + nameOf(site);
       const fresh = s.newFaces && (site.id === 'tavern' || site.id === 'board');      // word has got round: there are new posters up
       { const label = rated ? `${title}  ${rated[0]}-${rated[1]}` : title, half = textWidth(label) / 2 + 6; if (sy < 55 + s.heroes.length * 77 && sx - half < 190) sx = Math.round(190 + half); }      // never tucked under the list of adventurers
-      const empty = site.plot && site.building && !(s.built || {})[site.building], can = empty && canBuild(site), hot = can && building() && (site === view.hover || site === view.chosen), low = site.name.toLowerCase();      // an empty plot: what can go there, and for how much
+      const empty = site.plot && site.building && !(s.built || {})[site.building], can = empty && canBuild(site), hot = can && building() && (site === view.hover || site === view.chosen), low = (site.name || '').toLowerCase();      // an empty plot: what can go there, and for how much
       if (can && building()) sy -= 26;
       const text = hot ? `Build ${/^[aeiou]/.test(low) ? 'an' : 'a'} ${low} here?  ${BUILDINGS[site.building].cost} ●` : empty ? `${site.name}  ${BUILDINGS[site.building].cost} ●` : rated ? `${title}  ${rated[0]}-${rated[1]}` : site.id === 'pot' ? `● ${view.pot}` : fresh ? `${site.name}: new faces!` : title, wide = textWidth(text) / 2 + 5;
       for (let n = 0; n < 6; n++) { const hit = tags.find((q) => Math.abs(q.x - sx) < q.wide + wide && Math.abs(q.y - sy) < 14); if (!hit) break; sy = hit.y + (sy >= hit.y ? 14 : -14); }      // never one on top of another
@@ -511,7 +512,7 @@ class TownHud extends Hud {
     else if (view.chosen) this.card(view.chosen, s, now, W, H, view);
     // news from while the game was closed
     if (s.away.length) {
-      const half = s.away.some((a) => a.halfPay), w = 230, h = 44 + s.away.length * 22 + (half ? 12 : 0), x = Math.round((W - w) / 2), yy = Math.round((H - h) / 2) - 10;
+      const half = s.away.some((a) => a.halfPay), quietNow = [...new Set(s.away.flatMap((a) => a.settled || []))], w = 230, h = 44 + s.away.length * 22 + (half ? 12 : 0) + quietNow.length * 12, x = Math.round((W - w) / 2), yy = Math.round((H - h) / 2) - 10;
       this.panel(x, yy, w, h, 'awayok');
       drawText(c, 'While you were away', x + Math.round((w - textWidth('While you were away')) / 2), yy + 10, '#3d2c22', 1, false);
       s.away.forEach((a, i) => {
@@ -520,6 +521,7 @@ class TownHud extends Hud {
         drawText(c, `+${a.gold} ●   +${a.fame} ★` + (a.levelUp ? `   now level ${a.level}!` : '') + (a.failed ? '   limped home' : ''), x + 12, yy + 36 + i * 22, '#7a5a3a', 1, false);
       });
       if (half) drawText(c, 'Half pay while the game was closed', x + 12, yy + 26 + s.away.length * 22, '#9a7a5a', 1, false);
+      quietNow.forEach((name, i) => drawText(c, shorten(`${name} is settled: no monsters left`, w - 24), x + 12, yy + 26 + s.away.length * 22 + (half ? 12 : 0) + i * 12, '#3d7a3a', 1, false));
       this.button('awayok', 'Good', x + Math.round((w - 32) / 2), yy + h - 17, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' });
     } else if (s.settings.notify === null && !(view.chosen && ['sheet', 'shop', 'quests', 'where', 'board'].includes(view.chosen.id)) && s.heroes.length && window.desk && window.desk.state) {
       const w = 222, x = W - w - 8, yy = 26;
@@ -919,7 +921,7 @@ class TownHud extends Hud {
     let gift = null;
     const say = (t, col = ink) => lines.push(...wrapText(t, lines.length < 4 ? tw : w - 20).map((x) => [x, col]));
     if (site.thanked) { say(site.thanked.words); lines.push(['', ink]); say(`You were given: ${site.thanked.got}.`, '#3d7a3a'); if (a.state === 'offer') buttons.push(['talkon', 'Anything else?']); }
-    else if (!q) say(a.state === 'wait' ? `${G.none} (Asks again in ${clock(a.wait / 1000)}.)` : G.none);
+    else if (!q) say(a.state === 'wait' ? `${G.none} (Asks again in ${hoursText(a.wait / 3600e3)}.)` : G.none);
     else {
       const pay = payOf(q, a.again), L = DUNGEONS[q.level], R = ratingOf(L), full = s.quests.active.length >= QUESTS_AT_ONCE; gift = pay.gift;
       say(a.state === 'ready' ? 'You have done it!' : q.ask); while (lines.length < 3) lines.push(['', ink]);
@@ -961,8 +963,11 @@ class TownHud extends Hud {
   card(site, s, now, W, H, view) {
     const c = this.ctx, w = site.id === 'pot' ? 196 : 270, lines = [], buttons = []; let who = null, crew = [], after = [], levels = null;
     if (site.dungeon) {
-      const L = DUNGEONS[site.dungeon], cl = s.clears[site.dungeon], P = ratingOf(L), open = hardestOpen(cl), set = hardOf(L.id), finds = Object.keys(FOUND_AT).filter((k) => FOUND_AT[k].includes(L.id));
+      const L = DUNGEONS[site.dungeon], cl = s.clears[site.dungeon], P = ratingOf(L), open = hardestOpen(cl, s), set = hardOf(L.id), finds = Object.keys(FOUND_AT).filter((k) => FOUND_AT[k].includes(L.id));
       lines.push(...wrapText(L.blurb, w - 20));
+      const pop = popOf(s, site.dungeon, now);
+      if (pop.settled) lines.push(...wrapText(`Settled: no monsters left, so nobody can be sent. Monsters are creeping back: ${pop.back} so far. At ${pop.overrunAt} it is overrun and can be cleared again, in about ${hoursText((pop.overrunAt - pop.n) / pop.max * pop.hours)}.`, w - 20));
+      else lines.push(...wrapText(`Monsters: ${pop.left} of ${pop.max}. Each one beaten is one fewer. At none the dungeon is settled.`, w - 20));
       lines.push(...wrapText(`Rated power ${P[0]} to ${P[1]}. Under ${P[0]} is hopeless.`, w - 20));
       const want = armourFor(L, set), fitted = (h) => ['head', 'hands', 'feet', 'back'].filter((p) => ((WORN[(h.worn || {})[p]] || {}).tier || 0) >= want).length;
       lines.push(...wrapText(`The boss can beat anyone on a bad day. ${TIERS[want].name} armour (${TIERS[want].mark})${want < TIERS.length - 1 ? ' or better' : ''} softens its blows.`, w - 20));
@@ -971,10 +976,12 @@ class TownHud extends Hud {
       if (finds.length) lines.push(...wrapText(`Found here: ${finds.map((k) => (k.endsWith('glass') || k.endsWith('silk') ? k : k + 's')).join(', ')}.`, w - 20));
       for (const e of wantedAt(L.id)) lines.push(...wrapText(`★ Quest: ${taskOf(QUESTS[e.id])}${QUESTS[e.id].n > 1 ? ` (${e.got} so far)` : ''}.`, w - 20).map((t) => [t]));
       levels = open ? HARD.map((q, n) => [q, n]) : null; if (levels) lines.push(...wrapText(set ? `${HARD[set].name}: everything is tougher. ${Math.round((HARD[set].pay - 1) * 100)}% more gold, and ${['', '', 'twice', 'three times', 'four times'][HARD[set].finds]} the finds.` : 'Beaten once, so it can be made harder for better pay.', w - 20));
+      if (!levels && cl && cl.count) lines.push(...wrapText('Harder settings open once every dungeon has been settled.', w - 20));
       if (levels && HARD[open + 1]) lines.push(...wrapText(`Beat it on ${HARD[open].name} to open ${HARD[open + 1].name}.`, w - 20));
       const there = s.runs.filter((r) => r.levelId === site.dungeon).flatMap((r) => [r.hero.name, ...(r.mates || []).map((m) => m.name)]); if (there.length) lines.push(...wrapText(`Down there now: ${there.join(', ')}.`, w - 20));
       const ready = s.heroes.filter((h) => free(h, now)); crew = (site.with || []).map((id) => ready.find((h) => h.id === id)).filter(Boolean); if (ready.length === 1) crew = ready;
-      if (!ready.length) lines.push('Nobody is free to go.');
+      if (pop.settled) { /* nothing to fight */ }
+      else if (!ready.length) lines.push('Nobody is free to go.');
       else if (ready.length === 1) buttons.push([`send:${ready[0].id}:${site.dungeon}`, `Send ${ready[0].name} (${powerOf(ready[0])})`]);
       else {
         who = ready;
@@ -1017,7 +1024,7 @@ class TownHud extends Hud {
       for (const [q, label, dx, row] of picks) this.button(`with:${q.id}`, label, x + dx, wy + 10 + row * 15, crew.includes(q) ? { fill: '#3d7a3a', edge: '#b6f08a', color: '#f6fff0' } : { fill: '#cbbd98', edge: '#8a744e', color: '#3d2c22', flat: true });
       after.forEach(([t, col], i) => drawText(c, t, x + 10, wy + 13 + (down + 1) * 15 + i * 10, col, 1, false));
     }
-    if (levels) { let bx = x + 10; const open = hardestOpen(s.clears[site.dungeon]), set = hardOf(site.dungeon); for (const [q, n] of levels) if (n <= open) bx += this.button(`hard:${site.dungeon}:${n}`, q.name, bx, y + 23 + lines.length * 10, n === set ? { fill: ['#3d7a3a', '#a8641a', '#a8322a', '#5a2a7a'][n], edge: '#f6efd8', color: '#fffaf0' } : { fill: '#cbbd98', edge: '#8a744e', color: '#3d2c22', flat: true }) + 3; }
+    if (levels) { let bx = x + 10; const open = hardestOpen(s.clears[site.dungeon], s), set = hardOf(site.dungeon); for (const [q, n] of levels) if (n <= open) bx += this.button(`hard:${site.dungeon}:${n}`, q.name, bx, y + 23 + lines.length * 10, n === set ? { fill: ['#3d7a3a', '#a8641a', '#a8322a', '#5a2a7a'][n], edge: '#f6efd8', color: '#fffaf0' } : { fill: '#cbbd98', edge: '#8a744e', color: '#3d2c22', flat: true }) + 3; }
     drawText(c, site.level ? `${site.name}   Level ${site.level}` : nameOf(site), x + 10, y + 8, '#3d2c22', 1, false);
     lines.forEach((l, i) => {
       if (!Array.isArray(l)) { drawText(c, l, x + 10, y + 22 + i * 10, '#7a5a3a', 1, false); return; }
@@ -1273,7 +1280,8 @@ window.__frameRun = (el, rec) => {
 if (desk.setViewer) desk.setViewer(openFrame);
 if (params.has('frame')) { const r = state.runs[0]; if (r) { if (params.get('frame') === 'min') { minis.set(r.id, {}); layout(); } else openFrame(r.id, params.get('frame')); } }       // testing aid: float, dock, max or min
 
-const settled = () => { town.setBuilt(state.built); town.setFound(state.found, state.quests.done); for (const f of folk) f.sprite.group.visible = f.shadow.visible = here(f); };
+const quiet = () => Object.keys(DUNGEONS).filter((id) => popOf(state, id, Date.now()).settled);      // settled dungeons
+const settled = () => { town.setSettled(quiet()); town.setBuilt(state.built); town.setFound(state.found, state.quests.done); for (const f of folk) f.sprite.group.visible = f.shadow.visible = here(f); };
 desk.onChange((s) => {
   for (const h of s.heroes) { const was = state.heroes.find((q) => q.id === h.id), a = actors.get(h.id); if (h.treat && h.treat.done && was && was.treat && !was.treat.done && was.treat.at === h.treat.at) { sfx('heal'); if (a && a.shown) sparks.burst(a.sx, 1.4, a.sz, [1.2, 2.4, 0.8], { count: 18, speed: 1.0, up: 1.8, gravity: -0.6, life: 1.1 }); } }      // a treat is over
   state = s; useWords(s.settings); settled(); sync(false); tabs(); });
@@ -1300,7 +1308,7 @@ function frame(now) {
   town.update(t, dt, renderer.domElement.height, FOV); inside.update(t, dt);
   fade = Math.max(0, fade - dt * 2.5);
   lens.render(scene, camera, (place === 'inside' ? 0.5 : 0.52) - (upright() ? LOWER : 0), place === 'inside' ? 0.24 : 0.15 + Math.max(0, 1 - zoom) * 0.75);
-  town.setGold(state.gold);
+  town.setGold(state.gold); if ((window.__frames || 0) % 600 === 0) town.setSettled(quiet());      // monsters creep back in over time
   hud.drawTown(dt, { state, now: Date.now(), chosen, hover, muted: isMuted(), pot: state.gold });
   window.__frames = (window.__frames || 0) + 1; if (window.__frames === 2) ready();
 }

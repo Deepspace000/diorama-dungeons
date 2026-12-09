@@ -9,7 +9,7 @@ import { rng } from './sim/rng.js';
 import { bevelBoxTris, takesBakedLight } from './world.js';
 import { PixelSprite } from './sprite.js';
 import { BUILDINGS, PLOTS } from './game/buildings.js';
-import { buildHills } from './hills.js';
+import { buildHills, FIELD } from './hills.js';
 import { CROPS, SOIL, plant, scarecrow, cottage, garden, tools, well, windmill, sails, SAILS, barn, hives, HIDDEN } from './country.js';
 
 export const YAW = Math.PI / 4;              // the camera looks along the diagonal of the island
@@ -103,6 +103,96 @@ function manyHalos(list, tex) {
     vertexShader: 'attribute vec4 at; attribute vec3 tint; varying vec2 vUv; varying vec3 vT; void main() { vUv = position.xy + 0.5; vT = tint; vec4 mv = modelViewMatrix * vec4(at.xyz, 1.0); mv.xy += position.xy * at.w; gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'uniform sampler2D map; varying vec2 vUv; varying vec3 vT; void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * c.a * vT, 1.0); }' }));
   m.frustumCulled = false; return m;
+}
+
+// A settled dungeon: its mouth is dressed for people who have moved back. Flower beds with stone edging to either side
+// of the way in (daisies, tulips, lavender spikes, bells, cosmos, little bushes, each bed in the dungeon's own colours),
+// wild flowers scattered round, a garland of leaves and blooms along the lintel, a lantern post each side with a swag of
+// bunting running back to the doorway. The dungeon's own glow is left exactly as it is. Built from Bricks, like every other prop.
+// kind: 'town' (mouth faces south), 'hollow' (Glowcap Hollow, faces east) or 'hills' (the Painted Hills mouths, south).
+const GREEN = [0.43, 0.68, 0.29], LEAFY = [0.3, 0.55, 0.26], TWIG = [0.44, 0.29, 0.19], CREAM = [1, 0.96, 0.86];
+const hexTone = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+const MARK = { town: { lintelY: 2.2, half: 0.8, lv: 0.16, post: 2.2, pu: 2.5, pv: 0.9, bed: [0.2, 1.3], sign: [1.2, 0.4] },
+  hollow: { lintelY: 2.2, half: 0.8, lv: 0.16, post: 2.2, pu: 2.5, pv: 0.9, bed: [0.2, 1.3], sign: [1.5, 0.9] },
+  hills: { lintelY: 2.9, half: 1.25, lv: 0.42, post: 2.6, pu: 2.9, pv: 1.6, bed: [1.05, 2.3], sign: [1.9, 1.2] } };
+function settledMark(root, site, kind, glow, extra = []) {
+  root.updateMatrixWorld(true);
+  const at = site.at, K = MARK[kind], faceX = kind === 'hollow', R = rng(Math.round(at.x * 31 + at.z * 7)), B = new Bricks(R);
+  const ox = faceX ? at.x - 0.36 : at.x, oz = faceX ? at.z : at.z - 0.16;           // the middle of the doorway, on its outer face
+  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), cells = new Map();
+  const gnd = (x, z) => {                                                            // the top of the ground in this cell, found once per cell
+    const k = Math.floor(x) + ',' + Math.floor(z); if (cells.has(k)) return cells.get(k);
+    ray.set(new THREE.Vector3(Math.floor(x) + 0.5, 60, Math.floor(z) + 0.5), down);
+    const hit = ray.intersectObject(root, true).find((h) => h.object.visible && h.object.isMesh && !h.object.material.transparent && h.point.y < at.y - 0.25);
+    const y = hit ? hit.point.y : 0; cells.set(k, y); return y;
+  };
+  const world = (u, v) => (faceX ? [ox + v, oz + u] : [ox + u, oz + v]);
+  const g = (u, v) => { const [x, z] = world(u, v); return gnd(x, z); };
+  const put = (mat, u, y, v, w, h, d, tint) => { const [x, z] = world(u, v); if (faceX) [w, d] = [d, w]; B.add(mat, x, y, z, w, h, d, { plain: true, tint }); };
+  const dim = (t, lo = 0.86) => { const k = lo + R() * (1 - lo); return [t[0] * k, t[1] * k, t[2] * k]; };
+  const lift = (t, k) => t.map((c) => c + (1 - c) * k), shade = (t, k) => t.map((c) => c * k);
+  const base = hexTone(glow), PAL = [base, lift(base, 0.5), shade(base, 0.75), ...extra.map(hexTone), CREAM, hexTone('#ffd23c'), hexTone('#ff9ac0'), hexTone('#b88cff'), hexTone('#8fb4ff'), hexTone('#ff6a7a')];
+  const BRIGHT = [base, lift(base, 0.45), CREAM, hexTone('#ffd23c'), hexTone('#ff9ac0'), ...extra.map(hexTone)];
+  const near = (u, v, r) => [K.sign, [K.pu, K.pv], [-K.pu, K.pv]].some(([a, b]) => Math.hypot(u - a, v - b) < r) || (Math.abs(u) < 0.62 && v > 0.1);   // keep the sign, lanterns and way in clear
+  const SPECIES = ['daisy', 'tulip', 'spike', 'cosmos', 'bell'];
+  const M = 1.5, glowy = (c) => c.map((x) => x * 1.35);
+  const bloom = (u, v, sp, col, h) => {
+    const y0 = g(u, v) - 0.02, P = (du, yy, dv, w, hh, d, t) => put('leaves_pale', u + du * M, y0 + yy * M, v + dv * M, w * M, hh * M, d * M, t), c = glowy(dim(col, 0.9));
+    P(0, h / 2, 0, 0.06, h, 0.06, dim(GREEN)); P(0.09, h * 0.3, 0, 0.16, 0.05, 0.08, dim(LEAFY)); if (R() < 0.6) P(-0.08, h * 0.5, 0.03, 0.14, 0.05, 0.07, dim(LEAFY));
+    if (sp === 'daisy') { P(0, h + 0.04, 0, 0.27, 0.05, 0.08, c); P(0, h + 0.04, 0, 0.08, 0.05, 0.27, c); P(0, h + 0.045, 0, 0.19, 0.05, 0.19, shade(c, 0.97)); P(0, h + 0.09, 0, 0.1, 0.06, 0.1, [1.2, 0.95, 0.2]); }
+    else if (sp === 'tulip') { P(0, h + 0.08, 0, 0.17, 0.16, 0.17, c); P(0, h + 0.19, 0, 0.22, 0.08, 0.22, lift(c, 0.12)); P(0, h + 0.22, 0, 0.08, 0.06, 0.08, shade(c, 0.7)); }
+    else if (sp === 'spike') for (let k = 0; k < 4; k++) P(k % 2 ? 0.02 : -0.02, h - 0.1 + k * 0.1, 0, 0.17 - k * 0.03, 0.11, 0.17 - k * 0.03, k % 2 ? lift(c, 0.15) : c);
+    else if (sp === 'cosmos') { P(0, h + 0.04, 0, 0.34, 0.04, 0.12, c); P(0, h + 0.04, 0, 0.12, 0.04, 0.34, c); P(0, h + 0.05, 0, 0.24, 0.04, 0.24, lift(c, 0.1)); P(0, h + 0.09, 0, 0.1, 0.05, 0.1, [1.2, 0.8, 0.2]); }
+    else for (const [a, b] of [[-0.09, 0], [0.09, 0.03], [0, -0.1]]) { P(a * 0.7, h - 0.02 + b * 0.5, b, 0.04, 0.1, 0.04, dim(GREEN)); P(a, h - 0.1, b, 0.13, 0.15, 0.13, c); P(a, h - 0.19, b, 0.18, 0.05, 0.18, lift(c, 0.2)); }
+  };
+  const bush = (u, v) => {
+    const y0 = g(u, v) - 0.02; put('leaves_pale', u, y0 + 0.14, v, 0.7, 0.28, 0.56, dim(LEAFY, 0.75)); put('leaves_pale', u, y0 + 0.36, v, 0.44, 0.24, 0.36, dim(GREEN, 0.8));
+    for (let i = 0; i < 6; i++) put('leaves_pale', u + (R() - 0.5) * 0.46, y0 + 0.2 + R() * 0.22, v + (R() - 0.5) * 0.36, 0.14, 0.14, 0.14, glowy(dim(BRIGHT[Math.floor(R() * BRIGHT.length)], 0.9)));
+  };
+  const tuft = (u, v) => { const y0 = g(u, v) - 0.02; for (const [a, b, h] of [[-0.05, 0, 0.2], [0.04, 0.03, 0.28], [0.02, -0.05, 0.16]]) put('leaves_pale', u + a, y0 + h / 2, v + b, 0.04, h, 0.04, dim(GREEN, 0.8)); };
+  // the two beds
+  for (const s of [-1, 1]) {
+    const u0 = 0.9, u1 = 2.1, v0 = K.bed[0], v1 = K.bed[1], inBed = (u, v) => !near(s * u, v, 0.4);
+    const ec = (u, v, w, d) => { if (!inBed(u, v)) return; put('rock', s * u, g(s * u, v) + 0.06, v, w, 0.14, d, dim([0.88, 0.86, 0.9], 0.8)); };       // a low edge of stones
+    for (let u = u0; u <= u1 + 0.01; u += 0.28) { ec(u, v0, 0.26, 0.17); ec(u, v1, 0.26, 0.17); }
+    for (let v = v0 + 0.28; v < v1; v += 0.28) { ec(u1, v, 0.17, 0.26); if (R() < 0.7) ec(u0, v, 0.17, 0.26); }
+    put('leaves_pale', s * (u0 + u1) / 2, g(s * (u0 + u1) / 2, (v0 + v1) / 2) + 0.01, (v0 + v1) / 2, 0.01, 0.01, 0.01, [0.2, 0.13, 0.08]);
+    const picks = [base, PAL[3 + Math.floor(R() * (PAL.length - 3))], PAL[3 + Math.floor(R() * (PAL.length - 3))], CREAM, PAL[Math.floor(R() * PAL.length)], PAL[3 + Math.floor(R() * (PAL.length - 3))], lift(base, 0.5)];
+    for (let c = 0; c < 7; c++) {
+      const cu = u0 + 0.2 + R() * (u1 - u0 - 0.4), cv = v0 + 0.2 + R() * (v1 - v0 - 0.4), sp = SPECIES[Math.floor(R() * SPECIES.length)], col = picks[c];
+      if (c === 1 && inBed(cu, cv)) bush(s * cu, cv);
+      for (let i = 0; i < 5; i++) { const u = cu + (R() - 0.5) * 0.55, v = cv + (R() - 0.5) * 0.5; if (u < u0 + 0.08 || u > u1 - 0.08 || v < v0 + 0.08 || v > v1 - 0.08 || !inBed(u, v)) continue; bloom(s * u, v, sp, i === 4 ? PAL[Math.floor(R() * PAL.length)] : col, 0.2 + 0.32 * (1 - (v - v0) / (v1 - v0)) + R() * 0.1); }
+    }
+  }
+  // wild flowers and grass about the mouth
+  for (let i = 0; i < 34; i++) {
+    const u = (R() * 2 - 1) * 4.2, v = 0.1 + R() * 3.4; if (near(u, v, 0.5) || (Math.abs(u) > 0.95 && Math.abs(u) < 2.3 && v > K.bed[0] - 0.25 && v < K.bed[1] + 0.25)) continue;
+    if (i % 3 === 0) tuft(u, v); else bloom(u, v, SPECIES[Math.floor(R() * SPECIES.length)], PAL[Math.floor(R() * PAL.length)], 0.16 + R() * 0.2);
+  }
+  // a garland of leaves and blooms along the lintel
+  for (let u = -K.half; u <= K.half + 0.01; u += 0.17) {
+    const y = K.lintelY - 0.1 - 0.12 * Math.sin(((u + K.half) / (2 * K.half)) * Math.PI), hang = R() < 0.5;
+    put('leaves_pale', u, y, K.lv, 0.2, 0.1, 0.1, dim(LEAFY, 0.8)); if (hang) put('leaves_pale', u + 0.03, y - 0.1, K.lv, 0.07, 0.16, 0.07, dim(GREEN, 0.8));
+    if (Math.round((u + K.half) / 0.17) % 2 === 0) put('leaves_pale', u, y + 0.07, K.lv + 0.03, 0.12, 0.1, 0.1, dim(BRIGHT[Math.floor(R() * BRIGHT.length)], 0.92));
+  }
+  // lantern posts with bunting running back to the doorway
+  const lampMat = '#ffd27a';
+  for (const s of [-1, 1]) {
+    const pu = s * K.pu, y0 = g(pu, K.pv) - 0.02, top = y0 + K.post;
+    put('leaves_pale', pu, y0 + K.post / 2, K.pv, 0.13, K.post, 0.13, dim(TWIG, 0.9)); put('rock', pu, y0 + 0.08, K.pv, 0.32, 0.18, 0.32, [0.85, 0.84, 0.88]);
+    put('leaves_pale', pu - s * 0.15, top - 0.04, K.pv, 0.34, 0.07, 0.07, dim(TWIG, 0.9));
+    const lu = pu - s * 0.3, ly = top - 0.26; put('leaves_pale', lu, top - 0.12, K.pv, 0.03, 0.1, 0.03, [0.2, 0.2, 0.22]); put('leaves_pale', lu, ly + 0.2, K.pv, 0.3, 0.06, 0.3, dim(TWIG, 0.8)); put(lampMat, lu, ly, K.pv, 0.2, 0.3, 0.2); put('leaves_pale', lu, ly - 0.18, K.pv, 0.24, 0.05, 0.24, dim(TWIG, 0.8));
+    { const [x, z] = world(lu, K.pv); B.glow(0xffb060, x, ly, z, 2.4, 4.2); }
+    // bunting: a string from the lintel's end to the post, with little pennants hung from it
+    const A = [s * (K.half + 0.1), K.lintelY + 0.02, K.lv + 0.05], E = [lu + s * 0.25, top - 0.05, K.pv], N = 13, sag = 0.34;
+    const pt = (t) => [A[0] + (E[0] - A[0]) * t, A[1] + (E[1] - A[1]) * t - sag * Math.sin(Math.PI * t), A[2] + (E[2] - A[2]) * t];
+    for (let i = 0; i <= N; i++) { const [a, y, b] = pt(i / N); put('leaves_pale', a, y, b, 0.05, 0.04, 0.05, [0.9, 0.85, 0.7]); }
+    for (let i = 1; i < 8; i++) {
+      const [a, y, b] = pt(i / 8), c = dim(BRIGHT[(i + (s > 0 ? 2 : 0)) % BRIGHT.length], 0.95);
+      put('leaves_pale', a, y - 0.12, b, 0.26, 0.24, 0.05, glowy(c)); put('leaves_pale', a, y - 0.29, b, 0.15, 0.12, 0.05, glowy(c)); put('leaves_pale', a, y - 0.39, b, 0.05, 0.08, 0.05, glowy(c));
+    }
+  }
+  const mark = new THREE.Group(); B.build(mark, { [lampMat]: { emissive: new THREE.Color(0xffb050), emissiveIntensity: 3.0 } }); root.add(mark); return mark;
 }
 
 export function buildTown() {
@@ -579,6 +669,16 @@ export function buildTown() {
     pot: new THREE.Vector3(pot.x, 1.0, pot.z), setGold(n) { const high = 0.04 + 0.5 * Math.min(1, n / 800); heap.scale.y = high; heap.position.y = 0.8 + high / 2; },
     // where someone stands when they are at a building, and which buildings are standing
     places: Object.fromEntries(plots.map((p) => [p.building, [p.x + 1.5 + (p.building === 'park' || p.building === 'green' ? 0 : 0), p.building === 'park' || p.building === 'green' ? p.z + 1.9 : p.z + 3.5]])),
+    // a settled dungeon: a white flag at its mouth and flowers round it (made the first time it is needed)
+    setSettled(ids = []) {
+      const want = new Set(ids.map(Number)); let changed = false;
+      for (const site of this.sites) {
+        if (!site.dungeon) continue;
+        if (!site.flag && want.has(site.dungeon)) site.flag = settledMark(group, site, site.id === 'cave' ? 'hollow' : site.area === 2 ? 'hills' : 'town', site.id === 'cave' ? '#2dffc8' : (field.find((f) => f.dungeon === site.dungeon) || FIELD.find((f) => f.dungeon === site.dungeon) || {}).glow, (FIELD.find((f) => f.dungeon === site.dungeon) || {}).leaf ? [FIELD.find((f) => f.dungeon === site.dungeon).other, ...FIELD.find((f) => f.dungeon === site.dungeon).leaf] : []);
+        if (site.flag && site.flag.visible !== want.has(site.dungeon)) { site.flag.visible = want.has(site.dungeon); changed = true; }
+      }
+      if (changed) sun.shadow.needsUpdate = true;
+    },
     setBuilt(built = {}) { let changed = false; for (const v of plotViews) { const up = !!built[v.building]; if (v.built.visible !== up) { v.built.visible = up; v.staked.visible = !up; changed = true; } } if (changed) sun.shadow.needsUpdate = true; },
     update(t, dt, viewHeightPx, fovDeg) {
       flame.update(dt); mill.rotation.z = -t * 0.35;

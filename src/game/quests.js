@@ -63,7 +63,7 @@ export const QUESTS = {
   ninth:   { by: 'rusk', title: 'Wanted: the Ninth Guard', level: 11, type: 'hunt', n: 1, mob: 'golem', name: 'The Ninth Guard', icon: 'find:golem brick', ask: 'The Citrine Keep had eight stone guards. Somebody has counted nine. Find the extra one and stop it.', thanks: 'Eight again. I can sleep.', gold: 1300, finds: { 'golem brick': 4 } },
 };
 for (const [id, q] of Object.entries(QUESTS)) q.id = id;
-export const QUESTS_AT_ONCE = 4, ASK_AGAIN = 1200;      // how many can be under way together; seconds before somebody who has had all theirs done asks again
+export const QUESTS_AT_ONCE = 4, ASK_AGAIN = 8 * 3600;      // how many can be under way together; seconds before a quest that has been done is asked for again
 const listOf = (by) => Object.values(QUESTS).filter((q) => q.by === by);
 
 // Places off the trails that cannot be seen until somebody looks behind the trees. Each holds something, and somebody.
@@ -83,8 +83,9 @@ export function askOf(by, log, found = [], now = 0) {
   const list = listOf(by), entry = log.active.find((e) => QUESTS[e.id] && QUESTS[e.id].by === by);
   if (entry) { const quest = QUESTS[entry.id]; return { state: entry.got >= quest.n ? 'ready' : 'active', quest, entry, again: !!log.done[entry.id] }; }
   const fresh = list.find((q) => !log.done[q.id]); if (fresh) return { state: 'offer', quest: fresh, again: false };
-  const wait = (log.wait[by] || 0) - now; if (wait > 0) return { state: 'wait', wait };
-  const quest = list[list.reduce((n, q) => n + log.done[q.id], 0) % list.length];
+  const left = (q) => ((log.back || {})[q.id] || 0) - now, ready = list.filter((q) => left(q) <= 0);      // each one done comes round again after a while
+  if (!ready.length) return { state: 'wait', wait: Math.min(...list.map(left)) };
+  const quest = ready[ready.reduce((n, q) => n + log.done[q.id], 0) % ready.length];
   return { state: 'offer', quest, again: true };
 }
 // What a quest pays. One done before pays half the gold, and nothing that cannot be had twice.

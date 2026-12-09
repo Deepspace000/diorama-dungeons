@@ -21,6 +21,17 @@ export const LOOKS = CAST.length - 1;      // how many different-looking adventu
 export const BEDS = 3;                       // a small tavern sleeps three; the loft takes it to five
 export const MAX_HEROES = 5;                 // as many adventurers as there can be, for now
 export const AWAY_CAP = 8 * 3600;            // runs make at most this many seconds of progress while the game is closed
+// Monsters in each dungeon: each kill lowers the number, and at none the dungeon is settled and nobody is sent.
+// They creep back, filling it again in CREEP.perLevel hours for each of its levels (the near ones fill fastest);
+// once a quarter of them are back it is overrun and open again.
+export const CREEP = { perLevel: 8, overrun: 0.25 };
+export const creepHours = (id) => CREEP.perLevel * ((DUNGEONS[id] || {}).level || 1);
+export function popOf(game, id, now) {
+  const max = (DUNGEONS[id] || {}).pop || 100, p = (game.pop || {})[id];
+  if (!p) return { n: max, left: max, max, settled: false, once: false, hours: creepHours(id) };
+  const n = Math.min(max, p.n + max * Math.max(0, now - p.at) / (creepHours(id) * 3600e3)), settled = !!p.settled && n < max * CREEP.overrun;
+  return { n, left: Math.floor(n), max, settled, back: settled ? Math.floor(n) : 0, overrunAt: Math.ceil(max * CREEP.overrun), hours: creepHours(id), once: !!p.once };
+}
 export const AWAY_PAY = 0.5;                 // and a run that ends while it is closed brings home only this share of its gold
 const PATCH_UP = 90;                         // seconds of bandaging after being carried home
 const FAME = { S: 5, A: 4, B: 3, C: 2, D: 1 };
@@ -83,7 +94,7 @@ export function moraleChange(hero, result, firstClear) {
 export function plansFor(built = { tavern: true }) {
   const out = [{ fall: 'rest', label: 'Rest: to bed!', hint: 'To bed until their spirits are back.' }];
   for (const [id, A] of Object.entries(ACTIVITIES)) if (id !== 'rest' && !A.company && built[A.at]) out.push({ fall: 'do', activity: id, label: A.name, hint: `${A.name}${A.cost ? ` (${A.cost} gold)` : ''}, then wait for you.` });
-  for (const [minutes, words] of [[15, '15 min'], [60, '1 hour'], [240, '4 hours']]) out.push({ fall: 'retry', minutes, label: `Try again for ${words}`, hint: `Patch up and go straight back, for ${words === '15 min' ? 'a quarter of an hour' : words === '1 hour' ? 'an hour' : 'four hours'}.` });
+  for (const [minutes, words, long] of [[15, '15 min', 'a quarter of an hour'], [60, '1 hour', 'an hour'], [240, '4 hours', 'four hours'], [480, '8 hours', 'eight hours']]) out.push({ fall: 'retry', minutes, label: `Try again for ${words}`, hint: `Patch up, rest until fit, and go back. Keep trying for ${long}.` });
   return out;
 }
 export const PLANS = plansFor();
@@ -150,14 +161,16 @@ export const shopsOpen = (built) => Object.keys(SHOPS).filter((id) => built[id])
 // What a run needs to know besides its dungeon, its leader and its seed. The windows use this too, so that they show the same run.
 export const runOptions = (rec) => ({ repeat: rec.repeat, mates: rec.mates || [], hard: rec.hard || 0, quests: rec.quests || [], goats: rec.goats || [] });
 // The hardest setting a dungeon can be gone into on: one above the hardest it has been beaten on.
-export const hardestOpen = (clear) => (clear && clear.count ? Math.min(HARD.length - 1, (clear.hard || 0) + 1) : 0);
+// The harder settings wait until every dungeon has been settled at least once (pass the game to check that).
+export const allSettledOnce = (game) => Object.keys(DUNGEONS).every((id) => ((game && game.pop) || {})[id]?.once);
+export const hardestOpen = (clear, game) => (clear && clear.count && (!game || allSettledOnce(game)) ? Math.min(HARD.length - 1, (clear.hard || 0) + 1) : 0);
 export function levelName(id) { return DUNGEONS[id] ? DUNGEONS[id].name : 'somewhere'; }
 // Several returns boiled down to one line per adventurer, for the "while you were away" notice.
 export function summarise(done) {
   const by = new Map();
   for (const d of done) {
     const s = by.get(d.heroId) || { heroName: d.heroName, levelName: d.levelName, trips: 0, gold: 0, fame: 0, best: null, failed: 0, level: d.level, levelUp: false };
-    s.trips++; s.gold += d.gold; if (d.halfPay) s.halfPay = true; s.fame += d.fame; s.level = d.level; s.levelUp = s.levelUp || d.levelUp; s.levelName = d.levelName;
+    s.trips++; s.gold += d.gold; if (d.halfPay) s.halfPay = true; if (d.settled) s.settled = [...(s.settled || []), d.levelName]; s.fame += d.fame; s.level = d.level; s.levelUp = s.levelUp || d.levelUp; s.levelName = d.levelName;
     if (d.kind === 'failed') s.failed++;
     if (d.kind === 'won' && (!s.best || 'SABCD'.indexOf(d.letter) < 'SABCD'.indexOf(s.best))) s.best = d.letter;
     by.set(d.heroId, s);
@@ -168,7 +181,7 @@ export function summarise(done) {
 export class Game {
   constructor(save, now) {
     const s = save && save.version === 2 ? save : Game.fromOldSave(save);
-    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats() }, s); this.goats = allGoats(this.goats);
+    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {} }, s); this.goats = allGoats(this.goats);
     this.sims = new Map();                   // run id → the worked-out run so far (not saved)
     for (const h of this.heroes) Game.fit(h, now);
     if (!this.offers) this.offers = [];
@@ -280,7 +293,7 @@ export class Game {
     this.gold += pay.gold; this.gems += pay.gems; for (const [k, v] of Object.entries(pay.finds)) this.materials[k] = (this.materials[k] || 0) + v;
     if (pay.gift) { const place = WORN[pay.gift].place, old = WORN[hero.worn[place]]; if (old) this.gold += Math.floor(old.cost / 2); hero.worn[place] = pay.gift; }      // what it takes the place of is sold
     log.active = log.active.filter((e) => e !== entry); log.done[id] = (log.done[id] || 0) + 1; this.fame += again ? 1 : 4;
-    if (Object.values(QUESTS).every((o) => o.by !== q.by || log.done[o.id])) log.wait[q.by] = now + ASK_AGAIN * 1000;
+    (log.back ||= {})[id] = now + ASK_AGAIN * 1000;      // not asked for again until a while has passed
     return true;
   }
 
@@ -314,7 +327,7 @@ export class Game {
       this.found.push(args[0]); this.gold += P.gold || 0; this.gems += P.gems || 0; for (const [k, v] of Object.entries(P.finds || {})) this.materials[k] = (this.materials[k] || 0) + v;
       this.fame += 2; return true;
     }
-    if (what === 'hard') { const L = Number(args[0]), n = Number(args[1]); if (!DUNGEONS[L] || !(n >= 0) || n > hardestOpen(this.clears[L])) return false; if (n) this.hard[L] = n; else delete this.hard[L]; return true; }
+    if (what === 'hard') { const L = Number(args[0]), n = Number(args[1]); if (!DUNGEONS[L] || !(n >= 0) || n > hardestOpen(this.clears[L], this)) return false; if (n) this.hard[L] = n; else delete this.hard[L]; return true; }
     if (what === 'seenboard') { if (!this.newFaces) return false; this.newFaces = 0; return true; }
     if (what === 'sellfinds') { const one = args[0], lot = one ? { [one]: this.materials[one] || 0 } : this.materials, sum = findsWorth(lot); if (!this.built.trader || !sum) return false; this.gold += sum; if (one) delete this.materials[one]; else this.materials = {}; return sum; }
     const hero = this.hero(args[0]); if (!hero) return false;
@@ -401,6 +414,7 @@ export class Game {
     const d = hero.doing;
     if (d && d.until > now && d.what !== 'rest') return { ok: false, why: `${hero.name} is busy: ${ACTIVITIES[d.what].doing.toLowerCase()}.` };
     if (hero.morale < MORALE.spent) return { ok: false, why: `${hero.name} is worn out and needs rest.` };
+    if (popOf(this, levelId, now).settled) return { ok: false, why: `${DUNGEONS[levelId].name} is settled. There are no monsters left to fight.` };
     return { ok: true, why: '' };
   }
   // own: the adventurer went back out on their own, following their plan (the player's clock keeps running)
@@ -409,7 +423,7 @@ export class Game {
     const hero = this.hero(heroId), mates = [...new Set(withIds || [])].filter((id) => id !== heroId).map((id) => this.hero(id));
     for (const h of [hero, ...mates]) if (h) this.settle(h, now);
     if (!this.canSend(hero, levelId, now).ok || mates.some((m) => !this.canSend(m, levelId, now).ok)) return null;
-    const crew = [hero, ...mates];
+    const crew = [hero, ...mates], hardNow = Math.min(this.hard[levelId] || 0, hardestOpen(this.clears[levelId], this));      // a setting chosen before they were locked away counts as Normal
     const snap = (h) => ({
       name: h.name, level: h.level, xp: h.xp, traits: h.traits, look: h.look, voice: h.voice, style: h.style, kin: h.kin, voiceKnown: !!h.last || h.heard || h.id === this.heroes[0].id,
       health: h.health, drunk: Math.max(0, (h.drunkUntil - now) / 1000), limber: h.limberUntil > now,
@@ -418,9 +432,9 @@ export class Game {
     for (const h of crew) { h.doing = null; h.treat = null; if (!own) h.tryingSince = now; if (mates.length) h.repeat = null; }      // a standing order is for someone going alone
     const rec = {
       id: this.nextId++, heroId, party: mates.map((m) => m.id), levelId, seed: (Math.floor(now) % 1000003) + heroId * 7919, startedAt: now, nudges: [],
-      repeat: !!this.clears[levelId] && (this.clears[levelId].hard || 0) >= (this.hard[levelId] || 0), hero: snap(hero), mates: mates.map(snap),
+      repeat: !!this.clears[levelId] && (this.clears[levelId].hard || 0) >= hardNow, hero: snap(hero), mates: mates.map(snap),
     };
-    if (this.hard[levelId]) rec.hard = this.hard[levelId];
+    if (hardNow) rec.hard = hardNow;
     // someone going straight back down leaves what they found at the mouth, and picks it up on the way home
     for (const h of crew) if (h.haul) { h.stash = h.haul; h.haul = null; }
     const held = (id) => crew.reduce((n, h) => n + ((h.stash && h.stash.quests && h.stash.quests[id]) || 0), 0);
@@ -516,14 +530,20 @@ export class Game {
       if (A.craft) hero.craft = Math.min(5, (hero.craft || 0) + 1);
       if (A.learn) { const k = this.toStudy(hero); if (k) { hero.knows[k] = (hero.knows[k] || 0) + A.learn; hero.read = k; } }
     }
-    if (d.why === 'mend') { if (hero.repeat && this.send(hero.id, hero.repeat, at, true)) return true; hero.repeat = null; return false; }      // fit again: back out on the standing order
+    if (d.why === 'mend') {                                 // fit again: back out on the standing order
+      if (hero.repeat && hero.morale < MORALE.spent) { this.recover(hero, at, hero.repeat); return false; }
+      if (hero.repeat && this.send(hero.id, hero.repeat, at, true)) return true;
+      hero.repeat = null; return false;
+    }
     const plan = hero.plan || { fall: 'rest' };
-    const open = d.retry && plan.fall === 'retry' && at - (hero.tryingSince ?? at) < plan.minutes * 60000;      // still inside the time they were told to keep trying
+    const open = d.retry && (hero.repeat === d.retry || (plan.fall === 'retry' && at - (hero.tryingSince ?? at) < plan.minutes * 60000));      // on a standing order, or still inside the time they were told to keep trying
     if (d.why === 'recover' && d.what === 'drink') { this.bed(hero, at, MORALE.steady + 2, 'recover', d.retry); return false; }
     if (d.why === 'patch' && hero.morale < MORALE.spent) { this.recover(hero, at, d.retry); return false; }
+    if (d.why === 'patch' && open && hero.morale < MORALE.steady) { this.bed(hero, at, MORALE.steady, 'recover', d.retry); return false; }      // rest until they can keep going
     if ((d.why === 'patch' || d.why === 'recover') && open && this.send(hero.id, d.retry, at, true)) return true;
+    if (d.why === 'recover' && d.retry && hero.repeat === d.retry) hero.repeat = null;      // could not go back after all
     if (d.why === 'patch') {
-      hero.repeat = null;                                   // the standing order ends with a fall, unless they were told to keep trying
+      hero.repeat = null;                                   // could not go back: the standing order ends
       const wants = plan.fall === 'drink' ? 'drink' : plan.fall === 'do' ? plan.activity : null;
       if (wants && this.begin(hero, wants, at, 'plan', null)) return false;
       if (hero.morale < calmOf(hero)) this.bed(hero, at, calmOf(hero), 'plan', null);
@@ -546,6 +566,8 @@ export class Game {
     this.fame += fame;
     for (const r of result.goats || []) { const g = this.goats.find((q) => q.id === r.id); if (g) { g.fed = Math.max(0, g.fed - GOAT.trip - (r.out ? GOAT.hurt : 0)); g.health = r.out ? GRAZE.home : r.health; g.grazed = at; } }      // hungry work, and they come home as hurt as they were
     this.runs = this.runs.filter((r) => r.id !== rec.id); this.sims.delete(rec.id);
+    const was = popOf(this, L, at), left = Math.max(0, was.n - (result.kills || 0)), settledNow = !was.settled && left <= 0;      // fewer monsters live there now
+    this.pop[L] = { n: left, at, settled: was.settled || settledNow, ...(was.once || settledNow ? { once: true } : {}) };
     if (this.closed && at > this.closed.from && at <= this.closed.to) { result.loot.gold = Math.floor(result.loot.gold * AWAY_PAY); result.halfPay = true; }      // nobody was watching: half pay
     const there = crew.filter(Boolean).length || 1, each = Math.floor(result.loot.gold / there);
     let again = false, morale = 0, given = 0;
@@ -571,7 +593,7 @@ export class Game {
       }
       hero.banked = null;
       if (fell) hero.doing = { what: 'rest', until: at + walk + PATCH_UP * 1000, why: 'patch', retry: solo ? L : null };
-      else if (solo && hero.repeat && result.kind === 'won') {     // a standing order: rest until fit, then out again
+      else if (solo && hero.repeat && (result.kind === 'won' || result.kind === 'retreat')) {     // a standing order: rest until fit, then out again
         const wait = Math.max(REST_BETWEEN_REPEATS, (HEALTH.fit - hero.health) / HEALTH.bedPerMin * 60);
         hero.doing = { what: 'rest', until: at + walk + wait * 1000, why: 'mend', retry: hero.repeat }; hero.tryingSince = at; again = true;
       }
@@ -582,7 +604,7 @@ export class Game {
     const errands = (result.quests || []).filter((q) => q.got >= q.n).map((q) => q.title);
     const names = crew.filter(Boolean).map((h) => h.name);
     return { runId: rec.id, heroId: rec.heroId, heroName: names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : rec.hero.name, levelName: result.level.name, kind: result.kind, letter: result.letter, gold: result.loot.gold, fame, at,
-      level: result.hero.level, levelUp: result.hero.levelsGained > 0, again, morale, ...(result.halfPay ? { halfPay: true } : {}), ...(errands.length ? { quests: errands } : {}) };
+      level: result.hero.level, levelUp: result.hero.levelsGained > 0, again, morale, ...(result.halfPay ? { halfPay: true } : {}), ...(settledNow ? { settled: true } : {}), ...(errands.length ? { quests: errands } : {}) };
   }
 }
 

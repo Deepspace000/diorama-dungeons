@@ -2,7 +2,7 @@
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
 import fs from 'node:fs';
-import { againWhy, startOver, Game, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
+import { againWhy, startOver, Game, popOf, CREEP, hardestOpen, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
 import { SKILLS, gearOf, KIT } from '../src/sim/gear.js';
@@ -139,13 +139,19 @@ check('plan "drink": to the bar, and it costs', h.doing && h.doing.what === 'dri
 
 g = new Game(null, T0); h = g.addHero('Rook');
 f = fallNow(g, h, { fall: 'retry', minutes: 15 }, T0); g.advance(f.at + 130000);
-check('plan "try again": straight back out after patching up', h.runId !== null && g.runs[0].levelId === 5);
+check('plan "try again": back out once patched up and fit', h.runId !== null && g.runs[0].levelId === 5 && h.morale >= MORALE.steady - 1, `morale ${Math.round(h.morale)}`);
 const all = g.advance(f.at + 3 * 3600000);
 check('they stop trying when the time is up, or when worn out', h.runId === null && all.length >= 1 && all.length < 12, `${all.length + 1} tries, morale ${Math.round(h.morale)}`);
 g = new Game(null, T0); h = g.addHero('Sable'); h.morale = 10; g.settle(h, sec(1));
 check('worn out: they will not go, and see to their own rest', !g.canSend(h, 1, sec(1)).ok && h.doing && h.doing.why === 'recover');
 g.advance(sec(3600));
 check('and they come round', h.morale >= MORALE.steady && g.canSend(h, 1, sec(3600)).ok, `morale ${Math.round(h.morale)}`);
+g = new Game(null, T0); h = g.addHero('Hale'); h.repeat = 5;
+f = fallNow(g, h, { fall: 'rest' }, T0);
+check('a loss does not end a standing order', f && f.d.kind === 'failed' && h.repeat === 5, f && `repeat ${h.repeat}`);
+const goesOn = g.advance(f.at + 3600000);
+check('they rest until fit and keep going', h.repeat === 5 && goesOn.length >= 3, `${goesOn.length} more runs`);
+check('try again lasts up to eight hours', PLANS.some((p) => p.fall === 'retry' && p.minutes === 480));
 check('plans are listed for the player', PLANS.length >= 4 && g.act('plan', [h.id, PLANS.findIndex((p) => p.fall === 'retry')], sec(3600)) && h.plan.fall === 'retry');
 
 // ── health that carries over, recuperating, and drink ──
@@ -172,6 +178,20 @@ g.send(h.id, 1, T0); let home = null; for (let t = T0; t < T0 + 400000 && !home;
 check('on a standing order they recuperate before going again', home && home.kind === 'won' && h.doing && h.doing.why === 'mend' && h.runId === null, h.doing && `resting ${Math.round((h.doing.until - home.at) / 1000)} s`);
 g.advance(home.at + 200000);
 check('and then they go', h.runId !== null || g.clears[1].count > 1);
+
+// ── monsters in each dungeon: they run out, and creep back ──
+{ const g5 = new Game(null, T0), v = g5.addHero('Pell'); v.kit = { ...STRONG }; g5.clears[1] = { count: 1, best: null, lastTime: 60 };
+  const full = popOf(g5, 1, T0); g5.send(v.id, 1, T0); let back5 = null; for (let t = T0; t < T0 + 400000 && !back5; t += 1000) back5 = g5.advance(t)[0];
+  const after = popOf(g5, 1, back5.at);
+  check('each dungeon has monsters, and a run lowers the number', full.max === DUNGEONS[1].pop && after.n < full.max - 5, `${full.max} then ${Math.round(after.n)}`);
+  g5.pop[1] = { n: 3, at: back5.at + 400000, settled: false }; g5.advance(back5.at + 400000); v.doing = null; v.morale = 70;
+  g5.send(v.id, 1, back5.at + 400000); let last5 = null; for (let t = back5.at + 400000; t < back5.at + 900000 && !last5; t += 1000) last5 = g5.advance(t)[0];
+  const at5 = last5.at + 1000;
+  check('the last of them gone, it is settled and nobody is sent', last5.settled === true && popOf(g5, 1, at5).settled && !g5.canSend(v, 1, at5 + 300000).ok, g5.canSend(v, 1, at5 + 300000).why);
+  const later5 = at5 + popOf(g5, 1, at5).hours * 3600e3 * (CREEP.overrun + 0.01);
+  check('monsters creep back, and once there are enough it can be cleared again', popOf(g5, 1, at5 + 3600e3).settled && !popOf(g5, 1, later5).settled && g5.canSend(v, 1, later5).ok, `${popOf(g5, 1, later5).left} back`);
+  check('harder settings stay shut until every dungeon has been settled', hardestOpen(g5.clears[1], g5) === 0 && !g5.act('hard', [1, 1], at5) && (Object.keys(DUNGEONS).forEach((id) => { g5.pop[id] = { ...(g5.pop[id] || { n: 0, at: at5, settled: true }), once: true }; }), hardestOpen(g5.clears[1], g5) === 1 && g5.act('hard', [1, 1], at5)));
+  check('a settled dungeon is named in the news from away', summarise([last5])[0].settled?.[0] === DUNGEONS[1].name); }
 
 // ── buildings, and what there is to do at them ──
 g = new Game(null, T0); h = g.addHero('Isolde'); const mate = g.addHero('Alban'); g.gold = 100;
@@ -416,6 +436,7 @@ check('the restless dead are terribly well spoken', deadTalk.length > 5 && deadT
   { let r, seed = 1; do { r = new DungeonRun(getLevel(2), { name: 'A', level: 5, kit: { atk: 4, hp: 4, def: 4 }, weapons: ['sword', 'club', 'spear'], potions: 0, slots: 3, traits: [], knows: {} }, seed); let n = 0; while (!r.finished && n++ < 60000) { r.tick(); r.drain(); } } while (r.result.kind !== 'won' && seed++ < 40);
   check('finds from the treasure come home even with a full pack', r.result.kind === 'won' && r.result.loot.materials['beetle shell'] === 2, JSON.stringify(r.result.loot)); }
 check('a dungeon cannot be made harder before it has been beaten', !q.act('hard', [5, 1], sec(700)));
+  for (const id of Object.keys(DUNGEONS)) q.pop[id] = { n: popOf(q, id, sec(700)).max, at: sec(700), settled: false, once: true };      // as if every dungeon had been settled once
   check('once it has, it can, one step at a time', q.act('hard', [1, 1], sec(700)) && !q.act('hard', [1, 2], sec(700)) && q.hard[1] === 1);
   const hardRec = q.send(h.id, 1, sec(5000)); check('a run remembers how hard it was set', hardRec && hardRec.hard === 1);
   q.advance(sec(5400)); check('beating it opens the next', q.act('hard', [1, 2], sec(5400)), JSON.stringify(q.clears[1]));

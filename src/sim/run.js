@@ -1304,7 +1304,7 @@ export class DungeonRun {
     for (const k of Object.keys(this.fought)) for (const c of this.mates) if (!c.out && !this.knowsOf(k, c)) { c.knows[k] = (c.knows[k] || 0) + 1; c.learned[k] = (c.learned[k] || 0) + 1; }
     const nowKnown = Object.keys(this.learned).filter((k) => this.knowsOf(k) && (h.knows[k] - this.learned[k]) < KNOW_AT[MOBS[k].rank === 'boss' ? 'boss' : 'normal']);
     return {
-      kind, time: this.t, rows, handsOff, total,
+      kind, time: this.t, rows, handsOff, total, kills: s.kills,
       letter: kind === 'won' ? letter(total) : kind === 'failed' ? 'D' : '-',
       loot: { gold: Math.round(h.gold * keep), gems: kind === 'failed' ? 0 : h.gems, materials: kind === 'failed' ? {} : finds, xp: Math.round(s.xp * 10) / 10 },
       hero: { name: h.name, level: h.level, xp: h.xp, xpFrom: h.xpFrom, xpNext: h.xpNext, levelsGained: s.levels, hp: h.hp, hpMax: h.hpMax, power: h.power, potions: h.potions, auto: h.auto },
