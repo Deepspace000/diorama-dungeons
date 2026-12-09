@@ -157,15 +157,15 @@ On itch.io and the play copy.
 
 ## Version 0.0.8: loading screen, and the Windows warning
 
-On the play copy. Not yet uploaded to itch.io.
+On the play copy, and on itch.io since 0.0.16.
 
 - The game opens on its name, "Loading" and a bar with a number (`src/loading.js`). The number follows the files, the pictures and the town being built. If something cannot be fetched it says so.
 - `npm run itch` puts **READ ME FIRST - if Windows shows a warning.txt** beside the .exe (`tools/windows-warning.txt`). Windows shows its warning before the game can run, so the game cannot show a notice itself. Only a code-signing certificate reduces the warning.
-- **Still to do:** upload the Windows version to itch.io again (the self-updater does not bring the text file), and paste the steps into the page's install instructions.
+- The text file reached itch.io with 0.0.16. **Still to do:** paste the steps into the page's install instructions.
 
 ## Version 0.0.9
 
-On the play copy. Not yet uploaded to itch.io.
+On the play copy, and on itch.io since 0.0.16.
 
 - A white name over every adventurer in town. Someone pointed at or chosen has theirs in yellow on a dark strip.
 - Sending someone from the town opens the run small, docked at the side. **Watch** still opens it floating.
@@ -176,7 +176,7 @@ On the play copy. Not yet uploaded to itch.io.
 
 ## Version 0.0.10: the dialogue editor, and what's new
 
-On the play copy. Not yet uploaded to itch.io.
+On the play copy, and on itch.io since 0.0.16.
 
 - `dialogue-editor.html` (built by `tools/make-editor.mjs`) and **Your own dialogue** in Settings. How it works is at the top of `src/game/script.js`. The changes are kept with the game's settings, on that computer or browser only.
 - **What's new** on the title page, from `src/news.js`. The Windows version opens it by itself after an update.
@@ -186,7 +186,7 @@ On the play copy. Not yet uploaded to itch.io.
 
 ## Version 0.0.11: goats, gardens, turning the town
 
-On the play copy. Not yet uploaded to itch.io.
+On the play copy, and on itch.io since 0.0.16.
 
 - Goats, three at first and six since 0.0.14 (`src/game/goats.js`, sprites from `goats()` in `tools/make-art.js`). 20 gold a feed (10 until 0.0.13), 25 feeds to be ready. Then one follows an adventurer of your choosing and goes down dungeons with them. It does not count as a member of the party, so the dungeon is no harder. A trip takes 12% off its bar, being driven off another 30%; under 40% it stays at home. How good it is in a fight is `BUTT`: over 240 runs on the hard side, 15% were won alone and 28% with a goat (51% before 0.0.13).
 - Gardens, vines, buckets, spades and pitchforks: `garden()` and `tools()` in `src/country.js`. They use their own random numbers, so nothing else in the town moved.
