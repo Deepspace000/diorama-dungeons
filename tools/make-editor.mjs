@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { BOOKS as B, longest } from '../src/game/script.js';
 import OWN from '../src/game/ownscript.js';
+import { ACTIVITIES } from '../src/game/buildings.js';
 import { POSTER_STYLE } from '../src/game/posters.js';
 import { PLACES_HIDDEN } from '../src/game/quests.js';
 import { DUNGEONS } from '../src/levels.js';
@@ -56,6 +57,8 @@ for (const [id, S] of Object.entries(B.shop)) {
 }
 const hints = person('The game', 'Hints', 'Told to a new player, unless hints are turned off in Settings.', '#eadfc4');
 part(hints, 'say/first', 'Before the very first run', '', B.say.first); part(hints, 'say/second', 'A little way into the first run', '', B.say.second);
+const treats = person('The game', 'Treats', 'What happened on a treat, told when you give it. {name} becomes whoever it is for.', '#e8a82a');
+for (const [k, l] of Object.entries(B.tale)) part(treats, 'tale/' + k, ACTIVITIES[k].name, '', l);
 const card = person('The game', 'Report card', 'A report is put together from two parts, such as: Bram muddled through, but jumped at every shadow.', '#a8322a');
 for (const [k, n] of [['top', 'grade S or A'], ['good', 'grade B'], ['fair', 'grade C or lower'], ['failed', 'beaten'], ['retreat', 'called back']]) part(card, 'went/' + k, 'How it went', n, B.went[k]);
 for (const k of Object.keys(B.style)) part(card, 'style/' + k, 'How they work', k, B.style[k]);

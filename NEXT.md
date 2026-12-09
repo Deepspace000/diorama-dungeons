@@ -205,6 +205,11 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 
 `src/look.js`. Three sliders, 0 to 10, where 5 is how the dungeons were made to look. Under Settings the town behind the panel shows the change; the **Light** button in a dungeon shows it on the dungeon itself. The town is not affected while playing.
 
+## Version 0.0.16: going to somebody, and what a treat does
+
+- `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
+- `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.

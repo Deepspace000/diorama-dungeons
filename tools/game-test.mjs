@@ -338,6 +338,14 @@ check('charms do what they say', moraleChange({ voice: 'quiet', worn: { charm: '
   check('how much they talk changes nothing else about a run', low.time === high.time && low.total === high.total && low.loot.gold === high.loot.gold);
 }
 
+// ── what a treat does is told, and true ──
+{
+  const q = new Game(null, T0), h = q.addHero('Bram'); q.addHero('Pim'); q.gold = 500; h.morale = 50; h.health = 0.4; const told = [];
+  for (const what of ['chat', 'meal', 'drink', 'rest']) { const at = q.lastSeen + 1000; h.morale = 50; h.health = 0.4; h.moraleAt = at; h.doing = null; q.act('treat', [h.id, what], at); const t = JSON.parse(JSON.stringify(h.treat)); q.advance(t.until); told.push(`${what} +${Math.round(t.to.morale - t.from.morale)}`); if (!(h.treat.done && Math.abs(h.morale - t.to.morale) < 0.6 && Math.abs(h.health - t.to.health) < 0.01 && t.to.morale > 50)) told.push('WRONG'); }
+  check('a treat does what it said it would', !told.includes('WRONG'), told.join(', '));
+  h.morale = 60; h.doing = null; q.act('treat', [h.id, 'rest'], q.lastSeen + 1000); q.send(h.id, 1, q.lastSeen + 2000); check('and is forgotten if they are sent out', h.treat === null);
+}
+
 // ── goats ──
 {
   const q = new Game(null, T0), h = q.addHero('Bram'), k = q.addHero('Pim'); h.kit = { ...STRONG }; q.gold = 1000; let feeds = 0;

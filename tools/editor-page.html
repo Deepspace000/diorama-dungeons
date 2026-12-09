@@ -80,7 +80,7 @@ take(JSON.parse($('mine').textContent));
 const tidy = (t) => t.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...').replace(/\s*[–—]\s*/g, ' - ').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 function wrong(q, t) {
   if (t.length > q.max) return `Too long by ${t.length - q.max}. The most is ${q.max} letters and spaces.`;
-  const bad = [...new Set([...(q.at.startsWith('kin/') ? t.replaceAll('{me}', '') : t)].filter((c) => !letters.has(c)))];
+  const bad = [...new Set([...(q.at.startsWith('kin/') ? t.replaceAll('{me}', '') : q.at.startsWith('tale/') ? t.replaceAll('{name}', '') : t)].filter((c) => !letters.has(c)))];
   return bad.length ? `The game has no letter for: ${bad.join(' ')}` : '';
 }
 const problems = () => [...[...edits.values()].filter((e) => e.now).map((e) => [e.at, e.now]), ...adds.map((a) => [a.at, a.text])].filter(([at, t]) => parts.has(at) && wrong(parts.get(at), t)).length;
