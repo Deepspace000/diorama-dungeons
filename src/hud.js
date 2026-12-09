@@ -20,7 +20,7 @@ export const PERSONALITIES = {
 // and the report card.
 
 // Each glyph is rows of '#' and '.', separated by '/'. Seven rows sit on the line; two more hang below.
-const GLYPHS = {
+export const GLYPHS = {
   A: '.###./#...#/#...#/#####/#...#/#...#/#...#', B: '####./#...#/#...#/####./#...#/#...#/####.',
   C: '.###./#...#/#..../#..../#..../#...#/.###.', D: '####./#...#/#...#/#...#/#...#/#...#/####.',
   E: '#####/#..../#..../####./#..../#..../#####', F: '#####/#..../#..../####./#..../#..../#....',
