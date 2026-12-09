@@ -166,12 +166,18 @@ function nudge(kind) {
   if (ok && desk) { record.nudges.push({ step, kind, mine: true }); desk.nudge(record.id, step, kind); }
   return ok;
 }
+// The report card shuts by itself a minute after it comes up (the adventurer is already on the trail home with what
+// they found); touching it starts the minute again. Timed by the clock, so it also shuts in a minimised window.
+const SHUT_AFTER = 60; let shutAt = 0;
+const shutIn = () => Math.max(0, Math.ceil((shutAt - Date.now()) / 1000)), closeButton = () => ({ id: 'close', label: 'Close', live: () => ({ label: `Close (${shutIn()})` }) });
+setInterval(() => { if (shutAt && mode === 'report' && Date.now() >= shutAt) { shutAt = 0; leave('close'); } }, 500);
 function finishRun(result) {
   mode = 'report';
   let buttons;
   if (desk) {
     const firstEver = game.heroes.length <= 1 && Object.keys(game.clears).length === 0 && params.has('intro');
-    buttons = firstEver ? [{ id: 'town', label: 'To the tavern' }] : framed ? [{ id: 'again', label: 'Send again', live: againButton }, { id: 'close', label: 'Close' }] : [{ id: 'again', label: 'Send again', live: againButton }, { id: 'town', label: 'Tavern' }, { id: 'close', label: 'Close' }];
+    buttons = firstEver ? [{ id: 'town', label: 'To the tavern' }] : framed ? [{ id: 'again', label: 'Send again', live: againButton }, closeButton()] : [{ id: 'again', label: 'Send again', live: againButton }, { id: 'town', label: 'Tavern' }, closeButton()];
+    shutAt = firstEver ? 0 : Date.now() + SHUT_AFTER * 1000;
   } else {
     save.gold += result.loot.gold; save.gems += result.loot.gems; save.level = result.hero.level; save.xp = result.hero.xp; save.runs++;
     for (const [k, v] of Object.entries(result.loot.materials)) save.materials[k] = (save.materials[k] || 0) + v;
@@ -272,7 +278,7 @@ function overWall(secret, cx, cy) {
   return cx > x0 - near && cx < x1 + near && cy > y0 - near && cy < y1 + near;
 }
 let pull = null;                                             // the report card being dragged up or down
-window.addEventListener('wheel', (e) => { if (mode === 'report' && hud.scrollReport(e.deltaY * 0.3)) return; zoomTo = clamp(zoomTo - e.deltaY * 0.0012, 0, 1); }, { passive: true });
+window.addEventListener('wheel', (e) => { if (mode === 'report' && shutAt) shutAt = Date.now() + SHUT_AFTER * 1000; if (mode === 'report' && hud.scrollReport(e.deltaY * 0.3)) return; zoomTo = clamp(zoomTo - e.deltaY * 0.0012, 0, 1); }, { passive: true });
 onPinch(() => { pull = null; }, (ratio) => { zoomTo = clamp(zoomTo + Math.log(ratio) * 0.9, 0, 1); });       // two fingers zoom, as the wheel does
 window.addEventListener('pointermove', (e) => {
   if (sliding) { slide(e.clientX); return; }
@@ -299,6 +305,7 @@ window.addEventListener('pointerdown', (e) => {
   const off = hit ? null : hud.outside(e.clientX, e.clientY);              // a click outside a box closes it
   if (hit === 'hintbox' || off === 'hintbox') { hud.hint = null; return; }
   if (hit === 'lookshut' || off === 'lookshut') { lookOpen = false; return; }
+  if (mode === 'report' && shutAt) shutAt = Date.now() + SHUT_AFTER * 1000;      // still being looked at
   if (off && mode === 'report' && hud.report.age > 1.5) { sfx('click'); leave(off); return; }
   if (!hit && mode === 'report' && hud.report && hud.report.max) { const b = hud.report.bar, x = e.clientX / hud.zoom; pull = { y: e.clientY, bar: !!b && x >= b.x && x < b.x + b.w }; document.body.setPointerCapture(e.pointerId); return; }
   if (hit === 'again') again();

@@ -24,6 +24,10 @@ export function xpToNext(level) { return Math.round(500 * Math.pow(1.6, Math.min
 export function xpForLevel(level) { let total = 0; for (let l = 1; l < level; l++) total += xpToNext(l); return total; }   // total needed to reach a level
 // kit: what has been bought for them ({ atk, hp, def } in steps, and more: what their worn things add; see kitOf). mood: what their morale does to them,
 // from -0.25 (miserable) to +0.05 (in high spirits), as a share of health and attack.
+// When someone who manages their own pack drinks a healing draught: below this share of their health, by personality.
+// The worried drink early; the hopeful and the furious leave it late.
+export const DRINK_AT = { scared: 0.3, neurotic: 0.25, depressed: 0.22, rigid: 0.2, quiet: 0.2, chatty: 0.18, funny: 0.16, dark: 0.14, optimistic: 0.1, angry: 0.1 };
+export const drinkAt = (voice) => DRINK_AT[voice] ?? 0.2;
 export function heroStats(level, traits = [], kit = {}, mood = 0) {
   const L = Math.max(1, level), grow = Math.pow(1.2, L - 1), more = kit.more || {};
   const hpMax = Math.round((30 * grow + (traits.includes('Sturdy') ? 4 : 0) + 6 * (kit.hp || 0) + (more.hp || 0)) * (1 + Math.min(0, mood)));
@@ -126,7 +130,7 @@ export class DungeonRun {
       name: heroSave.name || 'Adventurer', x: 0, y: 0, px: 0, py: 0, face: 1,
       hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, level: heroSave.level || 1, xp: Math.max(heroSave.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
       gold: 0, gems: 0, materials: {}, weapons, wield: weapons[0], weapon: WEAPONS[weapons[0]].blow, traits, kit, gear, mood, power: powerOf(s, weapons, heroSave.potions || 0), potions: heroSave.potions || 0, heals: heroSave.heals || POTION.heals,
-      shield: armourOf(heroSave.worn, armourFor(level, opts.hard || 0)), slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', kin: heroSave.kin || null, speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1) * gear.walk,
+      shield: armourOf(heroSave.worn, armourFor(level, opts.hard || 0)), slots: heroSave.slots || PACKS[0].slots, auto: heroSave.auto !== false, drinkAt: drinkAt(heroSave.voice), knows: { ...(heroSave.knows || {}) }, look: heroSave.look || 1, voice: this.voice.voice, voiceKnown: heroSave.voiceKnown !== false, style: heroSave.style || 'steady', kin: heroSave.kin || null, speed: (traits.includes('Hasty') ? 1.08 : 1) * (this.style.walk || 1) * gear.walk,
       state: 'climb', node: null, vy: 0, falling: false, cd: 0.4, hurt: 0, web: 0, act: null, attack: null, dodge: null, guard: 0, stepT: 0,
     };
     if (level.goldStack || this.hard.pay > 1) this.hero.goldStack = Math.round((level.goldStack || STACK.gold) * this.hard.pay);
@@ -572,7 +576,7 @@ export class DungeonRun {
     const dmg = raw ? atk : big ? this.bossBlow(h, hard, MOBS[from.kind]) : Math.max(1, Math.round(softened(hard * (0.75 + this.rand() * 0.5), h.def)));        // blows land harder or softer
     h.hp -= dmg; h.hurt = 0.24; this.stats.taken += dmg; if (this.fight) this.fight.taken += dmg; else this.fight = { taken: dmg, kills: 0 };
     this.emit('hurt', { x: h.x, y: h.y + 1.2, dmg, by: from ? from.kind : how, how, ...(this.crushed ? { crush: true } : {}) });
-    if (h.hp > 0 && h.hp / h.hpMax < 0.35 && h.auto) this.drink();          // a healing draught, drunk in the nick of time
+    if (h.hp > 0 && h.hp / h.hpMax < h.drinkAt && h.auto) this.drink();          // a healing draught, drunk when their nerve says so (DRINK_AT)
     if (h.hp <= 0 && h.gear.rise && !h.risen) { h.risen = true; h.hp = Math.round(h.hpMax * h.gear.rise); this.emit('rise', { x: h.x, y: h.y, amount: h.hp }); this.say('rise'); return true; }      // the feather burns up, and they are back on their feet
     if (h.hp <= 0 && this.helper()) {                         // down, but not alone: somebody gets them back on their feet
       h.hp = 0; h.downed = true; h.attack = null; const was = h.act; this.emit('downed', { x: h.x, y: h.y, name: h.name });
@@ -622,7 +626,7 @@ export class DungeonRun {
     const weapons = (save.weapons || []).filter((w) => WEAPONS[w]); if (!weapons.length) weapons.push('sword');
     const c = {
       mate: i + 1, name: save.name || 'Companion', look: save.look || 1, kin: save.kin || null, traits, kit, gear, mood, level: save.level || 1, xp: Math.max(save.xp || 0, s.xpFrom), xpNext: s.xpNext, xpFrom: s.xpFrom,
-      hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, weapons, wield: weapons[0], weapon: WEAPONS[weapons[0]].blow, potions: save.potions || 0, heals: save.heals || POTION.heals, potionsUsed: 0, slots: save.slots || PACKS[0].slots,
+      hp: s.hpMax, hpMax: s.hpMax, atk: s.atk, def: s.def, weapons, wield: weapons[0], weapon: WEAPONS[weapons[0]].blow, potions: save.potions || 0, heals: save.heals || POTION.heals, potionsUsed: 0, drinkAt: drinkAt(save.voice), slots: save.slots || PACKS[0].slots,
       knows: { ...(save.knows || {}) }, learned: {}, x: 0, y: 0, px: 0, py: 0, i: 0, face: 1, state: 'climb', still: false, cd: 0.5 + 0.25 * i, hurt: 0, web: 0, dodge: null, falling: false, out: false, shield: armourOf(save.worn, armourFor(this.level, this.hardness)), levels: 0, gained: 0, free: null, foe: null, armedFor: null,
     };
     if (save.health !== undefined && save.health < 1) c.hp = Math.max(1, Math.round(s.hpMax * save.health));      // they set out as hurt as they were
@@ -712,7 +716,7 @@ export class DungeonRun {
     const dmg = raw ? atk : big ? this.bossBlow(c, hard, MOBS[from.kind]) : Math.max(1, Math.round(softened(hard * (0.75 + this.rand() * 0.5), c.def)));
     c.hp -= dmg; c.hurt = 0.24; this.stats.taken += dmg; if (this.fight) this.fight.taken += dmg; else this.fight = { taken: dmg, kills: 0 };
     this.emit('hurt', { x: c.x, y: c.y + 1.2, dmg, by: from ? from.kind : how, how, who: c.mate, ...(this.crushed ? { crush: true } : {}) });
-    if (c.hp > 0 && c.hp / c.hpMax < 0.35 && c.potions > 0) { c.potions--; c.potionsUsed++; const n = Math.min(c.hpMax - c.hp, c.heals); c.hp += n; this.emit('heal', { x: c.x, y: c.y, amount: n, potion: true }); }
+    if (c.hp > 0 && c.hp / c.hpMax < c.drinkAt && c.potions > 0) { c.potions--; c.potionsUsed++; const n = Math.min(c.hpMax - c.hp, c.heals); c.hp += n; this.emit('heal', { x: c.x, y: c.y, amount: n, potion: true }); }
     if (c.hp <= 0 && c.gear.rise && !c.risen) { c.risen = true; c.hp = Math.round(c.hpMax * c.gear.rise); this.emit('rise', { x: c.x, y: c.y, amount: c.hp, who: c.mate }); this.say('rise'); return true; }
     if (c.hp <= 0) { c.hp = 0; c.out = true; c.state = 'down'; this.emit('mateOut', { who: c.mate, name: c.name, x: c.x, y: c.y }); this.say('mateOut'); }
     return true;
