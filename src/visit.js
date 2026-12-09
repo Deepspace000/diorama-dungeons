@@ -51,7 +51,7 @@ if (game) useWords(game.settings);
 const levelId = Number(params.get('dungeon') || 1), level = getLevel(levelId);
 const FOLK = ['folk_farmer', 'folk_miller', 'folk_nan', 'folk_post', 'folk_hermit', 'folk_painter', 'folk_orchard', 'folk_captain', 'folk_bees'];
 const LOOKS = ['hero2', 'hero3', 'hero5', 'hero6', 'hero9', 'hero10', 'hero11', 'hero13', 'hero14', 'hero15'];
-await loadSprites([...FOLK, ...LOOKS, 'goat1', 'goat3']);
+await loadSprites([...FOLK, ...LOOKS, 'goat1', 'goat2', 'goat3', 'goat4', 'goat5', 'goat6']);
 const lens = new Lens(renderer), governor = new Governor(renderer, lens);
 const hud = new Hud(document.getElementById('hud'), { bigger: 0.4 });
 const sparks = new Sparks(scene);
@@ -101,21 +101,24 @@ function addWorkers(first) {
   dwellers.forEach((p, j) => { const home = at(live.houses + j); if (home) place(p, home, 0); });
   const shop = at(live.houses + dwellers.length); if (shop) others.forEach((p, k) => place(p, shop, k));
 }
+const VAR = { ...VARIANTS, goat: 6 };      // the game's own goat sprites have six coats
+// how big each animal is next to a person (a person is 0.8): insects tiny, cat and rabbit small, dog about knee to waist, goat waist, deer about a person
+const BEAST_SIZE = { ladybug: 0.22, bee: 0.28, firefly: 0.3, butterfly: 0.38, moth: 0.38, snail: 0.28, frog: 0.3, bird: 0.38, rabbit: 0.4, hedgehog: 0.36, duck: 0.4, tortoise: 0.36, cat: 0.42, dog: 0.55, goat: 0.72, deer: 0.8 };
 function addBeasts(f) {
   const v = folkNow(); if (!v || !v.settled) return;
   const homes = village.info.houses, share = Math.max(0.15, plan[f] / Math.max(1, plan.reduce((a, b) => a + b, 0))), list = [];
   const pets = { cat: [], dog: [], goat: [] }; for (const p of v.pets) pets[p.kind].push(p.name);
   for (const [kind, c] of Object.entries(v.creatures)) {
     const n = Math.round(c.wild) + c.bought; let named = [...(pets[kind] || [])];
-    for (let i = 0; i < n; i++) { const bought = i < c.bought, name = bought && SPECIES[kind].pet ? named.shift() : null; list.push({ kind, name, variant: name ? hashOf(name) % (VARIANTS[kind] || 1) : (i % (VARIANTS[kind] || 1)) }); }
+    for (let i = 0; i < n; i++) { const bought = i < c.bought, name = bought && SPECIES[kind].pet ? named.shift() : null; list.push({ kind, name, variant: name ? hashOf(name) % (VAR[kind] || 1) : (i % (VAR[kind] || 1)) }); }
   }
   const shown = Math.min(list.length, 46), step = list.length / Math.max(1, shown), mine = Math.max(1, Math.round(shown * share));
   const chosen = []; for (let i = 0; i < shown; i++) chosen.push(list[Math.floor(i * step)]);
   const named = chosen.filter((c) => c.name), plain = chosen.filter((c) => !c.name), take = [...named, ...plain.slice(0, Math.max(0, mine - named.length))];
   take.forEach((c, i) => {
-    const home = homes[(i * 3 + hashOf(c.kind)) % homes.length], flying = FLYERS.has(c.kind), sprite = new PixelSprite(animalId(c.kind, c.variant), { glow: c.kind === 'firefly' ? 2.6 : 1.2 }), small = ['ladybug', 'bee', 'firefly', 'butterfly', 'moth'].includes(c.kind);
-    const sc = small ? 1.25 : ['deer', 'goat', 'dog'].includes(c.kind) ? 0.9 : 1.0, shadow = flying ? null : shadowOf(0.9, 0.4);
-    const b = { sprite, shadow, home, name: c.name, kind: c.kind, flying, x: clamp(home.x + (pool() - 0.5) * 6, home.a, home.b), y: home.y, z: 0.5 + pool() * 0.5, state: 'wait', t: pool() * 3, tx: 0, speed: ({ snail: 0.06, tortoise: 0.1, ladybug: 0.12, frog: 0.3, hedgehog: 0.2, duck: 0.3, deer: 0.45, goat: 0.4, dog: 0.55, cat: 0.4, rabbit: 0.5 })[c.kind] || 0.3, ph: pool() * 6.28, sp: 0.5 + pool() * 0.7, rx: 1.5 + pool() * 3, lift: kindLift(c.kind), cx: clamp(home.x + (pool() - 0.5) * 8, home.a, home.b), last: 0 };
+    const home = homes[(i + hashOf(c.kind)) % homes.length], flying = FLYERS.has(c.kind), sprite = new PixelSprite(c.kind === 'goat' ? 'goat' + (1 + c.variant % 6) : animalId(c.kind, c.variant), { glow: c.kind === 'firefly' ? 2.6 : c.kind === 'goat' ? 0 : 1.2 });
+    const sc = BEAST_SIZE[c.kind] || 0.4, shadow = flying ? null : shadowOf(2.2 * sc, 0.9 * sc), spot = (i * 0.6180339 + hashOf(c.kind) * 0.0007) % 1;
+    const b = { sprite, shadow, home, name: c.name, kind: c.kind, flying, x: clamp(home.a + 0.6 + spot * Math.max(1, home.b - home.a - 1.2), home.a, home.b), y: home.y, z: 0.4 + (i % 5) * 0.12, tagH: 0.3 + sc * 1.3, state: 'wait', t: pool() * 3, tx: 0, speed: ({ snail: 0.06, tortoise: 0.1, ladybug: 0.12, frog: 0.3, hedgehog: 0.2, duck: 0.3, deer: 0.45, goat: 0.4, dog: 0.55, cat: 0.4, rabbit: 0.5 })[c.kind] || 0.3, ph: pool() * 6.28, sp: 0.5 + pool() * 0.7, rx: 1.5 + pool() * 3, lift: kindLift(c.kind), cx: clamp(home.x + (pool() - 0.5) * 8, home.a, home.b), last: 0 };
     sprite.group.scale.setScalar(sc); sprite.face(pool() < 0.5 ? -1 : 1, true); people.add(sprite.group); if (shadow) people.add(shadow);
     if (c.kind === 'firefly') { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(0.55, 0.75, 0.1) })); b.glowMesh = m; people.add(m); }
     beasts.push(b);
@@ -140,7 +143,7 @@ function beastFrame(dt, t) {
       if (b.glowMesh) { b.glowMesh.position.set(x - 0.15, y + 0.02, z + 0.05); b.glowMesh.scale.setScalar(0.7 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.2 + b.ph))); }
     } else {
       const h = b.home; b.t -= dt;
-      if (b.state === 'wait' && b.t <= 0) { b.tx = clamp(h.x + (pool() - 0.5) * Math.min(h.b - h.a, 9), h.a, h.b); b.state = 'walk'; b.z = clamp(0.4 + pool() * 0.55, 0.38, 0.95); }
+      if (b.state === 'wait' && b.t <= 0) { b.tx = clamp(b.x + (pool() - 0.5) * 3.5, h.a, h.b); b.state = 'walk'; b.z = clamp(b.z + (pool() - 0.5) * 0.25, 0.38, 0.95); }
       else if (b.state === 'walk') { const d = b.tx - b.x, step = b.speed * dt; if (Math.abs(d) <= step) { b.x = b.tx; b.state = 'wait'; b.t = 2 + pool() * 6; } else { b.x += Math.sign(d) * step; spr.face(d); } }
       spr.play(b.state === 'walk' ? 'walk' : 'idle'); spr.update(dt);
       const hop = b.state === 'walk' && ['rabbit', 'frog'].includes(b.kind) ? Math.abs(Math.sin(t * 8 + b.ph)) * 0.18 : 0;
@@ -291,7 +294,7 @@ function drawHud(dt) {
   const w = Math.max(textWidth(title, 2), ...lines.map((q) => textWidth(q))) + 22, h = 28 + 11 * lines.length + 8;
   hud.panel(8, 8, w, h); drawText(c, title, 18, 16, INK, 2, false); lines.forEach((q, i) => drawText(c, q, 18, 36 + i * 11, i ? SOFT : INK, 1, false));
   hud.button('close', 'Close', W - textWidth('Close') - 16, 8);
-  const placed = []; for (const v of nameTags()) { if (v.state === 'in') continue; const [sx, sy] = project(v.x, v.y + (v.flying || v.kind === 'deer' ? 1.5 : 1.25), v.z), z = hud.zoom || 1, nm = v.name, tw = textWidth(nm); const tx = Math.round(sx / z - tw / 2); let ty = Math.round(sy / z); for (let k = 0; k < 6 && placed.some((q) => Math.abs(q[1] - ty) < 9 && tx < q[0] + q[2] && q[0] < tx + tw); k++) ty += 9; placed.push([tx, ty, tw]); drawText(c, nm, tx, ty, v.kind === 'dweller' ? '#c8f0a0' : v.kind === 'painter' ? '#ffc0e0' : v.kind === 'designer' ? '#b8e4ff' : '#fff2c8', 1, true); }
+  const placed = []; for (const v of nameTags()) { if (v.state === 'in') continue; const [sx, sy] = project(v.x, v.y + (v.tagH || 1.25), v.z), z = hud.zoom || 1, nm = v.name, tw = textWidth(nm); const tx = Math.round(sx / z - tw / 2); let ty = Math.round(sy / z); for (let k = 0; k < 6 && placed.some((q) => Math.abs(q[1] - ty) < 9 && tx < q[0] + q[2] && q[0] < tx + tw); k++) ty += 9; placed.push([tx, ty, tw]); drawText(c, nm, tx, ty, v.kind === 'dweller' ? '#c8f0a0' : v.kind === 'painter' ? '#ffc0e0' : v.kind === 'designer' ? '#b8e4ff' : '#fff2c8', 1, true); }
   if (level.floors.length > 1) {
     const labels = level.floors.map((_, i) => String(i + 1)), bw = labels.map((l) => textWidth(l) + 10), total = bw.reduce((a, b) => a + b + 3, -3);
     let x = Math.round((W - total) / 2); const y = H - 22; drawText(c, 'Floor', x - textWidth('Floor') - 8, y + 3, '#d6ccf2');

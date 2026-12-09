@@ -112,8 +112,9 @@ export function drawGarden(hud, s, site, W, H, now, pot) {
   let yy = top;
   if (!v.settled) { drawText(c, 'The monsters are back. Everyone waits in town until it is settled again.', x + 12, yy, BAD, 1, false); yy += 14; }
   if (tab === 'numbers') {
-    const animals = Object.entries(v.creatures).map(([k, q]) => `${Math.round(q.wild + q.bought)} ${SPECIES[k].plural}`);
+    const animals = Object.entries(v.creatures).map(([k, q]) => `${Math.round(q.wild + q.bought)} ${Math.round(q.wild + q.bought) === 1 ? SPECIES[k].name.toLowerCase() : SPECIES[k].plural}`);
     const text = [
+      [`Working here: ${v.D} dwellers, ${v.S} designers, ${v.P} painters.`, INK],
       [`Beauty: ${Math.round(v.B)} of 100. ${v.S ? `Designers can take it up to ${Math.round(v.beautyCap)}.` : 'Designers raise it.'}`, INK],
       [`Open flowers and herbs: ${v.kinds.map((k) => k.name.toLowerCase()).join(', ')}.`, INK],
       [`Flowers now: ${Math.round(v.flowers)}, room for ${Math.round(v.K)}. Animals: ${animals.length ? animals.join(', ') : 'none yet'}.`, INK],
@@ -144,6 +145,6 @@ export function drawGarden(hud, s, site, W, H, now, pot) {
 export function gardenLines(s, id, now) {
   const v = viewOf(s, id, now); if (!v.settled) return [];
   const animals = Math.round(v.animals);
-  if (!v.people.length && !animals && !v.started) return ['Nobody works here yet. Hire dwellers, designers and painters at the Dungeon Hiring Hall.'];
-  return [`Garden: ${Math.round(v.flowers)} flowers of ${v.kinds.length} kinds, ${animals} animals. Beauty ${Math.round(v.B)} of 100.`, `Today's harvest: ${Math.round(v.harvest)} flowers cut, ${gp(v.gold)} gold. Wages ${gp(v.wages)}. ${v.net >= 0 ? 'Left over' : 'Short by'} ${gp(Math.abs(v.net))} a day.`, `Working here: ${v.D} dwellers, ${v.S} designers, ${v.P} painters.`];
+  if (!v.people.length && !animals && !v.started) return ['Nobody works in the garden yet. Hire people at the Dungeon Hiring Hall.'];
+  return [`Garden: ${Math.round(v.flowers)} flowers, ${animals} animals, ${v.net >= 0 ? 'plus' : 'minus'} ${gp(Math.abs(v.net))} gold a day. Open the Garden for more.`];
 }

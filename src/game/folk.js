@@ -212,7 +212,7 @@ export function paintMult(f, id) {
     const n = paintNow(f, id, part);
     if (!n) { out[part] = null; continue; }
     const hex = n.hex, k = n.k, c = rgbOf(hex), lum = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
-    const m = c.map((v) => Math.max(0.12, (v * 0.55 + lum * 0.3) * 2.3));          // brighter paint lifts the stone, darker paint darkens it
+    const m = c.map((v) => Math.max(0.06, v * 3.6 - 0.15 + lum * 0));          // strong: a colour must show on dark stone too; paler paint lifts the stone, darker paint darkens it
     out[part] = m.map((v) => 1 + (v - 1) * k);
   }
   return out;

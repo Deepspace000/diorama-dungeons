@@ -75,7 +75,7 @@ export function personCanvas(p) { personId(p); return kept.get(personKey(p)); }
 // ── animals ──
 const CAT = [['#e89a4a', '#b8602a'], ['#8a8a96', '#5a5a66'], ['#3a3440', '#24202a'], ['#f4f0e8', '#3a3440']], DOG = [['#b07840', '#7a4a22'], ['#3a3440', '#24202a'], ['#f0e8d8', '#8a5a34'], ['#e8b860', '#b07830']];
 const BUTTER = [['#f08a24', '#3a2a2a'], ['#4a8af0', '#1c2a5a'], ['#f2d84a', '#8a5a1a']];
-export const VARIANTS = { cat: CAT.length, dog: DOG.length, butterfly: BUTTER.length };
+export const VARIANTS = { cat: CAT.length, dog: DOG.length, butterfly: BUTTER.length, goat: 6 };
 function drawAnimal(P, f, kind, v) {
   const o = f ? 1 : 0;
   switch (kind) {
@@ -86,7 +86,7 @@ function drawAnimal(P, f, kind, v) {
     case 'cat': { const [c, d] = CAT[v % CAT.length]; P.oy = 7; P.ell(13, 17, 6.5, 3.5, c); P.ell(20, 13, 3.6, 3.2, c); P.px(18, 9, c); P.px(18, 10, c); P.px(22, 9, c); P.px(22, 10, c); P.px(18, 9, d); P.px(22, 9, d); P.rect(5 + o, 9, 2, 9, c); P.rect(5 + o, 8, 2, 1, d); for (const x of [10, 13, 16]) P.rect(x, 14, 1, 3, d); P.px(19, 12, '#58d058'); P.px(22, 12, '#58d058'); P.px(21, 14, '#f08aa0'); if (v % CAT.length === 3) { P.ell(21, 15, 2, 1.5, '#fff'); P.rect(10, 19, 5, 2, '#fff'); } P.rect(9, 21, 2, 2 - o, c); P.rect(11, 21, 2, 2, c); P.rect(16, 21, 2, 2 - (1 - o), c); P.rect(18, 21, 2, 2, c); break; }
     case 'dog': { const [c, d] = DOG[v % DOG.length]; P.oy = 5; P.ell(13, 16, 7.5, 4, c); P.ell(21, 11, 3.6, 3.2, c); P.rect(22, 12, 4, 3, shade(c, 1.12)); P.px(25, 12, INK); P.px(21, 9, INK); P.rect(18, 9, 2, 5, d); P.rect(4, 10 - o, 2, 6, c); P.px(24, 15, '#f08aa0'); P.rect(8, 19, 2, 5 - o, c); P.rect(11, 19, 2, 5 - (1 - o), c); P.rect(16, 19, 2, 5 - o, c); P.rect(19, 19, 2, 5 - (1 - o), c); if (v % DOG.length === 2) { P.ell(11, 15, 2, 2, d); P.ell(16, 17, 1.5, 1.5, d); } break; }
     case 'goat': P.oy = 3; P.ell(12, 16, 7.5, 4.2, '#f0ece0'); P.ell(20, 10, 3.2, 3.2, '#f0ece0'); P.rect(22, 11, 3, 3, '#e0d8c4'); P.px(24, 12, INK); P.px(20, 9, INK); P.px(19, 5 - o, '#a89878'); P.px(18, 4 - o, '#a89878'); P.px(21, 5, '#a89878'); P.px(22, 4, '#a89878'); P.px(19, 7, '#d8d0bc'); P.px(24, 15, '#d8d0bc'); P.px(24, 16, '#d8d0bc'); P.rect(5, 12, 2, 2, '#f0ece0'); P.rect(7, 19, 2, 7 - o, '#d8d0bc'); P.rect(10, 19, 2, 7, '#d8d0bc'); P.rect(15, 19, 2, 7 - (1 - o), '#d8d0bc'); P.rect(18, 19, 2, 7, '#d8d0bc'); P.rect(9, 14, 5, 2, '#d8d0bc'); break;
-    case 'deer': P.oy = 1; P.ell(12, 16, 7, 4, '#a8683c'); P.ell(11, 18, 4, 2, '#d8b088'); P.rect(18, 8, 3, 9, '#a8683c'); P.ell(21, 7, 3, 2.5, '#b87a48'); P.rect(23, 7, 3, 2, '#d8b088'); P.px(25, 7, INK); P.px(21, 6, INK); for (const [x, y] of [[8, 14], [11, 13], [14, 14], [16, 15]]) P.px(x, y, '#f0e0c8'); P.rect(5, 13, 2, 2, '#fff'); P.rect(7, 19, 1, 8 - o, '#7a4a22'); P.rect(10, 19, 1, 8, '#7a4a22'); P.rect(15, 19, 1, 8 - (1 - o), '#7a4a22'); P.rect(18, 19, 1, 8, '#7a4a22'); for (const [x, y] of [[19, 5], [19, 3], [18, 2], [20, 1], [22, 4], [23, 2], [24, 1], [22, 1]]) P.px(x, y, '#e8d8b0'); break;
+    case 'deer': P.oy = 1; P.ell(12, 16, 7, 4, '#a8683c'); P.ell(11, 18, 4, 2, '#d8b088'); P.rect(18, 8, 3, 9, '#a8683c'); P.ell(21, 7, 3, 2.5, '#b87a48'); P.rect(23, 7, 3, 2, '#d8b088'); P.px(25, 7, INK); P.px(21, 6, INK); for (const [x, y] of [[8, 14], [11, 13], [14, 14], [16, 15]]) P.px(x, y, '#f0e0c8'); P.rect(5, 13, 2, 2, '#fff'); P.rect(7, 19, 1, 8 - o, '#7a4a22'); P.rect(10, 19, 1, 8, '#7a4a22'); P.rect(15, 19, 1, 8 - (1 - o), '#7a4a22'); P.rect(18, 19, 1, 8, '#7a4a22'); for (const [x, y] of [[19, 5], [19, 3], [18, 2], [20, 1], [22, 4], [23, 2], [24, 1], [22, 1]]) P.px(x, y, '#e8d8b0'); break; break;
     case 'butterfly': { const [a, b] = BUTTER[v % BUTTER.length]; P.oy = 5; P.rect(15, 10, 2, 7, '#3a2a2a'); P.px(14, 8, '#3a2a2a'); P.px(17, 8, '#3a2a2a'); if (!f) { P.ell(10, 11, 4.5, 4.5, a); P.ell(22, 11, 4.5, 4.5, a); P.ell(11, 17, 3, 3, shade(a, 0.85)); P.ell(21, 17, 3, 3, shade(a, 0.85)); for (const x of [9, 22]) P.px(x, 11, b); P.px(10, 9, '#fff'); P.px(21, 9, '#fff'); } else { P.ell(13, 11, 2.2, 5, a); P.ell(19, 11, 2.2, 5, a); P.px(13, 10, b); P.px(19, 10, b); } break; }
     case 'moth': P.oy = 5; P.rect(15, 10, 2, 7, '#6a5a48'); P.px(13, 8, '#8a7a68'); P.px(18, 8, '#8a7a68'); P.px(12, 7, '#8a7a68'); P.px(19, 7, '#8a7a68'); if (!f) { P.ell(10, 12, 5, 4, '#b8a888'); P.ell(22, 12, 5, 4, '#b8a888'); P.ell(10, 12, 2, 2, '#e8dcc0'); P.ell(22, 12, 2, 2, '#e8dcc0'); P.px(10, 12, '#5a4a38'); P.px(22, 12, '#5a4a38'); } else { P.ell(13, 12, 2.4, 5, '#b8a888'); P.ell(19, 12, 2.4, 5, '#b8a888'); } break;
     case 'ladybug': P.oy = 12; P.ell(16, 14, 4, 3, '#d8302a'); P.px(16, 11, INK); P.rect(16, 12, 1, 5, INK); for (const [x, y] of [[14, 13], [18, 13], [14, 15], [18, 15]]) P.px(x, y, INK); P.ell(20, 14, 1.4, 1.4, INK); P.px(14 - o, 17, INK); P.px(18 + o, 17, INK); break;
@@ -103,7 +103,15 @@ export function animalId(kind, variant = 0) {
   if (!kept.has(id)) register(id, sheet((P, f) => drawAnimal(P, f, kind, variant), 2, glowing ? (P, f) => { P.oy = 8; P.ell(13, 14, 2.4, 1.8, '#e8ff58'); void f; } : null), { idle: { frames: [0, 0, 1, 1], fps: 3 }, walk: { frames: [0, 1], fps: 5 }, fly: { frames: [0, 1], fps: 9 } });
   return id;
 }
-export const animalCanvas = (kind, v = 0) => kept.get(animalId(kind, v));
+// The goat is the game's own goat sprite (assets/sprites/goatN.png, frame 0), drawn into a portrait once the picture has loaded.
+const goatPics = {};
+function goatCanvas(v) {
+  const n = 1 + (v % 6), have = goatPics[n]; if (have) return have.canvas;
+  const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 32; const img = new Image(); goatPics[n] = { canvas };
+  img.onload = () => { const c = canvas.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(img, 0, 0, 30, 24, 1, 5, 30, 24); c.drawImage(img, 0, 0, 30, 24, 33, 5, 30, 24); };
+  img.src = new URL('../assets/sprites/goat' + n + '.png', import.meta.url).href; return canvas;
+}
+export const animalCanvas = (kind, v = 0) => (kind === 'goat' ? goatCanvas(v) : kept.get(animalId(kind, v)));
 export const FLYERS = new Set(['butterfly', 'moth', 'bee', 'firefly', 'bird']);
 
 // ── flowers ──

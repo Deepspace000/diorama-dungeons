@@ -1023,7 +1023,7 @@ class TownHud extends Hud {
         if (!D.next) lines.push('Fully decorated. Nothing more to buy here.');
         else if (s.gold >= D.price) { lines.push(...wrapText(`Next: ${D.next.name}. ${D.next.blurb} Inside: ${D.next.inside} Score +${D.next.score}, ${D.price} gold.`, w - 20)); buttons.push([`decorate:${site.dungeon}`, `Buy ${D.next.name.toLowerCase()} (${D.price})`]); }
         else lines.push(...wrapText(`Next: ${D.next.name}. ${D.next.blurb} Inside: ${D.next.inside} Score +${D.next.score}, ${D.price} gold. ${D.price - s.gold} more gold needed.`, w - 20));
-        lines.push(['Dungeon folk'], ...gardenLines(s, site.dungeon, now).flatMap((t) => wrapText(t, w - 20)));
+        lines.push(...gardenLines(s, site.dungeon, now).flatMap((t) => wrapText(t, w - 20)));
         if (s.built && (s.built.hall || s.built.creatures)) buttons.push([`gardenof:${site.dungeon}`, 'Garden']);
       } else if (D.n) lines.push(...wrapText(`${D.n} decorations are put away while monsters hold the place. They count for nothing until it is settled again.`, w - 20));
       const bare = crew.map(fitted), on = crew.length ? wrapText(`${TIERS[want].name} armour worn: ${crew.map((h, i) => `${h.name} ${bare[i]} of 4`).join(', ')}.`, w - 20) : [], tint = Math.min(...bare) >= 4 ? '#3d7a3a' : Math.max(...bare) > 0 ? '#b8741a' : '#a8322a';
