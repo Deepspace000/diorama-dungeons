@@ -206,7 +206,7 @@ export function buildTown() {
   // its own winds out from the square to each way underground, and they lie far apart: one to each
   // side of the island. First come fields, then woods with ponds and low grassy hills.
   const tavern = { x: 36, z: 1, w: 6, d: 5 }, hub = [39.5, 8.5], fire = { x: 34.5, z: 11.6 };
-  const out = (x, z) => Math.hypot((x - hub[0]) / 1.35, z - hub[1]), FIELDS = [14.5, 25.5];        // how far out somewhere is; the fields lie between these two
+  const out = (x, z) => Math.hypot((x - hub[0]) / 1.35, z - hub[1]), NEAR = 14.5;        // how far out somewhere is; the houses and the square lie within NEAR
   const hollow = { x: 1, z: -6 };              // Glowcap Hollow: the block its mouth is cut into, facing east
   const mine = { x: 21, z: -27 };               // the boarded mine: the block its door is in, facing south
   const field = [                              // four more ways underground, each a mound with a mouth facing south
@@ -292,13 +292,54 @@ export function buildTown() {
     if (ok) lots.push({ x, z });
   }
   const inPlot = (x, z, pad = 0) => plots.concat(lots).some((p) => x >= p.x - pad && x < p.x + 3 + pad && z >= p.z - pad && z < p.z + 3 + pad);
+  // the fields: separate plots of their own sizes, small near the houses and large far out, each fenced, some with a corner left out. They are staked out before the ponds, hills and trees, which keep clear of them.
+  const frand = rng(5151), farms = [], mound = (x, z, pad) => mounds.some((m) => Math.hypot(x - m[0], z - m[1]) < m[2] + pad);
+  const inFarm = (f, x, z) => x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && !(f.cut && x >= f.cut[0] && x <= f.cut[2] && z >= f.cut[1] && z <= f.cut[3]);
+  const farmAt = (x, z, pad = 0) => farms.some((f) => x >= f.x0 - pad && x < f.x1 + 1 + pad && z >= f.z0 - pad && z < f.z1 + 1 + pad);      // inside a plot's block grown by pad
+  const CLASSES = [[15, 22, 9, 13, 28, 58], [15, 21, 9, 13, 24, 56], [14, 20, 8, 12, 22, 52], [13, 18, 8, 11, 26, 50], [9, 13, 6, 9, 15, 38], [9, 12, 6, 8, 14, 34], [8, 12, 6, 8, 12, 30], [9, 13, 6, 9, 18, 42], [5, 8, 4, 6, 9, 22], [5, 7, 4, 6, 9, 22], [5, 8, 4, 5, 9, 24], [6, 8, 4, 6, 10, 24], [5, 7, 4, 5, 9, 20], [5, 8, 4, 6, 10, 26]];
+  const gateCells = new Set();
+  const fits = (f) => {
+    if (farms.some((g) => f.x0 - 3 <= g.x1 && f.x1 + 3 >= g.x0 && f.z0 - 3 <= g.z1 && f.z1 + 3 >= g.z0)) return false;
+    for (let z = f.z0 - 1; z <= f.z1 + 1; z++) for (let x = f.x0 - 1; x <= f.x1 + 1; x++) {
+      const px = x + 0.5, pz = z + 0.5, inside = inFarm(f, x, z);
+      if (!land(x, z) || edge(x, z) < 2 || out(px, pz) < 8 || inTavern(px, pz, 1.2) || yardAt(px, pz, 0.6) || inPlot(px, pz, inside ? 1.3 : 0.6) || secretAt(px, pz, 0.4) || mound(px, pz, 0.6) || (inside && (pathCells.has(key(x, z)) || laneCells.has(key(x, z)) || nearTrail(px, pz, 1.5)))) return false;
+    }
+    return true;
+  };
+  CLASSES.forEach(([w0, w1, d0, d1, r0, r1], ci) => {
+    for (let t = 0; t < 3000; t++) {
+      const ang = frand() * 6.2832, dist = r0 + frand() * (r1 - r0);
+      let w = w0 + Math.floor(frand() * (w1 - w0 + 1)), d = d0 + Math.floor(frand() * (d1 - d0 + 1)); if (frand() < 0.5) [w, d] = [d, w];
+      const x0 = Math.round(hub[0] + Math.cos(ang) * dist * 1.35 - w / 2), z0 = Math.round(hub[1] + Math.sin(ang) * dist - d / 2); let f = { x0, z0, x1: x0 + w - 1, z1: z0 + d - 1, cut: null };
+      if (!fits(f)) continue;
+      const room = ci < 4 ? 8 : ci < 8 ? 4 : 0, goal = Math.floor(frand() * (room + 1));      // the big ones spread out into whatever room they find, one block at a time
+      for (let g = 0, grown = 0; g < 60 && grown < goal * 2; g++) {
+        const side = Math.floor(frand() * 4), h = { ...f, x0: f.x0 - (side === 0), x1: f.x1 + (side === 1), z0: f.z0 - (side === 2), z1: f.z1 + (side === 3) };
+        if (fits(h)) { f = h; grown++; }
+      }
+      const W = f.x1 - f.x0 + 1, D = f.z1 - f.z0 + 1;
+      if (W >= 9 && D >= 6 && frand() < 0.45) { const nw = 2 + Math.floor(frand() * 3), nd = 2 + Math.floor(frand() * 2), cx = frand() < 0.5, cz = frand() < 0.5; f.cut = [cx ? f.x0 : f.x1 - nw + 1, cz ? f.z0 : f.z1 - nd + 1, cx ? f.x0 + nw - 1 : f.x1, cz ? f.z0 + nd - 1 : f.z1]; }
+    f.fence = new Set();                                    // a ring of cells round the plot
+    for (let z = f.z0 - 1; z <= f.z1 + 1; z++) for (let x = f.x0 - 1; x <= f.x1 + 1; x++) {
+      if (inFarm(f, x, z)) continue; let near = false;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (inFarm(f, x + dx, z + dz)) near = true;
+      if (near && !pathCells.has(key(x, z)) && !laneCells.has(key(x, z))) f.fence.add(key(x, z));       // open where a trail runs through it
+    }
+    let gate = null, gd = 1e9;                              // and a gate on the side that faces the nearest trail
+    for (const c of f.fence) { const [x, z] = c.split(',').map(Number); for (const q of pathCells) { const [a, b] = q.split(',').map(Number), dd = Math.hypot(a - x, b - z); if (dd < gd) { gd = dd; gate = c; } } }
+    if (gate) { f.fence.delete(gate); gateCells.add(gate); }
+    const n = farms.length, wide = f.x1 - f.x0 >= f.z1 - f.z0; f.n = n; f.crop = CROPS[(n * 5) % CROPS.length]; f.along = frand() < 0.62 ? wide : !wide;
+    let gx = (f.x0 + f.x1) >> 1, gz = (f.z0 + f.z1) >> 1; if (!inFarm(f, gx, gz)) gz = f.cut[1] > gz ? f.z0 : f.z1; if ((f.along ? gz : gx) % 2 === 0) { if (f.along) gz += gz < f.z1 ? 1 : -1; else gx += gx < f.x1 ? 1 : -1; }
+    f.guard = key(gx, gz); farms.push(f); break;
+    }
+  });
   // ponds and hills, scattered through the woods clear of everything else (a hill may sit across a trail, which then cuts through it)
   const prand = rng(977), blobs = [];
   const scatter = (count, small, large, off) => {
     const found = [];
     for (let tries = 0; tries < 2600 && found.length < count; tries++) {
       const rx = small + prand() * (large - small), rz = rx * (0.7 + prand() * 0.3), x = X0 + 7 + prand() * (W - 14), z = Z0 + 7 + prand() * (D - 14), r = Math.max(rx, rz);
-      if (out(x, z) < FIELDS[1] + 1.5 + r || secretAt(x, z, r + 0.5) || edge(Math.floor(x), Math.floor(z)) < r + 1 || laneCells.has(key(Math.floor(x), Math.floor(z)))) continue;
+      if (out(x, z) < NEAR + r || farmAt(x, z, r + 2.2) || secretAt(x, z, r + 0.5) || edge(Math.floor(x), Math.floor(z)) < r + 1 || laneCells.has(key(Math.floor(x), Math.floor(z)))) continue;
       if ((off >= 0 && nearTrail(x, z, r + off)) || inTavern(x, z, r + 2.5) || inPlot(x, z, r + 1) || Math.hypot(x - fire.x, z - fire.z) < r + 3.5 || Math.hypot(x - hub[0], z - hub[1]) < r + 3) continue;
       if (mounds.some((m) => Math.hypot(x - m[0], z - m[1]) < r + m[2]) || blobs.some((q) => Math.hypot(x - q.x, z - q.z) < r + Math.max(q.rx, q.rz) + 1.5)) continue;
       const o = { x, z, rx, rz, high: 1.4 + prand() * 1.7 }; found.push(o); blobs.push(o);
@@ -326,20 +367,16 @@ export function buildTown() {
   // grass: low hills, cut through wherever a trail crosses them
   const hillAt = (x, z) => (pathCells.has(key(x, z)) || inTavern(x, z, 1) || inPlot(x, z) || pondAt(x, z) || laneCells.has(key(x, z)) ? 0 : Math.max(0, ...hills.map((o) => bump(o, x, z))));
   const height = (x, z) => Math.max(rockAt(x, z), hillAt(x, z));
-  // the fields: wedges that run outwards from the town, with the rows running out as well, and a grass strip between one and the next
-  const N_FIELDS = CROPS.length, fieldAt = (x, z) => {
-    const d = out(x + 0.5, z + 0.5); if (d < FIELDS[0] || d > FIELDS[1] || pathCells.has(key(x, z)) || laneCells.has(key(x, z)) || nearTrail(x + 0.5, z + 0.5, 1.6) || yardAt(x + 0.5, z + 0.5) || inPlot(x + 0.5, z + 0.5, 1.2)) return null;
-    const a = (Math.atan2((z + 0.5 - hub[1]), (x + 0.5 - hub[0]) / 1.35) / 6.2832 + 1) % 1 * N_FIELDS, n = Math.floor(a), off = a - n; if (Math.min(off, 1 - off) / N_FIELDS * 6.2832 * d < 0.8) return null;
-    const mid = (n + 0.5) / N_FIELDS * 6.2832, along = Math.abs(Math.cos(mid)) * 1.35 > Math.abs(Math.sin(mid)); return { n, crop: CROPS[n], along, row: along ? z : x };
-  };
-  const crops = new Map(); for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) { const f = fieldAt(x, z); if (f) crops.set(key(x, z), f); }
+  // the crops: rows in each plot, running along its longer side
+  const crops = new Map();
+  for (const f of farms) for (let z = f.z0; z <= f.z1; z++) for (let x = f.x0; x <= f.x1; x++) if (inFarm(f, x, z) && !pathCells.has(key(x, z))) crops.set(key(x, z), { n: f.n, crop: f.crop, along: f.along, row: f.along ? z : x, guard: f.guard === key(x, z) });
   const square = (x, z) => Math.hypot(x + 0.5 - hub[0] + 0.4, (z + 0.5 - hub[1] - 0.8) * 1.15) < 4.6 && !inTavern(x, z);
   const kind = (x, z) => {
     if (inTavern(x, z) || inPlot(x, z)) return 'dirt';
     if (square(x, z)) return 'rock_top';
     if (crops.has(key(x, z))) return 'soil' + (crops.get(key(x, z)).crop === 'hay' ? 'hay' : '');
     if (pondAt(x, z) && !rockAt(x, z)) return 'water';
-    return pathCells.has(key(x, z)) ? 'dirt' : 'grass';
+    return pathCells.has(key(x, z)) || gateCells.has(key(x, z)) ? 'dirt' : 'grass';
   };
 
   // ── the ground: an island of tiles, ragged underneath ──
@@ -353,7 +390,7 @@ export function buildTown() {
     const free = (qx, qz) => land(qx, qz) && !used.has(key(qx, qz)) && kind(qx, qz) === k && height(qx, qz) === height(x, z);
     if (r < 0.3 && free(x + 1, z)) w = 2; else if (r < 0.6 && free(x, z + 1)) d = 2;
     for (let dz = 0; dz < d; dz++) for (let dx = 0; dx < w; dx++) used.add(key(x + dx, z + dz));
-    const pale = k === 'rock_top' ? [1.25, 1.12, 1.05] : k === 'soilhay' ? SOIL.hay : k === 'soil' ? [0.86, 0.66, 0.6] : pathCells.has(key(x, z)) && !rockAt(x, z) ? [1.55, 1.42, 1.12] : null, sh = shade();      // trails are of paler, trodden earth, so they show among the trees
+    const pale = k === 'rock_top' ? [1.25, 1.12, 1.05] : k === 'soilhay' ? SOIL.hay : k === 'soil' ? [0.86, 0.66, 0.6] : (pathCells.has(key(x, z)) || gateCells.has(key(x, z))) && !rockAt(x, z) ? [1.55, 1.42, 1.12] : null, sh = shade();      // trails are of paler, trodden earth, so they show among the trees
     B.add('dirt', x + w / 2, -0.5, z + d / 2, w, 1, d, { gap: 0.02, bevel: 0.045, lid: level(x, z) && (w === 1 || level(x + 1, z)) && (d === 1 || level(x, z + 1)), top: rockAt(x, z) ? 'rock' : k.startsWith('soil') ? 'dirt' : k, tint: pale ? [sh[0] * pale[0], sh[1] * pale[1], sh[2] * pale[2]] : sh });
   }
   const doorway = (x, z, y) => (x === hollow.x && z === hollow.z && y < 2) || (x === mine.x && z === mine.z && y < 1) || field.some((f) => x === f.x && z === f.z + 1 && y < 2);
@@ -449,11 +486,30 @@ export function buildTown() {
   { let spot = [hub[0] + 3.4, hub[1] + 3.6]; for (const s of [[3.4, 3.6], [-3.2, -1.2], [2.6, 4.2], [0.4, 4.6], [-1.4, 4.4]]) if (!pathCells.has(key(Math.floor(hub[0] + s[0]), Math.floor(hub[1] + s[1]))) && Math.hypot(hub[0] + s[0] - fire.x, hub[1] + s[1] - fire.z) > 2.6) { spot = [hub[0] + s[0], hub[1] + s[1]]; break; } well(B, ...spot); }
   const yard = Object.fromEntries(yards.map((y) => [y.id, y]));
   windmill(B, rand, yard.mill.x, yard.mill.z, bake); barn(B, rand, yard.barn.x, yard.barn.z, bake); hives(B, rand, yard.hives.x, yard.hives.z, bake);
-  const guards = new Set();
-  for (const [k, f] of crops) { const [x, z] = k.split(',').map(Number); if ((f.crop === 'cabbage' || f.crop === 'pumpkin') && !guards.has(f.n) && Math.abs(out(x, z) - 20) < 1 && f.row % 2) { guards.add(f.n); scarecrow(B, x + 0.5, z + 0.5); } else plant(B, rand, f.crop, x, z, f.row, f.along); }
-  for (let z = Z0; z < Z1; z++) for (let x = X0; x < X1; x++) {           // a low hedge round the outside of them all, open where a trail goes through
-    const d = out(x + 0.5, z + 0.5); if (d < FIELDS[1] + 0.2 || d > FIELDS[1] + 1.25 || nearTrail(x + 0.5, z + 0.5, 1.5) || laneCells.has(key(x, z)) || height(x, z)) continue;
-    B.add('leaves', x + 0.5, 0.3, z + 0.5, 1.02, 0.6, 1.02, { bevel: 0.12, tint: shade(0.75) });
+  for (const [k, f] of crops) { const [x, z] = k.split(',').map(Number); if (f.guard && (f.crop === 'cabbage' || f.crop === 'pumpkin' || f.crop === 'hay')) scarecrow(B, x + 0.5, z + 0.5); else plant(B, rand, f.crop, x, z, f.row, f.along); }
+  // a fence of posts and rails round every plot, open at its gate and wherever a trail runs through
+  for (const f of farms) {
+    const has = (x, z) => f.fence.has(key(x, z));
+    for (const c of f.fence) {
+      const [x, z] = c.split(',').map(Number), nx = has(x - 1, z) + has(x + 1, z), nz = has(x, z - 1) + has(x, z + 1), end = nx + nz < 2, bend = nx && nz;
+      if (end || bend || (x + z) % 3 === 0) { const pale = shade(0.9).map((v) => v * 1.35); B.add(wood, x + 0.5, end ? 0.62 : 0.55, z + 0.5, 0.2, end ? 1.24 : 1.1, 0.2, { gap: 0, bevel: 0.03, tint: pale }); B.add(wood, x + 0.5, end ? 1.28 : 1.14, z + 0.5, 0.28, 0.08, 0.28, { gap: 0, bevel: 0.02, tint: pale }); }
+      if (!has(x - 1, z) && has(x + 1, z)) { let n = 1; while (has(x + n, z)) n++; for (const y of [0.45, 0.82]) B.add(wood, x + n / 2, y, z + 0.5, n, 0.13, 0.13, { gap: 0, bevel: 0.03, tint: [1.3, 1.3, 1.3] }); }
+      if (!has(x, z - 1) && has(x, z + 1)) { let n = 1; while (has(x, z + n)) n++; for (const y of [0.45, 0.82]) B.add(wood, x + 0.5, y, z + n / 2, 0.13, 0.13, n, { gap: 0, bevel: 0.03, tint: [1.3, 1.3, 1.3] }); }
+    }
+  }
+  // hedgerows: low hedges a little way off some of the fences, with gaps in them. They keep out of the trails, yards and ponds.
+  const hedged = new Set();
+  const hedgeOk = (x, z) => land(x, z) && edge(x, z) >= 1 && !height(x, z) && !farmAt(x, z, 2) && !pathCells.has(key(x, z)) && !laneCells.has(key(x, z)) && !nearTrail(x + 0.5, z + 0.5, 2.0) && !yardAt(x + 0.5, z + 0.5, 0.8) && !inPlot(x + 0.5, z + 0.5, 1.2) && !inTavern(x + 0.5, z + 0.5, 1.5) && !secretAt(x + 0.5, z + 0.5, 0.8) && !mound(x + 0.5, z + 0.5, 1) && !ponds.some((q) => within(q, x + 0.5, z + 0.5, 1)) && Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) > 3 && out(x + 0.5, z + 0.5) > 9;
+  for (const f of farms) {
+    if ((f.x1 - f.x0 + 1) * (f.z1 - f.z0 + 1) < 50 || frand() < 0.12) continue;
+    const side = Math.floor(frand() * 4), off = 3 + (frand() < 0.3 ? 1 : 0), horiz = side < 2, lo = (horiz ? f.x0 : f.z0) - 1 + Math.floor(frand() * 3), hi = (horiz ? f.x1 : f.z1) + 1 - Math.floor(frand() * 3);
+    let gap = 0;
+    for (let t = lo; t <= hi; t++) {
+      if (gap > 0) { gap--; continue; } if (frand() < 0.07) { gap = 1 + Math.floor(frand() * 2); continue; }
+      const x = horiz ? t : side === 2 ? f.x0 - off : f.x1 + off, z = horiz ? (side === 0 ? f.z0 - off : f.z1 + off) : t;
+      if (!hedgeOk(x, z)) continue;
+      hedged.add(key(x, z)); B.add('leaves', x + 0.5, 0.3, z + 0.5, 1.02, 0.6 + frand() * 0.16, 1.02, { bevel: 0.12, tint: shade(0.75) });
+    }
   }
 
   // the woods proper
@@ -470,14 +526,17 @@ export function buildTown() {
     P.add('bark', x, y + 0.5 * s, z, 0.28 * s, 1.0 * s, 0.28 * s, { bevel: 0.05 });
     for (let i = 0; i < 4; i++) P.add('leaves', x, y + (1.1 + i * 0.62) * s, z, (1.5 - i * 0.34) * s, 0.66 * s, (1.5 - i * 0.34) * s, { bevel: 0.12, tint: dark });
   };
-  const roomFor = (x, z, r) => land(Math.floor(x), Math.floor(z)) && edge(Math.floor(x), Math.floor(z)) >= 1 && !nearTrail(x, z, r) && !inTavern(x, z, 1.4) && !inPlot(x, z, 0.6) && !yardAt(x, z, 0.4) && !secretAt(x, z, 0.9) && !laneCells.has(key(Math.floor(x), Math.floor(z))) && (out(x, z) < FIELDS[0] - 1 || out(x, z) > FIELDS[1] + 1.6) && !rockAt(Math.floor(x), Math.floor(z))
+  const nearHedge = (x, z) => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (hedged.has(key(Math.floor(x) + dx, Math.floor(z) + dz)) && Math.hypot(Math.floor(x) + dx + 0.5 - x, Math.floor(z) + dz + 0.5 - z) < 1.35) return true; return false; };
+  const copse = (x, z) => Math.sin(x * 0.21 + 1) + Math.sin(z * 0.27 + 2) + Math.sin((x + z) * 0.13) + Math.sin((x - z) * 0.17 + 4);      // thick here, open there, so the woods come in copses
+  const roomFor = (x, z, r) => land(Math.floor(x), Math.floor(z)) && edge(Math.floor(x), Math.floor(z)) >= 1 && !nearTrail(x, z, r) && !inTavern(x, z, 1.4) && !inPlot(x, z, 0.6) && !yardAt(x, z, 0.4) && !secretAt(x, z, 0.9) && !laneCells.has(key(Math.floor(x), Math.floor(z))) && !farmAt(x, z, 2.2) && !nearHedge(x, z) && !rockAt(Math.floor(x), Math.floor(z))
     && !ponds.some((p) => within(p, x, z, 0.5)) && Math.hypot(x - fire.x, z - fire.z) > 3.4 && Math.hypot(x - hub[0], z - hub[1]) > 2.6
     && !field.some((f) => Math.abs(x - f.x - 0.5) < 6.2 && z > f.z + 1 && z < f.z + 11) && !(Math.abs(z - hollow.z - 0.5) < 6.2 && x > hollow.x && x < hollow.x + 11);      // room in front of each mouth for its flowers and defences
   const trunks = [];
   for (let tries = 0; tries < 26000 && trunks.length < 620; tries++) {
     const x = X0 + 1.5 + rand() * (W - 3), z = Z0 + 1.5 + rand() * (D - 3), s = 0.7 + rand() * 0.6;
     if (!roomFor(x, z, 2.1) || trunks.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.55)) continue;
-    if (out(x, z) < FIELDS[0] && rand() < 0.8) continue;              // only a few among the houses
+    if (out(x, z) < NEAR && rand() < 0.8) continue;              // only a few among the houses
+    if (rand() > Math.min(1, Math.max(0.07, 0.5 + copse(x, z) * 0.2 + (edge(Math.floor(x), Math.floor(z)) < 9 ? 0.08 : 0)))) continue;
     trunks.push([x, z]); if (rand() < 0.38) pine(x, z, s); else tree(x, z, s);
   }
   for (let tries = 0, made = 0; tries < 5000 && made < 150; tries++) {                   // bushes, thickest along the trails
@@ -491,7 +550,7 @@ export function buildTown() {
   const grand = rng(4242);
   lots.forEach((p, i) => garden(B, grand, p.x, p.z, i, (x, z) => clearOf(x, z, 0.1) && !onPlot(x, z, 0.1) && !pathCells.has(key(Math.floor(x), Math.floor(z))) && !lots.some((q) => q !== p && x > q.x - 0.2 && x < q.x + 3.2 && z > q.z - 0.2 && z < q.z + 2.2)));
   tools(B, grand, [['fork', yard.barn.x + 2.3, yard.barn.z + 1.2], ['bucket', yard.barn.x - 0.4, yard.barn.z + 2.6], ['spade', yard.mill.x - 2.0, yard.mill.z + 0.9], ['bucket', hub[0] - 1.9, hub[1] + 0.9]]);
-  const openTo = (x, z) => clearOf(x, z, 0.35) && !inHouse(x, z, 1.15) && !onPlot(x, z, 0.4) && out(x, z) < FIELDS[0] + 1 && Math.hypot(x - pot.x, z - pot.z) > 0.9;
+  const openTo = (x, z) => clearOf(x, z, 0.35) && !inHouse(x, z, 1.15) && !onPlot(x, z, 0.4) && out(x, z) < NEAR + 1 && !farmAt(x, z, 1) && Math.hypot(x - pot.x, z - pot.z) > 0.9;
   const TEAL = '#2dffc8', VIOLET = '#9a5cff', PINK = '#ff4fa3', CYAN = '#49c8ff';
   const glow = { '#ffd27a': { emissive: new THREE.Color(0xffb050), emissiveIntensity: 3.0 } };
   for (const c of [TEAL, VIOLET, PINK, CYAN]) glow[c] = { emissive: new THREE.Color(c), emissiveIntensity: 1.1 };
@@ -506,7 +565,7 @@ export function buildTown() {
   for (let tries = 0; tries < 6000 && patches.length < 48; tries++) {
     const x = X0 + 2 + rand() * (W - 4), z = Z0 + 2 + rand() * (D - 4);
     if (!roomFor(x, z, 0.9) || !nearTrail(x, z, 2.0) || patches.some((q) => Math.hypot(q[0] - x, q[1] - z) < 5)) continue;
-    if (out(x, z) < FIELDS[0] && rand() < 0.75) continue;                       // the houses have light enough of their own
+    if (out(x, z) < NEAR && rand() < 0.75) continue;                       // the houses have light enough of their own
     patches.push([x, z, [TEAL, VIOLET, PINK, CYAN][patches.length % 4]]);
   }
   const sporefall = field[3], gallery = field[1];
