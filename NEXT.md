@@ -2,6 +2,10 @@
 
 Written 8 December 2026, when work was paused. Read this first when picking the game up again, and keep it current.
 
+## Not released yet: fields and woods
+
+The town no longer has a ring of wedge-shaped fields inside an oval of forest. `src/town.js` now stakes out about a dozen separate plots (`farms`, placed with the seeded `frand(5151)`, before ponds, hills and trees): small ones near the houses, big ones that grow into whatever room they find further out, some with a corner left out. Each has a post-and-rail fence with a gate on the side facing the nearest trail (open too where a trail runs through it), its own crop and row direction, and a scarecrow. Hedgerows run off some fences. The trees come in copses (`copse()` noise), with single trees between, a few near the houses, and a thinner fringe at the island rim. `FIELDS` is gone; `NEAR` (14.5) is the radius of the houses. Seen in the real game at `zoom=0.6`; not played through.
+
 ## What this push holds
 
 Everything below is in this repository. It is also on the public play copy (<https://deepspace000.github.io/diorama-dungeons-play/>) since version 0.0.4.
