@@ -20,7 +20,7 @@ export const HIRE_COST = 240;              // a typical price; each poster names
 export const LOOKS = CAST.length - 1;      // how many different-looking adventurers there are sprites for
 export const BEDS = 3;                       // a small tavern sleeps three; the loft takes it to five
 export const MAX_HEROES = 5;                 // as many adventurers as there can be, for now
-export const AWAY_CAP = 8 * 3600;            // runs make at most this many seconds of progress while the game is closed
+export const AWAY_CAP = 4 * 3600;            // runs make at most this many seconds of progress while the game is closed
 // Monsters in each dungeon: each kill lowers the number, and at none the dungeon is settled and nobody is sent.
 // They creep back, filling it again in CREEP.perLevel hours for each of its levels (the near ones fill fastest);
 // once a quarter of them are back it is overrun and open again.

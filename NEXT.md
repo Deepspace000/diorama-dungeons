@@ -219,6 +219,7 @@ The user's design: each dungeon has a population; kills lower it; at none it is 
 - The dungeon card says how many are left, or that it is settled and when it will be overrun. The away notice names dungeons settled while away. `town.setSettled(ids)` dresses a settled mouth (`settledMark` in `src/town.js`).
 - Runs still spawn their full set of monsters; the last trip may kill more than were left (clamped at 0).
 - Harder settings are locked until every dungeon has been settled at least once (`allSettledOnce`, `hardestOpen(clear, game)`; `pop[id].once`). A setting chosen before counts as Normal (`hardNow` in `send`). The user asked for this.
+- Time away now counts for at most 4 hours (`AWAY_CAP`, was 8). The user chose this after seeing one absence earn 60-75% as much as with 8.
 - A finished quest is asked for again only after 8 hours (`ASK_AGAIN`, per quest in `quests.back`); new quests still come at once. The user asked for this.
 - Still open: with 3 adventurers `tools/playthrough.mjs` still makes about 200,000 gold from runs on Normal by hour 20 (Painted Hills pay).
 
