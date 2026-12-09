@@ -2,7 +2,9 @@
 
 Written 8 December 2026, when work was paused. Read this first when picking the game up again, and keep it current.
 
-## Not released yet: residents' houses
+## Residents' houses
+
+Released as version 0.0.27.
 
 A second money sink for late game gold. Bought one at a time from the pot (`game.houses`, `act('house', [], now)`); old saves have none. The rules are in `src/game/houses.js`, the drawing in `src/townhouses.js` (planning), `src/town.js` (the views) and `src/country.js` (`residence`), the card in `src/townwin.js`.
 
@@ -522,6 +524,8 @@ Released as version 0.0.25.
 - Walking by personality (`PACE` in `src/sim/run.js`): optimistic and dark walk 12% faster; angry 14% slower and stops to sulk; depressed 20% slower; scared stops often and briefly; neurotic stops to think; chatty stops to talk to things nearby. New line kinds `startle`, `chatter`, `sulk` in `src/sim/barks.js`. `nextPause` starts at a fixed 9 s so no extra dice are drawn when a run begins (an extra draw changed every run's outcome and broke the party test).
 - The report card shuts by itself after 60 seconds, counting down on its Close button; a click or scroll starts the minute again (`SHUT_AFTER` in `src/dungeon.js`).
 
-## Not released yet: jewel title screen
+## Jewel title screen
+
+Released as version 0.0.27.
 
 The title page (`src/title.js`, `src/title.html`) no longer shows the town. The name is drawn in gemstones (`src/gemtitle.js`: the game's own pixel letters, one cut stone per pixel, fixed seed `SEED`, painted once per window size onto the `#gems` canvas; the twinkling stars and the two gems beside the pointed menu item are drawn every frame on `#glints`). Behind it is the live Glass Cathedral rampart (dungeon 12, floor 5) built with `buildWorld` and the dungeon lens, drifting slowly. Building the whole floor took 5 seconds, so `cutOut()` in title.js builds only a box round the rampart (about 0.3 s; the title is ready in under a second here). `?cam=x,y,h` and `?gemseed=n` are testing aids. Not played on a real iPad.
