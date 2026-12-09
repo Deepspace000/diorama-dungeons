@@ -248,6 +248,18 @@ The plot loop in `src/town.js` now tries 400 spots, not 80. With 80 only six of 
 
 Released as version 0.0.24.
 
+## Not released yet: defences (step 2 of 4)
+
+Bought per dungeon, once it has been settled (`pop[id].once`), from the Defences block of its card (`src/defcard.js`; clicks are `defend:<what>:<dungeon>`, `Game.act('defend', [what, id])`). Rules in `src/game/defences.js`, stored in `game.defs[id]`; `popOf` takes them into account, so the creep stays a straight line between changes (`Game.mind` stores a fresh `{ n, at }` when something is bought, and every `advance`, also for the time the game was closed).
+
+- Prices are base x scale, scale = 1 for the first dungeon up to 5 for the eleventh (`scaleOf`): tower 500, gate 700, fortifications 1,600 (need the gate), each of up to 3 traps 350; guards a daily wage of 100 x scale from the pot, no price to hire.
+- Gate: monsters get in at 60% of the pace. With fortifications 35%. Each trap catches 10% of those getting in and pays 2 x scale gold for each. Guards stop all of them while the pot can pay them; when it runs dry they leave at that moment (`defs[id].left`) and the creep carries on from there. The tower shows the count and the time to overrun on the card (without it the card says nobody is watching), and warns (card line and a red flag and lit beacon on the tower) when it will be overrun within 3 hours.
+- Pictures: `src/defmark.js` (`town.setDefences`): gate, wall and palisade, tower, trap pits, and two guards (`folk_captain` sprite, `mindGuards` in `townwin.js`). To make room the woods are kept back from in front of each mouth (`roomFor` in `town.js`, `room` in `hills.js`), which re-rolls some of the trees there.
+- The tower and the wall sit to the left of the mouth as the default camera sees it, so that the mouth and its glow stay in view.
+- Not decided: guards are charged also while the dungeon is full of monsters again; wages while the game is closed are not capped at 8 hours.
+
+## Not released yet: Repeat keeps going after a loss
+
 A loss (or a retreat) no longer switches Repeat off: the adventurer is patched up, rests until fit (spirits back to steady, `MORALE.steady`), and goes out again, whatever their "if it goes badly" plan says. Repeat ends only when called off, or when they cannot be sent. "Try again for" now also has 8 hours, and rests until fit before going back. Code: `onward` and `finish` in `src/game/state.js`; checks in `tools/game-test.mjs`.
 
 ## Dearer adventurers

@@ -514,6 +514,37 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
     check('with fewer kills than nets, only the kills are caught', d.catches(rec, { ...res, killed: { slime: 1 } }, [x])[0].n === 1); }
   check('a save from before the hunter still loads', (() => { const old = JSON.parse(JSON.stringify(c)); delete old.caught; old.heroes.forEach((h) => { delete h.nets; delete h.cages; }); const l = new Game(old, T0); return typeof l.caught === 'object' && l.heroes[0].nets === 0; })());
 }
+// ── defences: keeping monsters out of a settled dungeon ──
+{ const dfn = await import('../src/game/defences.js'), HR = 3600e3, at0 = sec(100);
+  const fresh = (id = 1, gold = 100000) => { const g = new Game(null, at0); g.gold = gold; g.pop[id] = { n: 0, at: at0, settled: true, once: true }; return g; };
+  const back = (g, hours, id = 1) => popOf(g, id, at0 + hours * HR).n, full = DUNGEONS[1].pop, hours1 = popOf(fresh(), 1, at0).hours;
+  const plain = back(fresh(), 2);
+  check('with no defences monsters creep back at the plain pace', Math.abs(plain - full * 2 / hours1) < 0.01, `${plain.toFixed(1)}`);
+  const gate = fresh(); check('a gate can be bought for a settled dungeon, and costs gold', gate.act('defend', ['gate', 1], at0) && gate.gold === 100000 - dfn.priceOf('gate', 1));
+  check('a gate slows them to 60%', Math.abs(back(gate, 2) - plain * 0.6) < 0.01, `${back(gate, 2).toFixed(1)} against ${plain.toFixed(1)}`);
+  const fort = fresh(); check('fortifications need a gate first', !fort.act('defend', ['fort', 1], at0) && fort.act('defend', ['gate', 1], at0) && fort.act('defend', ['fort', 1], at0));
+  check('fortifications slow them to 35%', Math.abs(back(fort, 2) - plain * 0.35) < 0.01, `${back(fort, 2).toFixed(1)}`);
+  const open = new Game(null, at0); open.gold = 99999; check('nothing can be bought for a dungeon that has never been settled', !open.act('defend', ['gate', 1], at0) && !open.act('defend', ['tower', 1], at0));
+  const poor = fresh(1, 100); check('and nothing without the gold', !poor.act('defend', ['gate', 1], at0) && poor.gold === 100);
+  const mid = fresh(); mid.act('defend', ['gate', 1], at0 + 1 * HR); const o = popOf(mid, 1, at0 + 3 * HR).n;      // an hour at full pace, then two with the gate
+  check('buying a defence later keeps the creep so far, then slows it', Math.abs(o - full * (1 + 2 * 0.6) / hours1) < 0.01, `${o.toFixed(1)}`);
+  const trap = fresh(); for (let i = 0; i < 3; i++) trap.act('defend', ['trap', 1], at0); check('up to three traps, no more', !trap.act('defend', ['trap', 1], at0) && dfn.defOf(trap, 1).traps === 3);
+  const goldBefore = trap.gold; trap.advance(at0 + 4 * HR);
+  check('traps catch a share of those coming and pay a little gold', Math.abs(popOf(trap, 1, at0 + 4 * HR).n - plain * 2 * 0.7) < 0.1 && trap.gold > goldBefore && trap.gold - goldBefore <= Math.round(full * 4 / hours1 * 0.3 * dfn.trapGold(1)) + 1, `${trap.gold - goldBefore} gold, ${popOf(trap, 1, at0 + 4 * HR).n.toFixed(1)} in`);
+  const tow = fresh(); tow.act('defend', ['gate', 1], at0); tow.act('defend', ['fort', 1], at0); tow.act('defend', ['tower', 1], at0); const hoursTo = popOf(tow, 1, at0).eta;
+  check('the lookout tower knows when it will be overrun, and warns inside 3 hours', !popOf(fresh(), 1, at0).tower && popOf(tow, 1, at0).tower && Math.abs(hoursTo - full * CREEP.overrun / (full / hours1 * 0.35)) < 0.01 && !popOf(tow, 1, at0).warn && popOf(tow, 1, at0 + (hoursTo - 2) * HR).warn && !popOf(tow, 1, at0 + (hoursTo - 4) * HR).warn, `${hoursTo.toFixed(1)} hours`);
+  const gd = fresh(1, 1000), wage = dfn.wageOf(1); check('guards cost a daily wage to hire', !fresh(1, wage - 1).act('defend', ['guards', 1], at0) && gd.act('defend', ['guards', 1], at0));
+  gd.advance(at0 + 12 * HR);
+  check('while paid, guards let no monsters in, and the wage comes out of the pot', popOf(gd, 1, at0 + 12 * HR).n === 0 && popOf(gd, 1, at0 + 12 * HR).guarded && Math.abs(1000 - gd.gold - wage / 2) <= 1, `${1000 - gd.gold} gold for half a day`);
+  const gp = fresh(1, 150); gp.act('defend', ['guards', 1], at0); gp.advance(at0 + 40 * HR); const quitAt = dfn.defOf(gp, 1).left;
+  check('when the pot runs dry the guards leave', !dfn.defOf(gp, 1).guards && gp.gold <= 1 && quitAt > at0 && quitAt < at0 + 40 * HR, `left after ${((quitAt - at0) / HR).toFixed(1)} hours`);
+  check('and then the monsters creep back from that moment', Math.abs(popOf(gp, 1, at0 + 41 * HR).n - full * (41 * HR - (quitAt - at0)) / HR / hours1) < 0.5, `${popOf(gp, 1, at0 + 41 * HR).n.toFixed(1)}`);
+  const away = fresh(1, 1000); away.act('defend', ['guards', 1], at0); const lazy = JSON.parse(JSON.stringify(away)), back2 = new Game(lazy, at0 + 3 * HR); back2.advance(at0 + 3 * HR);
+  check('wages and creep are worked out from the clock, also while the game is closed', Math.abs(1000 - back2.gold - wage * 3 / 24) <= 1 && popOf(back2, 1, at0 + 3 * HR).n === 0, `${1000 - back2.gold} gold`);
+  const gd2 = fresh(1, 1000); gd2.act('defend', ['guards', 1], at0); check('guards can be sent away', gd2.act('defend', ['dismiss', 1], at0 + HR) && !dfn.defOf(gd2, 1).guards && Math.abs(popOf(gd2, 1, at0 + 3 * HR).n - plain) < 0.01);
+  check('the cost grows with the dungeon', dfn.priceOf('gate', 11) > dfn.priceOf('gate', 6) && dfn.priceOf('gate', 6) > dfn.priceOf('gate', 1) && dfn.wageOf(11) > dfn.wageOf(1));
+  const kept = JSON.parse(JSON.stringify(tow)); check('defences are kept in a save', dfn.defOf(new Game(kept, at0), 1).tower);
+}
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);
