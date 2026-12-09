@@ -117,7 +117,24 @@ Released as version 0.0.25.
 4. **Pre-made:** every picture, sound and behaviour for the existing creatures, the six block kinds of each theme, chests, springs, cocoons, traps, pits and glowing decor. **New:** each `enemies` entry needs a sprite (`assets/sprites/<id>.png` and `.json`, plus `_glow.png`, via `tools/make-art.js`), a `MOBS` entry, and a name in the dungeon's lists. If its `mind` is an existing behaviour nothing else is needed; a behaviour that is not in the list means new code in `src/sim/run.js`. New `gather` items and `treasure` materials need to exist in the materials the shops and quests understand.
 5. Run `npm test` and `tools/calibrate.mjs`; open the dungeon with `--solo` to see it.
 
-## Not released yet: area 3 (foundation and dungeon 12)
+## Not released yet: area 3, the High Crags (all five dungeons)
+
+The user (going to sleep): "Make a 3rd area of 5 massive dungeons, using different types of stone, glass, and combinations of colours ... chasms crossed with rope bridges, long stairs going up spires ... battlements, atriums, alcoves, labyrinths, fountain areas, cathedrals with stained glass windows, gaudi-style caves, swamps ... high level ... truly beautiful and epic and use a critic."
+
+| Id | Name | Stone and glass | Floors | Power | Boss | tough |
+|---|---|---|---|---|---|---|
+| 12 | The Glass Cathedral | white marble, stained glass | 5 | 18-24 | The Glass Bishop (golem sprite still) | 3.4 |
+| 13 | The Mosaic Grottoes | sandstone, trencadis tiles | 6 | 20-26 | The Tile Wyrm (new sprite) | 4.1 |
+| 14 | The Obsidian Spire | black glass, gold, amber and violet glass | 6 | 22-28 | The Obsidian Gargoyle (new sprite) | 3.5 |
+| 15 | The Verdigris Labyrinth | green copper, wet slate | 7 | 24-31 | The Brazen Minotaur (new sprite) | 3.9 |
+| 16 | The Garnet Citadel | red granite, ruby glass | 8 | 26-34 | The Garnet King (new sprite) | 2.92 |
+
+- Built by five agents in parallel, one module each (`src/area3/d1N.js`, notes in `src/area3/d1N.md`), plus one for the shared scenery (`src/area3/paint3.js`, `props3.js`; notes in `src/area3/polish.md`). How to add or change a dungeon: `src/area3/README.md`.
+- Difficulty ladder, same hero (`node tools/sim-test.mjs N many`, level 5 kit 4): 22, 21, 18, 17, 14 wins in 40. `calibrate.mjs` stops at power 11, so the power numbers are the agents' estimates, not calibrated.
+- The wide view of an area-3 floor keeps a broad sharp band (`dungeon.js`, `lens.render`), or the huge floors are a blur when zoomed right out.
+- Every critic round ended "good but needs work". Open points: wide shots still rock-heavy; the throne hall has no dais; stained glass a little toy-like; tower and Gaudi cave read weakly in d16; the Glass Bishop has no sprite; the new bosses have no lines of their own in the barks.
+
+## Notes from building area 3: foundation and dungeon 12
 
 Area three is the High Crags: a third island past the Painted Hills, with five huge dungeons (12 to 16). This push is the foundation and the first dungeon, 12, The Glass Cathedral (level 4, rated power 18 to 24, five floors). Dungeons 13 to 16 are written by other sessions in parallel: read `src/area3/README.md`, which says exactly which file to make and which one line to add.
 
