@@ -9,6 +9,7 @@
 import { DungeonRun, TICK, heroStats, heroPower, xpForLevel } from '../sim/run.js';
 import { DUNGEONS, getLevel } from '../levels.js';
 import { VOICES } from '../sim/barks.js';
+import { decorOf, decorTotal } from './decor.js';
 import { useWords } from './script.js';
 import { GOAT, GRAZE, freshGoats, allGoats, goatOf, goatGoes } from './goats.js';
 import { WEAPONS, PACKS, KIT, POTION, draughtOf, roman, STYLES, CAST, NAMES, KIN, DRUNK, KNOW_AT, SKILLS, WORN, TONICS, kitCap, kitOf, gearOf } from '../sim/gear.js';
@@ -181,7 +182,7 @@ export function summarise(done) {
 export class Game {
   constructor(save, now) {
     const s = save && save.version === 2 ? save : Game.fromOldSave(save);
-    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {} }, s); this.goats = allGoats(this.goats);
+    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {}, decor: {} }, s); this.goats = allGoats(this.goats);
     this.sims = new Map();                   // run id → the worked-out run so far (not saved)
     for (const h of this.heroes) Game.fit(h, now);
     if (!this.offers) this.offers = [];
@@ -235,11 +236,12 @@ export class Game {
   // The town's score: one for every building standing, the tavern included. Each new point brings
   // a fresh set of posters: newcomers a little more seasoned than the last, and one of them with a
   // skill nobody had before.
-  score() { return Object.keys(BUILDINGS).filter((id) => this.built[id]).length; }
+  score(now = Date.now()) { return this.buildScore() + decorTotal(this, (id) => popOf(this, id, now).settled); }      // buildings, plus decorations in settled dungeons
+  buildScore() { return Object.keys(BUILDINGS).filter((id) => this.built[id]).length; }      // buildings only: what draws new faces to town
   // Three adventurers looking for work, each with a poster on the tavern's notice board.
   // What kind of talker each one is stays unsaid; the wording of the poster gives it away.
   fillOffers(now) {
-    const score = this.score(), known = Object.keys(SKILLS).filter((k) => (SKILLS[k].score || 1) <= score), newest = known.find((k) => SKILLS[k].score === score);
+    const score = this.buildScore(), known = Object.keys(SKILLS).filter((k) => (SKILLS[k].score || 1) <= score), newest = known.find((k) => SKILLS[k].score === score);
     let k = (Math.floor(now) % 9973) + this.offers.length * 131 + this.nextId * 17;
     const pick = (list) => list[(k = (k * 31 + 7) % 9973) % list.length];
     const taken = (key) => [...this.heroes, ...this.offers].map((p) => p[key]);
@@ -309,7 +311,7 @@ export class Game {
       if (U) { if (this.gold < U.cost || lacking(U.needs, this.materials)) return false; this.gold -= U.cost; spend(U.needs, this.materials); this.built[args[0]] = levelOf(this.built, args[0]) + 1; return true; }
       if (!B || this.built[args[0]] || this.gold < B.cost) return false;
       this.gold -= B.cost; this.built[args[0]] = true;
-      this.offers = []; this.fillOffers(now); this.newFaces = this.score();      // word gets round: new faces at the notice board
+      this.offers = []; this.fillOffers(now); this.newFaces = this.buildScore();      // word gets round: new faces at the notice board
       return true;
     }
     if (what === 'feedgoat' || what === 'goatwith') {
@@ -320,6 +322,11 @@ export class Game {
       for (const q of this.goats) if (args[1] && q !== g && q.with === args[1] && !this.runs.some((r) => (r.goats || []).some((p) => p.id === q.id))) q.with = null;      // one goat to an adventurer
       if (args[1] && this.goats.some((q) => q !== g && q.with === args[1])) return false;
       g.with = args[1] || null; return true;
+    }
+    if (what === 'decorate') {                         // buy the next decoration for a settled dungeon
+      const L = Number(args[0]); if (!DUNGEONS[L] || !popOf(this, L, now).settled) return false;
+      const D = decorOf(this, L, true); if (!D.next || this.gold < D.price) return false;
+      this.gold -= D.price; this.decor = { ...(this.decor || {}), [L]: D.n + 1 }; return true;
     }
     if (what === 'quest') return this.quest(args[0], args[1], args[2], now);
     if (what === 'explore') {                           // somebody has looked behind the trees

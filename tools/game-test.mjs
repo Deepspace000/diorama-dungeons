@@ -2,6 +2,7 @@
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
 import fs from 'node:fs';
+import { DECOR, DEAR, decorPrice, decorOf, DECOR_SCORE } from '../src/game/decor.js';
 import { againWhy, startOver, Game, popOf, CREEP, hardestOpen, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
@@ -457,6 +458,35 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   check('no amount of defence stops a blow altogether', most >= 5, `a blow of 40 still does up to ${most}`); }
 { const files = ['hud', 'dungeon', 'title'].map((f) => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')); check('hints are turned off in Settings, and nowhere else', !/Turn hints off|hintsoff/.test(files[0] + files[1]) && /'Hints', ink, \['hints'/.test(files[2])); }
 { const was = new Game(null, T0); was.addHero('Wren'); Object.assign(was.settings, { hints: false, muted: true, toldFirst: true }); const now = startOver(was, T0); check('a new game keeps what was chosen in Settings, and nothing else', now.heroes.length === 0 && now.settings.hints === false && now.settings.muted === true && !now.settings.toldFirst); }
+
+// ── decorations for settled dungeons ──
+{
+  const d = new Game(null, T0); d.gold = 10_000_000; d.built = { tavern: true, smithy: true };
+  const settle = (id, at) => { d.pop[id] = { n: 0, at, settled: true, once: true }; };
+  const base = d.score(T0), days = Object.keys(DUNGEONS).reduce((t, id) => t + DECOR.reduce((a, _, n) => a + decorPrice(id, n), 0), 0) / 40000;
+  check('a dungeon that is not settled cannot be decorated', !d.act('decorate', [1], T0) && !(d.decor || {})[1]);
+  settle(1, T0); settle(11, T0);
+  check('there are seven, bought in order, each dearer than the last', DECOR.length === 7 && DECOR.every((x, n) => !n || x.cost > DECOR[n - 1].cost) && DECOR.every((x, n) => decorPrice(1, n) >= x.cost - 25));
+  check('prices run from a few hundred to tens of thousands', decorPrice(1, 0) >= 300 && decorPrice(1, 0) <= 500 && decorPrice(11, 6) >= 36000 && decorPrice(11, 6) <= 150000, decorPrice(1, 0) + ' to ' + decorPrice(11, 6));
+  check('dressing every dungeon fully takes weeks of late-game income', days >= 14 && days <= 60, 'about ' + Math.round(days) + ' days at 40,000 a day');
+  let gold = d.gold, prev = d.score(T0), ok = true;
+  for (let n = 0; n < DECOR.length; n++) {
+    const price = decorPrice(1, n), bought = d.act('decorate', [1], T0), now = d.score(T0);
+    ok = ok && bought && d.gold === gold - price && now === prev + DECOR[n].score && decorOf(d, 1, true).n === n + 1; gold = d.gold; prev = now;
+  }
+  check('each one is paid for at its price and lifts the score by its own amount, in order', ok && d.score(T0) === base + DECOR_SCORE);
+  check('when all are placed there is nothing more to buy', !d.act('decorate', [1], T0) && decorOf(d, 1, true).all && d.gold === gold);
+  const poor = new Game(null, T0); poor.gold = decorPrice(11, 0) - 1; poor.pop[11] = { n: 0, at: T0, settled: true }; const g0 = poor.gold;
+  check('without the gold nothing is bought', !poor.act('decorate', [11], T0) && poor.gold === g0 && !(poor.decor || {})[11]);
+  poor.gold += 1; check('with it, the first costs a little more in a later dungeon', poor.act('decorate', [11], T0) && poor.gold === 0 && decorPrice(11, 0) > decorPrice(1, 0));
+  const over = T0 + popOf(d, 1, T0).hours * 3600e3 * (CREEP.overrun + 0.05), s0 = d.score(T0);
+  check('overrun, the decorations stay but count for nothing', !popOf(d, 1, over).settled && decorOf(d, 1, false).n === 7 && decorOf(d, 1, false).score === 0 && d.score(over) === s0 - DECOR_SCORE, d.score(over) + ' vs ' + s0);
+  check('and cannot be added to', !d.act('decorate', [1], over));
+  check('settled again, they count again', (() => { d.pop[1] = { n: 0, at: over, settled: true, once: true }; return d.score(over) === s0; })());
+  const back = new Game(JSON.parse(JSON.stringify(d)), T0); check('they are kept in the save', back.decor[1] === 7 && back.score(T0) === s0 && decorOf(back, 1, true).all);
+  const bare = JSON.parse(JSON.stringify(new Game(null, T0))); delete bare.decor; check('a save from before decorations loads with none', new Game(bare, T0).score(T0) === 1);
+  check('decorations do not change who turns up at the notice board', (() => { const a = new Game(null, T0), b = new Game(null, T0); b.decor = { 1: 7 }; b.pop[1] = { n: 0, at: T0, settled: true }; return a.buildScore() === b.buildScore(); })());
+}
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

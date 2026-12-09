@@ -158,7 +158,7 @@ export function buildHills({ Bricks, through, road, group, halo, flies, sheetOfW
     const trunk = shape === 'flat' ? 2.2 : shape === 'tall' ? 0.7 : 1.2; P.add('bark', x, y + trunk / 2 * s, z, 0.32 * s, trunk * s, 0.32 * s, { bevel: 0.06 });
     if (shape === 'flat') { add(2.3, 2.5, 0.5); add(2.7, 1.6, 0.4); } else if (shape === 'tall') { add(1.2, 1.1, 1.0); add(2.1, 1.25, 1.0); add(3.0, 0.95, 0.9); add(3.8, 0.5, 0.8); } else { add(1.55, 1.9, 0.9); add(2.3, 1.45, 0.8); add(2.95, 0.8, 0.6); }
   };
-  const room = (x, z, r) => { const cx = Math.floor(x), cz = Math.floor(z); return land(cx, cz) && edge(cx, cz) >= 1 && !secretAt(x, z, 0.9) && !laneCells.has(key(cx, cz)) && !nearTrail(x, z, r) && !poolAt(cx, cz) && !stoneAt(cx, cz)[0] && Math.hypot(x - hub[0], z - hub[1]) > 3.4 && !FIELD.some((f) => Math.abs(x - f.x - 0.5) < (f.theme === 'citrine' ? 5 : 2.6) && z > f.z - 2 && z < f.z + 8); };
+  const room = (x, z, r) => { const cx = Math.floor(x), cz = Math.floor(z); return land(cx, cz) && edge(cx, cz) >= 1 && !secretAt(x, z, 0.9) && !laneCells.has(key(cx, cz)) && !nearTrail(x, z, r) && !poolAt(cx, cz) && !stoneAt(cx, cz)[0] && Math.hypot(x - hub[0], z - hub[1]) > 3.4 && !FIELD.some((f) => Math.abs(x - f.x - 0.5) < 5.6 && z > f.z - 2 && z < f.z + 8); };
   const trunks = [];
   for (let tries = 0; tries < 14000 && trunks.length < 420; tries++) {
     const x = X0 + 1.5 + rand() * (W - 3), z = Z0 + 1.5 + rand() * (D - 3); if (!room(x, z, 1.9) || trunks.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.8)) continue;
