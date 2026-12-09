@@ -12,6 +12,7 @@ import { loadSprites, PixelSprite } from '../../src/sprite.js';
 import { pixelTex, softTex } from '../../src/assets.js';
 import { THEMES } from '../../src/themes.js';
 import { rng } from '../../src/sim/rng.js';
+import { getLevel } from '../../src/levels.js';
 
 const Q = new URLSearchParams(location.search), V = Q.get('v') || 'A', KL = Number(Q.get('k') || 1);
 const WPX = window.innerWidth, HPX = window.innerHeight, ASPECT = WPX / HPX, FOV = 24, PITCH = THREE.MathUtils.degToRad(16);
@@ -172,10 +173,94 @@ PLAN.W = () => {   // the wide one: A, opened out
   };
 };
 
+// R: the name in raised blocks of rock standing in flowerbeds in a dark hall, lit by torches; under it the village seen through a great
+// opening at the left, the dungeon's floors at the right, the walkers and the goat going from one to the other.  &s=1|2|3 picks the stone and the hour
+PLAN.R = () => {
+  const S = Number(Q.get('s') || 1), W = 59, H = 50, g = new Grid(W, H), decor = [];
+  air(g, 3, 27, 55, 45);                                          // the hall
+  rock(g, 3, 35, 55, 36);                                         // the shelf the first line stands on
+  const L2 = letters('DUNGEONS', 6, 27), L1 = letters('DIORAMA', 9, 37);
+  air(g, 3, 3, 27, 20);                                           // the opening on the village
+  for (const [dx, dy] of [[3, 20], [4, 20], [3, 19], [27, 20], [26, 20], [27, 19], [5, 20], [25, 20], [3, 18], [27, 18]]) g.set(dx, dy, '#');
+  air(g, 28, 3, 55, 7);                                           // the way through to the dungeon
+  air(g, 33, 11, 55, 15); air(g, 33, 19, 55, 23); air(g, 36, 8, 37, 10); air(g, 51, 16, 52, 18); air(g, 30, 8, 30, 8);
+  ladder(g, 36, 3, 15); ladder(g, 52, 11, 23);
+  decor.push(crys('cyan', 42, 11, -0.9, 6, 1.2, 5), shroom('violet', 47, 11, -1, 4, 1.3, 3.6), crys('magenta', 40, 23, -0.4, 5, 1.0, 3.8, true), shroom('teal', 45, 19, -1, 4, 1.2, 3.6), crys('cyan', 54, 19, -0.9, 5, 1.1, 4.6),
+    lamp('amber', 34.5, 13, -0.6, 3), lamp('gold', 38, 21, -0.6, 3), crys('violet', 46, 7, -0.3, 5, 1.0, 3.4, true), shroom('pink', 50, 3, -1, 4, 1.3, 3.2), crys('cyan', 31, 7, -0.3, 4, 0.9, 3, true), shroom('teal', 41, 3, -1, 3, 1.1, 2.6));
+  const style = {
+    1: { theme: 'cistern', washes: [0x103c48, 0x1a4a4a, 0x2a2060, 0x104868], stone: [1.9, 1.72, 1.45], dim: 0x020a10, win: [1.0, 0.96, 0.9], bloom: BLOOM.dusk, warm: 0xffa050, cool: 0x49c8ff },
+    2: { theme: 'gallery', washes: [0x1a2470, 0x2a1c68, 0x0c2a58, 0x301a68], stone: [1.55, 1.65, 1.95], dim: 0x03030f, win: [0.42, 0.58, 1.1], bloom: BLOOM.cool, warm: 0xff9440, cool: 0x6a7cff, night: true },
+    3: { theme: 'kiln', washes: [0x6a2418, 0x7a3a14, 0x501830, 0x70301a], stone: [2.0, 1.6, 1.3], dim: 0x0c0306, win: [1.08, 0.94, 0.84], bloom: BLOOM.warm, warm: 0xffb060, cool: 0xff5ca8 },
+  }[S];
+  return {
+    W, H, g, decor, theme: style.theme, daylight: false, start: { x: 36, y: 3 }, view: { cx: 29.5, yBottom: 0.6, viewH: 48.6 }, bloom: style.bloom, fs: 2.1, hs: 4.3,
+    washes: style.washes, dim: [{ x0: 3, y0: 27, x1: 55, y1: 45, o: 0.9, c: style.dim }],
+    raised: [L1, L2], stone: style.stone,
+    lines: [L1, L2], troughs: [{ x0: L2.x0 - 1.2, x1: L2.x1 + 2.2, y: 27.0 }, { x0: L1.x0 - 1.2, x1: L1.x1 + 2.2, y: 37.0 }], vineBase: [27, 37],
+    carpets: [{ x0: 4, x1: 35, y: 3 }, { x0: 38, x1: 54, y: 3 }, { x0: 38, x1: 51, y: 11 }, { x0: 34, x1: 51, y: 19 }],
+    torches: [{ x: 2.2, y: 30 }, { x: 56.8, y: 30 }, { x: 2.2, y: 40 }, { x: 56.8, y: 40 }, { x: 28.6, y: 12 }],
+    walkers: [{ id: 'hero', x: 19.5 }, { id: 'hero5', x: 24.2 }, { id: 'hero9', x: 28.8 }, { id: 'goat2', x: 14.4, goat: true }],
+    window: { x0: 3, x1: 27, y0: 3, y1: 20, z: -1.42, img: './town2.png', tint: style.win, moon: style.night }, sky: ['#05030c', '#05030c', '#05030c'], night: false,
+    lights: [
+      { c: style.warm, p: [1.5, 33, 7], i: 520, shadow: true }, { c: style.warm, p: [57.5, 42, 7], i: 480, shadow: true },      // the torches at the ends of the hall, raking across the letters
+      { c: style.warm, p: [29, 27.6, 5.5], i: 150 }, { c: style.warm, p: [29, 37.6, 5.5], i: 130 },                              // glow from the beds
+      { c: style.cool, p: [58, 30, 9], i: 200 }, { c: style.cool, p: [2, 44, 9], i: 120 },                                         // crystal light from the other side
+      { c: 0xfff0d8, p: [29.5, 36, 30], i: 240 },                                                                                  // a little fill, so the faces read
+      { c: 0x49c8ff, p: [44, 13, 6], i: 60 }, { c: 0xc87aff, p: [44, 5, 6], i: 50 }, { c: 0xffb060, p: [16, 6, 8], i: 90 },
+    ],
+  };
+};
+
+// G: a real level (the Glass Cathedral's fifth floor: the stained-glass hall and the moonlit rampart) with the name hewn out of the rock
+// above them, in blocks of gem-coloured stone with gems set in them, standing in flowerbeds, under coloured lights.
+//   &s=1|2|3 the colours of the stone   &bx=,by= shift the box
+PLAN.G = () => {
+  const S = Number(Q.get('s') || 1), LV = getLevel(12), floor = LV.floors[4], X0 = 36, Y0 = 18, X1 = 124, Y1 = 76, o = 44 - X0;
+  const W = X1 - X0 + 1, H = Y1 - Y0 + 1, g = new Grid(W, H);
+  for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) g.set(x - X0, y - Y0, floor.grid.get(x, y));
+  rock(g, 0, 30, W - 1, H - 1);                                   // the rock the name is cut from (the gulf that was here is filled)
+  air(g, o + 12, 34, o + 60, 51); rock(g, o + 12, 41, o + 60, 42);   // the hall of the name, and the shelf the first line stands on
+  const L2 = letters('DUNGEONS', o + 13, 34), L1 = letters('DIORAMA', o + 16, 43);
+  air(g, o + 38, 21, o + 70, 27); ladder(g, o + 58, 7, 26);       // a fountain court in the wall over the rampart, and the ladder up to it
+  const gone = (f) => ['gulf', 'mist', 'bridge'].includes(f.kind) || (f.y !== undefined && f.y - Y0 >= 30);
+  const inside = (f) => [f.x, f.x0, f.x1].every((v) => v === undefined || (v >= X0 && v <= X1)) && [f.y, f.to].every((v) => v === undefined || (v >= Y0 && v <= Y1));
+  const move = (f) => { const m = { ...f }; for (const k of ['x', 'x0', 'x1']) if (k in m) m[k] -= X0; for (const k of ['y', 'to', 'top']) if (k in m) m[k] -= Y0; return m; };
+  const feats = floor.feats.filter(inside).filter((f) => !gone(f)).map(move), decor = floor.decor.filter(inside).filter((f) => !gone(f)).map(move);
+  feats.push({ kind: 'statue', y: 21, to: 25, dir: 1, x: o + 43 }, { kind: 'statue', y: 21, to: 25, dir: 1, x: o + 65 }, { kind: 'lampbay', y: 21, to: 25, dir: 1, x: o + 47 }, { kind: 'lampbay', y: 21, to: 25, dir: 1, x: o + 61 });
+  decor.push(crys('sky', o + 40.5, 21, -1, 5, 1.2, 4), crys('rose', o + 68.5, 21, -1, 5, 1.1, 4), shroom('rose', o + 45.5, 21, -1, 3, 1.2, 3), crys('sky', o + 63, 27, -0.4, 4, 0.9, 3, true),
+    lamp('amber', o + 2.5, 14, -0.6, 4), lamp('rose', o + 12.5, 14, -0.6, 3.6), lamp('amber', o + 22.5, 14, -0.6, 4), lamp('gold', o + 31, 20, -0.6, 3.6), lamp('amber', o + 8, 22, -0.6, 3.4), lamp('rose', o + 26, 24, -0.6, 3.4),
+    lamp('gold', o + 41, 25, -0.6, 3.6), lamp('amber', o + 66, 25, -0.6, 3.6), lamp('amber', o + 37, 12, -0.6, 3.4), lamp('gold', o + 60.5, 12, -0.6, 3.4), lamp('amber', o + 68, 9, -0.6, 3.2));
+  const level = { ...floor, grid: g, start: { x: -100, y: 0 }, mobs: [], stops: [], secret: null, secrets: [], traps: [], decor, feats };
+  const GEM = { ruby: [1.9, 0.5, 0.62], sapphire: [0.5, 0.78, 2.1], emerald: [0.45, 1.7, 0.85], amethyst: [1.35, 0.68, 2.1], topaz: [2.1, 1.25, 0.45], aqua: [0.45, 1.75, 1.85], rose: [2.1, 0.7, 1.25], citrine: [1.95, 1.75, 0.5], moon: [1.5, 1.6, 1.95], pearl: [1.9, 1.85, 1.8] };
+  const sets = { 1: ['ruby', 'sapphire', 'emerald', 'amethyst', 'topaz', 'aqua', 'rose', 'citrine'], 2: ['sapphire', 'moon', 'amethyst', 'aqua', 'pearl', 'sapphire', 'amethyst', 'moon'], 3: ['ruby', 'topaz', 'rose', 'citrine', 'ruby', 'topaz', 'rose', 'citrine'] }[S];
+  const cl = { 1: [0xff4fa8, 0x3ad0ff, 0x9a6cff, 0x5cff9a], 2: [0x6a7cff, 0x3ad0ff, 0xb48cff, 0x8ac8ff], 3: [0xff5a4a, 0xffb040, 0xff4fa8, 0xffd060] }[S];
+  return {
+    W, H, level, seed: LV.id * 100 + 4, theme: LV.theme, daylight: false, start: { x: o + 40, y: 7 }, view: { cx: o + 36.5 + Number(Q.get('bx') || 0), yBottom: 5.2 + Number(Q.get('by') || 0), viewH: Number(Q.get('vh') || 49.5) }, bloom: BLOOM.dusk, fs: 1.6, hs: 3.8, glow: Number(Q.get('lg') || 0.42),
+    washes: [0x8a7c78, 0x7a7088, 0x6c6488, 0x646c8c], ambient: 0x2c2834,
+    fountain: { x: o + 53.5, y: 21 }, foe: { id: Q.get('foe') || 'bossGargoyle', x: o + 65.8, y: 7, s: Number(Q.get('fsz') || 1.05) },
+    dim: [{ x0: o + 12, y0: 34, x1: o + 60, y1: 51, o: 0.9, c: 0x04030c }],
+    raised: [L1, L2], gemSet: sets.map((k) => GEM[k].map((v) => v * Number(Q.get('gk') || 0.56))), stoneTex: 'marble_rock',
+    lines: [L1, L2], troughs: [{ x0: L2.x0 - 1.0, x1: L2.x1 + 2.0, y: 33.2 }, { x0: L1.x0 - 1.0, x1: L1.x1 + 2.0, y: 42.2 }], vineBase: [34, 43],
+    carpets: [{ x0: o + 39, x1: o + 49, y: 21 }, { x0: o + 59, x1: o + 69, y: 21 }], torches: [{ x: o + 10.6, y: 36.5 }, { x: o + 62.4, y: 36.5 }, { x: o + 10.6, y: 45.5 }, { x: o + 62.4, y: 45.5 }],
+    walkers: [{ id: 'hero', x: o + 43.5, y: 7 }, { id: 'hero5', x: o + 47.8, y: 7 }, { id: 'hero9', x: o + 52, y: 7 }, { id: 'goat2', x: o + 39.2, y: 7, goat: true }],
+    sky: ['#05030c', '#05030c', '#05030c'],
+    lights: [
+      { c: cl[0], p: [o + 11, 38, 4.5], i: 300, shadow: true }, { c: cl[1], p: [o + 62, 47, 4.5], i: 300, shadow: true },       // coloured light from each end
+      { c: 0xffa040, p: [o + 36, 34.4, 5], i: 170 }, { c: 0xffc060, p: [o + 36, 43.4, 5], i: 150 },                             // warm from the beds
+      { c: cl[2], p: [o + 22, 52, 7], i: 180 }, { c: cl[3], p: [o + 50, 52, 7], i: 120 },                                       // and two more from above
+      { c: 0xfff0e0, p: [o + 36.5, 43, 30], i: Number(Q.get('fill') || 40) },                                                  // a little fill, so the faces read
+      { c: 0xff5ca8, p: [o + 6, 10, 5], i: 150 }, { c: 0x3ad0c8, p: [o + 28, 9, 5], i: 130 }, { c: 0xffa040, p: [o + 16, 18, 5], i: 150 }, { c: 0x9a6cff, p: [o + 30, 26, 5], i: 110 },      // the hall
+      { c: 0x49c8ff, p: [o + 53.5, 25.5, 3.5], i: 90 }, { c: 0xff7ac0, p: [o + 42, 23, 4], i: 90 }, { c: 0xffb050, p: [o + 66, 23, 4], i: 100 },                                              // the fountain court
+      { c: 0x7a6cff, p: [o + 40, 13, 5], i: 90 }, { c: 0xff5a4a, p: [o + 66, 10, 4], i: 120 },                                                                                         // the rampart: moonlight, and red on the foe
+    ],
+  };
+};
+
 const P = PLAN[V]();
-if (P.washes) Object.assign(THEMES[P.theme], { washes: P.washes });
-if (P.ambient !== undefined) THEMES[P.theme].ambient = P.ambient;
-const world = buildWorld({ grid: P.g, decor: P.decor, stops: [], mobs: [], start: P.start }, { seed: Number(Q.get('wseed') || 700), daylight: P.daylight, theme: P.theme });
+if (P.washes && THEMES[P.theme]) Object.assign(THEMES[P.theme], { washes: P.washes });
+if (P.ambient !== undefined && THEMES[P.theme]) THEMES[P.theme].ambient = P.ambient;
+const P0 = P;
+const world = P.level ? buildWorld(P.level, { seed: P.seed, daylight: false, theme: P.theme }) : buildWorld({ grid: P.g, decor: P.decor, stops: [], mobs: [], start: P.start }, { seed: Number(Q.get('wseed') || 700), daylight: P.daylight, theme: P.theme });
 scene.add(world.group);
 
 // ───────── sky and the village behind ─────────
@@ -184,7 +269,7 @@ function skyTexture(c) {
   gr.addColorStop(0, c[0]); gr.addColorStop(0.55, c[1]); gr.addColorStop(1, c[2]); x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-scene.background = skyTexture(P.sky);
+if (!P.level) scene.background = skyTexture(P.sky);
 const townTex = new THREE.TextureLoader().load('./town.png'); townTex.colorSpace = THREE.SRGBColorSpace;
 if (P.village && !P.village.img) {
   const v = P.village, h = v.w * 904 / 1603;
@@ -203,11 +288,13 @@ if (P.night) {      // stars
   scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 0.45, sizeAttenuation: true, transparent: true, opacity: 0.85, depthWrite: false })));
 }
 if (P.window) {      // the opening: the village seen through it, set just in front of the back wall
-  const w = P.window, ww = w.x1 - w.x0 + 1, hh = w.y1 - w.y0 + 1, t = townTex.clone(); t.needsUpdate = true;
-  const wantAsp = ww / hh, imgAsp = 1603 / 904, cropW = Math.min(1, wantAsp / imgAsp), cropH = Math.min(1, imgAsp / wantAsp);
+  const w = P.window, ww = w.x1 - w.x0 + 1, hh = w.y1 - w.y0 + 1, iw = w.img ? 2008 : 1603, ih = w.img ? 1134 : 904;
+  const t = w.img ? new THREE.TextureLoader().load(w.img) : townTex.clone(); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+  const wantAsp = ww / hh, imgAsp = iw / ih, cropW = Math.min(1, wantAsp / imgAsp), cropH = Math.min(1, imgAsp / wantAsp);
   t.repeat.set(cropW, cropH); t.offset.set((1 - cropW) / 2, (1 - cropH) * 0.45);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(ww, hh), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.5, 1.35, 1.2), toneMapped: false }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(ww, hh), new THREE.MeshBasicMaterial({ map: t, color: w.tint ? new THREE.Color(...w.tint) : new THREE.Color(1.5, 1.35, 1.2), toneMapped: false }));
   m.position.set((w.x0 + w.x1 + 1) / 2, (w.y0 + w.y1 + 1) / 2, w.z); scene.add(m);
+  if (w.moon) { const disc = new THREE.Mesh(new THREE.CircleGeometry(1.5, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.6, 1.9), toneMapped: false })); disc.position.set(w.x0 + 5, w.y1 - 2.6, w.z + 0.02); scene.add(disc); const bite = new THREE.Mesh(new THREE.CircleGeometry(1.35, 40), new THREE.MeshBasicMaterial({ color: 0x0a1230, toneMapped: false })); bite.position.set(w.x0 + 5.8, w.y1 - 2.3, w.z + 0.03); scene.add(bite); }
 }
 
 // letters carved in: a lit panel at the bottom of each hole (so the slot glows like lamp-lit or crystal-lit stone); letters raised: the wall behind them dimmed
@@ -223,7 +310,7 @@ if (P.glowBack) {
   }
   scene.add(new THREE.Mesh(mergeGeometries(gs), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: true })));
 }
-if (P.dim) for (const d of P.dim) { const m = new THREE.Mesh(new THREE.PlaneGeometry(d.x1 - d.x0 + 1, d.y1 - d.y0 + 1), new THREE.MeshBasicMaterial({ color: 0x05030a, transparent: true, opacity: d.o, depthWrite: false })); m.position.set((d.x0 + d.x1 + 1) / 2, (d.y0 + d.y1 + 1) / 2, -1.42); scene.add(m); }
+if (P.dim) for (const d of P.dim) { const m = new THREE.Mesh(new THREE.PlaneGeometry(d.x1 - d.x0 + 1, d.y1 - d.y0 + 1), new THREE.MeshBasicMaterial({ color: d.c || 0x05030a, transparent: true, opacity: d.o, depthWrite: false })); m.position.set((d.x0 + d.x1 + 1) / 2, (d.y0 + d.y1 + 1) / 2, -1.42); scene.add(m); }
 
 // ───────── flowers, flowerbeds, torches ─────────
 const leafTex = pixelTex('blocks/leaves_pale.png');
@@ -237,7 +324,12 @@ const box = (x, y, z, w, h, d, col, rot) => {
 };
 const GREEN = new THREE.Color(0.38, 0.62, 0.26), boost = (c, k = 1.1) => new THREE.Color(c.r * k, c.g * k, c.b * k);
 const leafCol = () => { const k = 0.8 + R() * 0.35; return new THREE.Color(GREEN.r * k, GREEN.g * k, GREEN.b * k); };
+let FS = 1;
 function flower(x, y, z, col, h, kind = 0) {
+  const i0 = pieces.length; flower0(x, y, z, col, h, kind);
+  if (FS !== 1) for (let i = i0; i < pieces.length; i++) pieces[i].translate(-x, -y, -z).scale(FS, FS, FS).translate(x, y, z);
+}
+function flower0(x, y, z, col, h, kind = 0) {
   box(x, y + h / 2, z, 0.04, h, 0.04, leafCol());
   if (R() < 0.5) box(x + (R() < 0.5 ? -0.06 : 0.06), y + h * 0.35, z, 0.11, 0.04, 0.05, leafCol());
   const yh = y + h, c = boost(col);
@@ -251,7 +343,8 @@ const bloomCols = P.bloom.map(hex);
 const drift = (x) => bloomCols[(Math.floor(x / 2.3) * 3 + 7) % bloomCols.length];
 
 // the carpets of flowers on the dungeon floors: drifts at the back, a low border at the front, a strip in the middle left clear
-for (const c of P.carpets) for (let x = c.x0; x < c.x1; x += rr(0.2, 0.3)) {
+FS = P.fs ? 1.5 : 1;
+for (const c of P.carpets) for (let x = c.x0; x < c.x1; x += rr(0.2, 0.3) * (P.fs ? 1.4 : 1)) {
   const col = () => (R() < 0.86 ? drift(x) : pick(bloomCols));
   for (const z0 of [-1.1, -0.9, -0.7, -0.5, -0.3, -0.1, 0.1]) {
     if (R() < 0.12) continue;
@@ -269,12 +362,13 @@ const stoneMat = new THREE.MeshStandardMaterial({ map: rockTex, normalMap: rockN
 const stoneGeos = [];
 const stone = (x, y, z, w, h, d) => { const g = pixelBox(w, h, d, 64, R); g.translate(x, y, z); stoneGeos.push(g); };
 const mossMat = new THREE.MeshStandardMaterial({ map: pixelTex('blocks/rock_moss.png'), normalMap: pixelTex('blocks/rock_moss_n.png', { srgb: false }), roughness: 0.95, color: new THREE.Color(1.1, 1.1, 1.1) });
+FS = P.fs || 1;
 P.troughs.forEach((t, ti) => {
   const w = t.x1 - t.x0, zc = 2.25, yb = t.y - 0.62;
   for (let x = t.x0; x < t.x1 - 0.2; x += 1) { const ww = Math.min(1, t.x1 - x) - 0.04; stone(x + ww / 2, yb + 0.32, zc, ww, 0.62 + rr(-0.05, 0.05), 1.5 + rr(-0.06, 0.06)); }       // the trough, in blocks
   for (let x = t.x0; x < t.x1 - 0.5; x += rr(2, 3.4)) stone(x + 0.4, yb - 0.25, 1.95 + rr(-0.05, 0.05), 0.7, 0.5, 0.9);                                        // corbels under it
   box((t.x0 + t.x1) / 2, t.y - 0.03, zc, w - 0.12, 0.09, 1.34, new THREE.Color(0.28, 0.2, 0.14));                                                           // soil
-  for (let x = t.x0 + 0.15; x < t.x1 - 0.1; x += rr(0.17, 0.26)) {
+  for (let x = t.x0 + 0.15; x < t.x1 - 0.1; x += rr(0.17, 0.26) * (P.fs ? 1.5 : 1)) {
     const col = () => (R() < 0.82 ? drift(x + ti * 5) : pick(bloomCols));
     for (const z0 of [1.7, 1.9, 2.1, 2.3, 2.5, 2.7]) {
       if (R() < 0.16) continue;
@@ -288,6 +382,40 @@ P.troughs.forEach((t, ti) => {
     const len = rr(0.3, 0.9); for (let i = 0; i < len / 0.22; i++) box(x + Math.sin(i * 1.7 + x) * 0.05, t.y - 0.12 - i * 0.22, 3.02, 0.06, 0.26, 0.06, leafCol());
   }
 });
+
+// the name in raised blocks of rock: one block a pixel, uneven faces, a few chipped, moss on some tops. With gemSet each letter is a
+// stone of its own colour, every block a slightly different hue, with cut gems set in the faces
+if (P.raised) {
+  const geos = [], moss = [], gems = [], has = new Set(); for (const L of P.raised) for (const [x, y] of L.cells) has.add(x + ',' + y);
+  const paint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  let li = 0;
+  for (const L of P.raised) for (const b of L.boxes) {
+    const base = P.gemSet ? new THREE.Color(...P.gemSet[li % P.gemSet.length]) : new THREE.Color(...P.stone); li++;
+    for (const [x, y] of L.cells) {
+      if (x < b.x || x >= b.x + b.w) continue;
+      const chip = R() < 0.1, w = chip ? rr(0.78, 0.9) : 1.02, h = chip ? rr(0.8, 0.92) : 1.02, d = rr(2.1, 2.6), zf = rr(0.75, 1.2);
+      const hsl = {}; base.getHSL(hsl); const odd = P.gemSet && R() < 0.07 ? new THREE.Color(...pick(P.gemSet)) : null;
+      const c = odd || new THREE.Color().setHSL((hsl.h + rr(-0.035, 0.035) + 1) % 1, Math.min(1, hsl.s * rr(0.8, 1.1)), hsl.l * rr(0.78, 1.18));
+      if (!odd) c.multiplyScalar(Math.max(base.r, base.g, base.b) / Math.max(c.r, c.g, c.b) * rr(0.8, 1.1));
+      const g = paint(pixelBox(w, h, d, 64, R), c); g.translate(x + 0.5 + (chip ? rr(-0.06, 0.06) : 0), y + 0.5 - (1.02 - h) / 2, zf - d / 2); geos.push(g);
+      if (!has.has(x + ',' + (y + 1)) && R() < 0.16) { const m = pixelBox(rr(0.6, 1.0), 0.14, rr(0.8, 1.6), 64, R); m.translate(x + 0.5, y + 1.06, zf - 0.6); moss.push(m); }
+      if (P.gemSet) for (let k = 0, n = R() < 0.42 ? 1 : 0; k < n; k++) {      // gems set in the face
+        const r = rr(0.2, 0.34), gc0 = R() < 0.2 ? new THREE.Color(...pick(P.gemSet)) : c.clone(), gh = {}; gc0.getHSL(gh); const gc = new THREE.Color().setHSL(gh.h, Math.min(1, gh.s * 1.15), 0.5).multiplyScalar(1.5);
+        const gg = paint(new THREE.OctahedronGeometry(r, 0), gc); gg.scale(1, rr(1, 1.3), 0.6); gg.rotateZ(rr(-0.4, 0.4)); gg.translate(x + 0.5 + rr(-0.16, 0.16), y + 0.5 + rr(-0.16, 0.16), zf + 0.02); gems.push(gg);
+      }
+    }
+  }
+  const tx = P.stoneTex ? [pixelTex(`blocks/${P.stoneTex}.png`), pixelTex(`blocks/${P.stoneTex}_n.png`, { srgb: false })] : [rockTex, rockN];
+  const mat = new THREE.MeshStandardMaterial({ map: tx[0], normalMap: tx[1], roughness: 0.85, vertexColors: true });
+  if (P.glow) mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${P.glow.toFixed(3)};`); };
+  const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  if (moss.length) { const mm = new THREE.Mesh(mergeGeometries(moss), mossMat); mm.castShadow = true; mm.receiveShadow = true; scene.add(mm); }
+  if (gems.length) {
+    const gm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.15, flatShading: true });
+    gm.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive + vColor.rgb * 0.3;'); };
+    scene.add(new THREE.Mesh(mergeGeometries(gems.map((g) => g.toNonIndexed())), gm));
+  }
+}
 // vines with flowers climbing the face from the troughs, a little way up between letters
 for (let i = 0; i < P.lines.length; i++) {
   const t = P.troughs[i], base = t.y;
@@ -323,7 +451,7 @@ for (const L of P.lights) {
 // ───────── the walkers ─────────
 const ids = P.walkers.map((w) => w.id);
 await loadSprites(ids);
-const out = [0, 0, 0], SC = Number(Q.get('hs') || 3.1);
+const out = [0, 0, 0], SC = Number(Q.get('hs') || P.hs || 3.1);
 P.walkers.forEach((w, i) => {
   const s = new PixelSprite(w.id, { glow: w.goat ? 0.2 : 3.2 }); s.face(w.left ? -1 : 1, true); s.play('walk');
   for (let k = 0; k < 3 + i; k++) s.update(0.06);
@@ -336,6 +464,35 @@ P.walkers.forEach((w, i) => {
     const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex('fx/halo.png'), color: 0xffb46a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35 })); h.scale.setScalar(3.4); h.position.set(at.x, at.y, 0.9); scene.add(h);
   }
 });
+
+
+// a big fountain in blocks: a wide basin, a stem, two bowls, water in little cubes
+if (P.fountain) {
+  const { x, y } = P.fountain, zc = -0.1, wat = [], W1 = new THREE.Color(0.2, 0.62, 0.85), W2 = new THREE.Color(0.6, 0.9, 1.0);
+  const wbox = (bx, by, bz, w, h, d, c) => { const g = new THREE.BoxGeometry(w, h, d); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.translate(bx, by, bz); wat.push(g); };
+  const fg = [], fst = (bx, by, bz, w, h, d) => { const g = pixelBox(w, h, d, 64, R); g.translate(bx, by, bz); fg.push(g); };
+  for (let i = -3; i <= 3; i++) { fst(x + i, y + 0.3, zc + 1.2, 0.98, 0.6, 0.5); fst(x + i, y + 0.3, zc - 1.2, 0.98, 0.6, 0.5); }      // basin rim
+  for (const sx of [-3.5, 3.5]) for (let k = -1; k <= 1; k++) fst(x + sx, y + 0.3, zc + k * 0.8, 0.5, 0.6, 0.8);
+  fst(x, y + 0.1, zc, 7, 0.2, 2.4);
+  for (let k = 0; k < 4; k++) fst(x, y + 0.5 + k * 0.5, zc, 0.7, 0.5, 0.7);                                                                  // stem
+  for (let i = -2; i <= 2; i++) fst(x + i * 0.7, y + 2.5 + (Math.abs(i) === 2 ? 0.25 : 0), zc, 0.7, 0.4, 1.5);                              // lower bowl
+  for (let k = 0; k < 2; k++) fst(x, y + 2.9 + k * 0.5, zc, 0.5, 0.5, 0.5);
+  for (let i = -1; i <= 1; i++) fst(x + i * 0.55, y + 3.9 + (i ? 0.2 : 0), zc, 0.55, 0.35, 1.0);                                            // upper bowl
+  const fm = new THREE.Mesh(mergeGeometries(fg), new THREE.MeshStandardMaterial({ map: pixelTex('blocks/marble_rock.png'), normalMap: pixelTex('blocks/marble_rock_n.png', { srgb: false }), roughness: 0.8, color: new THREE.Color(1.1, 1.1, 1.2) })); fm.castShadow = true; fm.receiveShadow = true; scene.add(fm);
+  for (let i = -6; i <= 6; i++) wbox(x + i * 0.5, y + 0.52, zc, 0.5, 0.2, 1.9, i % 2 ? W1 : new THREE.Color(0.16, 0.5, 0.75));              // water in the basin
+  for (let i = -3; i <= 3; i++) wbox(x + i * 0.4, y + 2.76, zc, 0.4, 0.14, 1.1, W1);
+  wbox(x, y + 4.4, zc, 0.3, 0.5, 0.3, W2); wbox(x, y + 4.85, zc, 0.2, 0.4, 0.2, W2);                                                         // the jet
+  for (const sx of [-1, 1]) { for (let k = 0; k < 5; k++) wbox(x + sx * (0.95 + k * 0.03), y + 3.7 - k * 0.22, zc + 0.2, 0.16, 0.2, 0.16, W2); for (let k = 0; k < 9; k++) wbox(x + sx * (1.75 + (k % 2) * 0.06), y + 2.5 - k * 0.22, zc + 0.3, 0.2, 0.2, 0.2, k % 3 ? W1 : W2); }
+  for (let k = 0; k < 10; k++) wbox(x + rr(-3, 3), y + 0.66, zc + rr(-0.6, 0.8), 0.14, 0.1, 0.14, W2);                                       // splashes
+  scene.add(new THREE.Mesh(mergeGeometries(wat), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: true, transparent: true, opacity: 0.92 })));
+  const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex('fx/halo.png'), color: 0x6ad8ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.16 })); h.scale.setScalar(7); h.position.set(x, y + 2.6, 1); scene.add(h);
+}
+// a foe on the rampart, facing the party
+if (P.foe) {
+  await loadSprites([P.foe.id]);
+  const s = new PixelSprite(P.foe.id, { glow: 1.2 }); s.face(-1, true); try { s.play('idle'); } catch (e) { /* no such clip */ } s.update(0.1);
+  s.group.position.set(P.foe.x, P.foe.y, 0.5); s.group.scale.setScalar((Number(Q.get('hs')) || P.hs || 3.1) * P.foe.s); scene.add(s.group); s.setLight([1.5, 1.2, 1.2]);
+}
 
 // ───────── the lens ─────────
 const lens = new Lens(renderer, { flat: true });
