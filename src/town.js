@@ -699,6 +699,7 @@ export function buildTown() {
     setBuilt(built = {}) { let changed = false; for (const v of plotViews) { const up = !!built[v.building]; if (v.built.visible !== up) { v.built.visible = up; v.staked.visible = !up; changed = true; } } if (changed) sun.shadow.needsUpdate = true; },
     update(t, dt, viewHeightPx, fovDeg) {
       flame.update(dt); mill.rotation.z = -t * 0.35;
+      for (const site of this.sites) { const b = site.def && site.def.userData.beacon; if (b && b.visible) for (const m of b.userData.pulse) m.emissiveIntensity = 4.5 + 2.2 * Math.sin(t * 2.2); }      // a slow pulse in a warning (defmark.js)
       fireLight.intensity = 11 * (1 + 0.08 * Math.sin(t * 12.1) + 0.06 * Math.sin(t * 19.3 + 1) + 0.05 * Math.sin(t * 5.3));
       waterGroup.position.y = Math.sin(t * 0.7) * 0.015;
       flies.uniforms.uTime.value = t; flies.uniforms.uScale.value = viewHeightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2));

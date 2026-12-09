@@ -10,12 +10,12 @@ import { Bricks } from './town.js';
 import { rng } from './sim/rng.js';
 
 const K = {      // gate: how far out it stands, and half the way through it; far: where the wall ends
-  town: { gate: 3.95, post: 1.05, far: 4.9, scale: 1 }, hollow: { gate: 3.95, post: 1.05, far: 4.9, scale: 1 }, hills: { gate: 4.5, post: 1.35, far: 5.6, scale: 1.12 },
+  town: { gate: 4.95, post: 1.05, far: 4.9, scale: 1 }, hollow: { gate: 4.95, post: 1.05, far: 4.9, scale: 1 }, hills: { gate: 5.5, post: 1.35, far: 5.6, scale: 1.12 },
 };
 const underDress = (o) => { for (; o; o = o.parent) if (o.userData && o.userData.dress) return true; return false; };      // flowers and fittings are not the ground
 const hexTone = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 const lift = (t, k) => t.map((c) => c + (1 - c) * k), shade = (t, k) => t.map((c) => c * k);
-export const SPOTS = [[-1.55, -0.7], [1.55, -0.7]];       // where the two guards stand, from the middle of the gate (u, v)
+export const SPOTS = [[-2.05, -1.1], [2.05, -1.1]];       // where the two guards stand, from the middle of the gate (u, v)
 
 // have: { gate, fort, tower, traps, guards, warn }. glow: the dungeon's colour. ground: the Painted Hills' own stone colour.
 export function defenceMark(root, site, kind, have, glow, ground) {
@@ -36,8 +36,9 @@ export function defenceMark(root, site, kind, have, glow, ground) {
   const dim = (t, lo = 0.88) => { const k = lo + R() * (1 - lo); return [t[0] * k, t[1] * k, t[2] * k]; };
   // colours: pale warm stone in the town, the hills' own pastel there
   const hills = kind === 'hills', gl = hexTone(glow || '#ffd27a'), gr = ground ? hexTone(ground) : null;
-  const STONE = hills ? lift(gr, 0.55).map((c) => c * 0.97) : [1.0, 0.95, 0.88], STONE2 = hills ? lift(gr, 0.35) : [0.88, 0.84, 0.8];
-  const WOOD = hills ? [1, 0.92, 0.82] : [0.92, 0.78, 0.6], DARKWOOD = hills ? [0.72, 0.58, 0.5] : [0.55, 0.4, 0.3], IRON = [0.24, 0.24, 0.3], LAMP = '#ffd27a';
+  const yellow = hills && gr[0] > 0.8 && gr[1] > 0.75 && gr[2] < 0.5, cool = [0.8, 0.78, 0.95];      // on the yellow level the stone is lilac, so that it stands out from the mouth's glow
+  const STONE = yellow ? cool : hills ? lift(gr, 0.55).map((c) => c * 0.97) : [1.0, 0.95, 0.88], STONE2 = yellow ? [0.68, 0.66, 0.84] : hills ? lift(gr, 0.35) : [0.88, 0.84, 0.8];
+  const WOOD = hills ? [1, 0.92, 0.82] : [0.92, 0.78, 0.6], DARKWOOD = hills ? [0.72, 0.58, 0.5] : [0.55, 0.4, 0.3], STAKE = [0.78, 0.55, 0.36], STAKECAP = [1, 0.84, 0.58], IRON = [0.24, 0.24, 0.3], LAMP = '#ffd27a';
   const FLAG = lift(gl, 0.35), s = C.scale, ROCK = hills ? 'plaster' : 'rock';
   const extra = {}; const glowMat = (hex, emissive, k) => { extra[hex] = { emissive: new THREE.Color(emissive), emissiveIntensity: k }; return hex; };
   glowMat(LAMP, 0xffb050, 3.0);
@@ -97,20 +98,20 @@ export function defenceMark(root, site, kind, have, glow, ground) {
       // a return wall running back towards the mound
       const back = 1.5, uu = sd * to; for (let i = 0; i < 2; i++) { const v = GV - 0.55 - back * (i + 0.5) / 2 * 1.2, t2 = stone(uu, v, 0.5, 0.95, 0.78 - i * 0.04); put(B, ROCK, uu, t2 + 0.15, v - 0.2, 0.62, 0.3, 0.3, dim(STONE, 0.9), { bevel: 0.04, gap: 0.01 }); }
       // the palisade: sharpened stakes standing just outside the wall, tall, short, tall
-      const pv = GV + 0.62, n = Math.round((to - from - 0.2) / 0.3);
+      const pv = GV + 0.55, n = Math.round((to - from - 1.2) / 0.3);
       for (let i = 0; i <= n; i++) {
-        const u = sd * (from + 0.15 + i * 0.3), [lo, hi] = reach(u, pv, 0.16, 0.16), h = 1.3 + (i % 3 === 1 ? -0.3 : i % 3 === 2 ? 0.2 : 0) + R() * 0.1, w = 0.2;
-        put(B, 'bark', u, lo - 0.1 + (h + 0.1) / 2, pv, w, h + 0.1 + (hi - lo), w, dim(DARKWOOD, 0.85), { bevel: 0.02, gap: 0.01 });
-        put(B, 'bark', u, hi + h + 0.13, pv, 0.12, 0.26, 0.12, dim(WOOD, 0.9), { bevel: 0.02, gap: 0.005 });
-        put(B, 'planks', u, hi + h + 0.3, pv, 0.06, 0.12, 0.06, dim(WOOD, 0.9));
+        const u = sd * (from + 1.0 + i * 0.3), [lo, hi] = reach(u, pv, 0.16, 0.16), h = 1.0 + (i % 3 === 1 ? -0.22 : i % 3 === 2 ? 0.15 : 0) + R() * 0.08, w = 0.2;
+        put(B, 'planks', u, lo - 0.1 + (h + 0.1) / 2, pv, w, h + 0.1 + (hi - lo), w, dim(STAKE, 0.9), { bevel: 0.02, gap: 0.01 });
+        put(B, 'planks', u, hi + h + 0.13, pv, 0.13, 0.26, 0.13, dim(STAKECAP, 0.95), { bevel: 0.02, gap: 0.005 });
+        put(B, 'planks', u, hi + h + 0.3, pv, 0.06, 0.12, 0.06, dim(STAKECAP, 0.95));
       }
-      put(B, 'planks', mid, g(mid, pv) + 0.62, pv, len - 0.1, 0.1, 0.08, dim(DARKWOOD, 0.8));            // a rail binding them
+      put(B, 'planks', sd * (from + 1.0 + n * 0.15), g(sd * (from + 1.0 + n * 0.15), pv) + 0.62, pv, n * 0.3 + 0.2, 0.1, 0.08, dim(STAKECAP, 0.9));            // a pale rail binding them
     }
   }
 
   // ── the lookout tower ──
   if (have.tower) {
-    const side = -1, tu = side * (have.fort ? C.far + 1.25 : P + 3.3), tv = GV - 1.5, W = 1.35 * s;
+    const side = -1, tu = side * (have.fort ? C.far + 1.7 : P + 3.6), tv = GV - 0.4, W = 1.35 * s;
     const top = stone(tu, tv, W, W, 2.5 * s, { round: true }), deck = cap(tu, tv, W - 0.05, W - 0.05, top, STONE2);
     { const fy = g(tu, tv + W / 2); put(B, '#1b1620', tu, fy + 0.5, tv + W / 2 + 0.01, 0.46, 1.0, 0.04, [1, 1, 1]); put(B, '#1b1620', tu, fy + 1.04, tv + W / 2 + 0.01, 0.32, 0.12, 0.04, [1, 1, 1]); for (const a of [-0.38, 0.38]) put(B, '#1b1620', tu + a, top - 0.55, tv + W / 2 + 0.01, 0.1, 0.38, 0.04, [1, 1, 1]); }      // a low door and two slit windows
     put(B, ROCK, tu, top - 0.16, tv, W + 0.18, 0.2, W + 0.18, dim(STONE, 0.94), { bevel: 0.05, gap: 0.01 });             // a lip under the platform
@@ -121,20 +122,20 @@ export function defenceMark(root, site, kind, have, glow, ground) {
     for (let k = 0; k < 4; k++) put(B, 'planks', tu - half + 0.16 + k * (half * 2 - 0.32) / 3, y1 + 0.3, tv + half, 0.07, 0.34, 0.06, dim(WOOD, 0.9));     // balusters on the front
     const roofY = y1 + PH;                                                                                 // the roof: a stack of shingled steps, and a spike
     for (let k = 0; k < 5; k++) put(B, 'shingles', tu, roofY + 0.15 + k * 0.27, tv, W + 0.9 - k * 0.31, 0.28, W + 0.9 - k * 0.31, hills ? lift(gr, 0.2).map((c) => c * 0.95) : dim([0.7, 0.8, 0.98], 0.92), { bevel: 0.03, gap: 0.01 });
-    const tip = roofY + 1.35; put(B, 'bark', tu, tip + 0.45, tv, 0.08, 0.9, 0.08, DARKWOOD);
+    const tip = roofY + 1.35; put(B, 'bark', tu, tip + 0.85, tv, 0.09, 1.7, 0.09, DARKWOOD);      // a tall pole
     // a lantern hung inside, and the ladder up the side nearest the mound
     put(B, LAMP, tu, y1 + 0.72, tv, 0.2, 0.26, 0.2); { const [x, z] = world(tu, tv); B.glow(0xffb060, x, y1 + 0.7, z, 2.6, 4.6); }
     const lv = tv - W / 2 - 0.1, lu0 = tu - side * 0.0;
     for (const a of [-0.22, 0.22]) put(B, 'planks', lu0 + a, (top + 0.1 + g(lu0, lv)) / 2, lv, 0.07, top + 0.1 - g(lu0, lv) + 0.1, 0.07, dim(WOOD, 0.88));
     for (let y = g(lu0, lv) + 0.3; y < top + 0.1; y += 0.3) put(B, 'planks', lu0, y, lv, 0.4, 0.06, 0.06, dim(WOOD, 0.9));
     // the flag: calm, in the dungeon's own colour, or red with the beacon lit
-    for (let r = 0; r < 3; r++) put(B, 'leaves_pale', tu + 0.3 + (2 - r) * 0.06 + r * 0.0 + 0.1, tip + 0.62 - r * 0.2, tv, 0.5 - r * 0.14 + 0.1, 0.18, 0.05, dim(FLAG, 0.92));
-    const RED = [1.15, 0.18, 0.12];
-    for (let r = 0; r < 3; r++) put(A, 'leaves_pale', tu + 0.62 + (2 - r) * 0.1, tip + 0.62 - r * 0.24, tv + 0.01, 1.0 - r * 0.24, 0.22, 0.06, RED);
-    put(A, 'leaves_pale', tu, roofY - 0.2, tv + half + 0.05, 0.4, 0.4, 0.05, [0.9, 0.12, 0.1]);       // and a red shutter-board hung over the front rail
-    put(A, '#ff6a3a', tu, tip + 1.05, tv, 0.3, 0.3, 0.3, [1, 1, 1]);
-    { const [x, z] = world(tu, tv); A.glow(0xff5a30, x, tip + 1.0, z, 6, 10); }
-    extra['#ff6a3a'] = { emissive: new THREE.Color(0xff5a2a), emissiveIntensity: 3.5 };
+    for (let r = 0; r < 3; r++) put(B, 'leaves_pale', tu + 0.35 + (2 - r) * 0.06, tip + 1.5 - r * 0.2, tv, 0.6 - r * 0.14, 0.18, 0.05, dim(FLAG, 0.92));
+    const RED = [1.3, 0.1, 0.05];
+    for (let r = 0; r < 4; r++) put(A, 'leaves_pale', tu + 0.75 + (3 - r) * 0.1, tip + 1.55 - r * 0.26, tv + 0.01, 1.5 - r * 0.32, 0.28, 0.06, RED);      // a big red flag on the tall pole
+    put(A, 'leaves_pale', tu, roofY - 0.2, tv + half + 0.05, 0.5, 0.5, 0.05, [1.1, 0.1, 0.06]);       // and a red board hung over the front rail
+    put(A, '#ff3a10', tu, tip + 1.95, tv, 0.5, 0.5, 0.5, [1, 1, 1]); put(A, 'planks', tu, tip + 1.65, tv, 0.62, 0.1, 0.62, IRON); put(A, 'planks', tu, tip + 2.27, tv, 0.62, 0.1, 0.62, IRON);      // a big hot lantern at the top
+    { const [x, z] = world(tu, tv); A.glow(0xff3410, x, tip + 1.95, z, 8, 12); }
+    extra['#ff3a10'] = { emissive: new THREE.Color(0xff3008), emissiveIntensity: 4.5 };
     have.at = { u: tu, v: tv };
   }
 
@@ -142,15 +143,16 @@ export function defenceMark(root, site, kind, have, glow, ground) {
   const PITS = [[-1.9, GV + 1.5], [2.0, GV + 2.2], [-2.5, GV + 3.1]];
   for (let i = 0; i < (have.traps || 0); i++) {
     const [u, v] = PITS[i], y0 = g(u, v) + 0.02, w = 0.95;
-    for (const [a, b, ww, dd] of [[-1, 0, 0.16, w], [1, 0, 0.16, w], [0, -1, w - 0.16, 0.16], [0, 1, w - 0.16, 0.16]]) put(B, 'dirt', u + a * (w / 2 - 0.08), y0 + 0.05, v + b * (w / 2 - 0.08), ww, 0.14, dd, dim([0.85, 0.7, 0.55], 0.85), { bevel: 0.03 });
-    put(B, '#150f1a', u, y0 + 0.015, v, w - 0.2, 0.03, w - 0.2, [1, 1, 1]);
+    for (const [a, b, ww, dd] of [[-1, 0, 0.2, w + 0.2], [1, 0, 0.2, w + 0.2], [0, -1, w - 0.2, 0.2], [0, 1, w - 0.2, 0.2]]) put(B, ROCK, u + a * (w / 2 - 0.08), y0 + 0.09, v + b * (w / 2 - 0.08), ww, 0.2, dd, dim(STONE, 0.9), { bevel: 0.04, gap: 0.01 });      // a stone lip
+    put(B, '#4a2c1c', u, y0 + 0.02, v, w - 0.2, 0.04, w - 0.2, [1, 1, 1]);
     for (const [a, b, h] of [[-0.2, -0.18, 0.42], [0.18, -0.2, 0.36], [0.02, 0.0, 0.5], [-0.18, 0.2, 0.38], [0.2, 0.18, 0.44]]) {
       put(B, 'bark', u + a, y0 + h / 2, v + b, 0.09, h, 0.09, dim(DARKWOOD, 0.85), { bevel: 0.015 }); put(B, 'planks', u + a, y0 + h + 0.06, v + b, 0.06, 0.14, 0.06, dim(WOOD, 0.95));
     }
     for (const [a, b, ww, dd, dy] of [[-0.13, 0.31, 0.38, 0.1, 0.1], [0.24, 0.12, 0.1, 0.36, 0.115], [-0.28, 0.04, 0.12, 0.3, 0.105]]) put(B, 'leaves', u + a, y0 + dy, v + b, ww, 0.05, dd, dim([0.4, 0.62, 0.32], 0.8));      // a few branches thrown over the edge, as if to hide it
   }
 
-  const mark = new THREE.Group(), beacon = new THREE.Group(); B.build(mark, extra); A.build(beacon, extra); mark.add(beacon); beacon.visible = !!have.warn;
+  extra['#4a2c1c'] = { emissive: new THREE.Color(0x6a3a14), emissiveIntensity: 0.8 };      // a faint warm tint in the pits
+  const mark = new THREE.Group(), beacon = new THREE.Group(); B.build(mark, extra); A.build(beacon, extra); mark.add(beacon); beacon.visible = !!have.warn; beacon.userData.pulse = []; beacon.traverse((o) => { if (o.material && o.material.emissive && o.material.emissiveIntensity > 3) beacon.userData.pulse.push(o.material); });
   mark.userData = { dress: true, beacon, spots: SPOTS.map(([u, v]) => { const [x, z] = world(u, GV + v); return [x, g(u, GV + v), z]; }), faceX };
   root.add(mark); return mark;
 }
