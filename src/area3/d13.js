@@ -34,7 +34,7 @@ export default {
   // sandstone set with tile: the glass colours are the tile colours; warm lamplight and turquoise water
   theme: {
     tex: 'mosaic', bond: 'slabs', mix: [0.9, 0.98], pattern: (x, y) => (x * 5 + y * 3) % 47 === 0,
-    washes: [0xfff0d0, 0xa8f0e8, 0xffd8b8, 0xb0d8ff], ambient: 0x8c8aa0, fill: 0xfff0e8,
+    washes: [0x8c7c66, 0x5c8a86, 0x8a6c5c, 0x60788e], ambient: 0x5c5a6c, fill: 0xfff0e8,
     statues: 3, dress: { pillars: 0, banners: 4, cloth: [0x18a8a4, 0xec6a4c, 0x2450b4], trim: 0xf0b030, lamps: 0, lampColors: ['lemon'], ledge: 'stone' },
     area3: { glass: [0x18b8b4, 0x2a86d8, 0xf0b030, 0xec6a4c, 0x58b84c], candle: 0xffc070, water: 0x30d8d0 },
     mist: { color: 0xa8ece4, opacity: 0.08 }, motes: [0xffe0a0, 0x80f0e0, 0xffb080, 0xa0c8ff],
