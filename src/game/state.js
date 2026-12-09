@@ -16,7 +16,7 @@ import { MOBS, HARD } from '../sim/run.js';
 import { QUESTS, QUESTS_AT_ONCE, ASK_AGAIN, PLACES_HIDDEN, askOf, payOf, questsFor } from './quests.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, TEAS, UPGRADES, findsWorth, describe, levelOf, upgradeOf, lacking, some, spend } from './buildings.js';
 
-export const HIRE_COST = 80;               // a typical price; each poster names its own
+export const HIRE_COST = 240;              // a typical price; each poster names its own
 export const LOOKS = CAST.length - 1;      // how many different-looking adventurers there are sprites for
 export const BEDS = 3;                       // a small tavern sleeps three; the loft takes it to five
 export const MAX_HEROES = 5;                 // as many adventurers as there can be, for now
@@ -238,7 +238,7 @@ export class Game {
       let a = (kin && kin.trait) || pick(from), b = pick(from); while (b === a) b = pick(from);      // an orc is always sturdy, a goblin always quick
       if (newest && a !== newest && ![...this.heroes, ...this.offers].some((p) => (p.traits || []).includes(newest))) b = newest;      // the skill this score has drawn to town
       const level = 1 + Math.floor((score - 1 + this.offers.length) / 3), rare = [a, b].filter((t) => SKILLS[t].score || t === 'Sturdy' || t === 'Hasty').length;
-      const cost = 60 + 15 * rare + 70 * (level - 1) + pick([0, 5, 10, 15]);
+      const cost = 180 + 45 * rare + 210 * (level - 1) + pick([0, 10, 20, 30, 40]);      // three times what it was before 0.0.24
       this.offers.push({ id: this.nextId++, name: pick(names.length ? names : pool), look, kin: CAST[look].kin || null, traits: [a, b], level, voice: pick(voices.length ? voices : VOICE_NAMES), style: pick(STYLE_NAMES), cost, pitch: pick([0, 1]) });
     }
   }

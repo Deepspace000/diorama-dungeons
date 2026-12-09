@@ -36,12 +36,12 @@ check('a win lifts morale', wren.morale > MORALE.start, `morale ${wren.morale}`)
 check('they learned about what they fought', (wren.knows.slime || 0) >= 3 && wren.knows.boss >= 1, JSON.stringify(wren.knows));
 
 // ── hiring ──
-g.gold = 200;
+g.gold = 600;
 check('can hire with enough gold', g.canHire().ok);
 const before = g.gold, second = g.hire(sec(210), g.offers[1].id);
 check('three posters are up', g.offers.length === 3 && new Set(g.offers.map((o) => o.voice)).size === 3, g.offers.map((o) => `${o.name} ${o.cost}g ${o.voice}`).join(', '));
-check('hire costs gold and adds someone new', !!second && g.gold < before && g.gold >= before - 110 && second.name !== 'Wren' && second.look !== 1 && g.offers.length === 3, second && `${second.name}, look ${second.look}, ${second.traits}`);
-g.gold = 200; const third = g.hire(sec(211), g.offers[0].id);
+check('hire costs gold and adds someone new', !!second && g.gold < before && g.gold >= before - 330 && second.name !== 'Wren' && second.look !== 1 && g.offers.length === 3, second && `${second.name}, look ${second.look}, ${second.traits}`);
+g.gold = 600; const third = g.hire(sec(211), g.offers[0].id);
 check('the tavern sleeps three', !!third && g.beds() === 3 && !g.canHire().ok, g.canHire().why);
 g.act('dismiss', [third.id], sec(212));
 check('someone can be let go to make room, but not the last one', g.heroes.length === 2 && g.canHire().ok && !new Game(null, T0).act('dismiss', [1], T0));

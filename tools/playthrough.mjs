@@ -30,7 +30,7 @@ while (now - T0 < hours * 3600e3) {
   for (const by of Object.keys(GIVERS)) { const a = askOf(by, g.quests, g.found, now); if (a.state === 'offer' && best >= DUNGEONS[a.quest.level].power[0]) g.act('quest', ['accept', by], now); }
   // the town first needs a smith and an armourer, then people, then the rest
   const goal = order.find((id) => !g.built[id]);
-  if (g.heroes.length < want && g.heroes.length < g.beds()) { const o = g.offers.find((x) => g.canHire(x.id).ok); if (o && g.gold > 160) { g.hire(now, o.id); note('h' + g.heroes.length, `${g.heroes.length} adventurers`); } }
+  if (g.heroes.length < want && g.heroes.length < g.beds()) { const o = g.offers.find((x) => g.canHire(x.id).ok); if (o && g.gold > 500) { g.hire(now, o.id); note('h' + g.heroes.length, `${g.heroes.length} adventurers`); } }
   for (const hero of g.heroes) {
     if (hero.runId || hero.haul) continue;
     for (let n = 0; n < 20; n++) {                        // whatever gives most power for its price

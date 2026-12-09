@@ -243,7 +243,7 @@ The town scores one point for every building standing, the tavern included (so 1
 | 8 | 3, 3, 4 | Old hand | +1 defence |
 | 9 | 3, 4, 4 | | |
 
-A newcomer costs 60 gold, plus 15 for each of the better skills, plus 70 for each level above the first. There are five adventurers at most: the tavern sleeps three and the loft adds two.
+A newcomer costs 180 gold, plus 45 for each of the better skills, plus 210 for each level above the first (three times the old price since 0.0.24). There are five adventurers at most: the tavern sleeps three and the loft adds two.
 
 ## Going down together
 
