@@ -21,7 +21,7 @@ const FLOORS = [
 
 export default {
   dungeon: {
-    id: 13, area: 3, level: 4, name: 'The Mosaic Grottoes', dangers: ['trap', 'fall', 'wet'], goldStack: 300, walk: 70, par: 2250, clearXp: 120, power: [20, 26], pop: 4400, armour: 5, tough: 3.4, theme: 'mosaic',
+    id: 13, area: 3, level: 4, name: 'The Mosaic Grottoes', dangers: ['trap', 'fall', 'wet'], goldStack: 300, walk: 70, par: 2250, clearXp: 120, power: [20, 26], pop: 4400, armour: 5, tough: 4.1, theme: 'mosaic',
     blurb: 'Caves of warm sandstone covered in broken coloured tiles. Fountain courts, turquoise swamps, wavy melted pillars, and a deep gulf crossed by rope bridges.',
     build: () => FLOORS.map((F, i) => makeCastle({
       seed: 13100 + i * 953, legs: F.legs, traps: ['spikes', 'dart', 'blade', 'rock', 'flame'], pit: i % 2 ? 'water' : 'spikes',
