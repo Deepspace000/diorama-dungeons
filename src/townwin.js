@@ -21,7 +21,7 @@ import { GOATS, GOAT, goatGoes, goatWell } from './game/goats.js';
 import { TAVERN_TALK, HOME_AGAIN, AT_PLACE, THANKS, SAYINGS, TALES } from './game/talk.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import { touch, onPinch } from './touch.js';
-import { Game, popOf, questNeeds, moodOf, moodWord, shelfOf, shopsOpen, giveTo, plansFor, planIndex, slotsOf, MORALE, LOOKS, HEALTH, isDrunk, REWARD, rewardWait, hardestOpen } from './game/state.js';
+import { Game, popOf, pelletOf, questNeeds, moodOf, moodWord, shelfOf, shopsOpen, giveTo, plansFor, planIndex, slotsOf, MORALE, LOOKS, HEALTH, isDrunk, REWARD, rewardWait, hardestOpen } from './game/state.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, MATERIAL_PRICE, describe, UPGRADES, FOUND_AT, levelOf, upgradeOf, lacking, some, needsList } from './game/buildings.js';
 import { heroStats, heroPower, partyPower, MOBS, HARD, CROWD, ratedOf } from './sim/run.js';
 import { GIVERS, QUESTS, PLACES_HIDDEN, QUESTS_AT_ONCE, askOf, payOf, taskOf } from './game/quests.js';
@@ -728,8 +728,12 @@ class TownHud extends Hud {
     if (open && site.shop === 'smith') for (const id of hero.owned) if (hero.owned.length > 1 && hero.weapons[0] !== id) bring.push({ icon: id, name: WEAPONS[id].name, gives: hero.weapons.includes(id) ? 'in the pack' : 'left at home', act: `sell:${hero.id}:${id}`, label: `Sell ${Math.max(5, Math.floor(WEAPONS[id].cost / 2))} ●`, ok: true });
     if (open && site.shop === 'trader') for (const [k, v] of Object.entries(s.materials)) if (v) bring.push({ icon: 'find:' + k, name: some(v, k), gives: `${MATERIAL_PRICE[k] || 3} ● each`, act: `sellfinds:${k}`, label: `Sell ${v * (MATERIAL_PRICE[k] || 3)} ●`, ok: true });
     if (open && site.shop === 'herbs') { const have = s.materials[BREW.item] || 0, room = hero.weapons.length + hero.potions < slotsOf(hero); bring.push({ icon: 'potion', name: 'Brew a draught', gives: `${BREW.amount} ${BREW.item}s, you have ${have}`, act: `brew:${hero.id}`, label: 'Brew', ok: have >= BREW.amount && room, why: have >= BREW.amount ? 'Pack is full' : '' }); }
+    if (open && site.shop === 'hunter') {                // caged monsters waiting to be sold
+      const held = Object.entries(s.caught || {}), n = held.reduce((a, [, q]) => a + q.n, 0), gold = held.reduce((a, [, q]) => a + q.gold, 0);
+      bring.push({ icon: 'cage', name: n ? `Caught: ${n} in cages` : 'Nothing caught yet', gives: n ? held.map(([k, q]) => `${q.n} ${k}${q.n > 1 ? 's' : ''}`).join(', ') : 'A net and a cage turn a beaten monster into a catch', act: 'sellcaught', label: `Sell ${gold} ●`, ok: n > 0, why: n ? '' : 'None yet' });
+    }
     const up = upgradeOf(built, site.shop);              // building the shop up comes first on the list: it is how better things get onto the shelves
-    const before = powerOf(hero), wares = shelfOf(site.shop, hero, this.pot, built, s.materials).map((i) => {
+    const before = powerOf(hero), wares = shelfOf(site.shop, hero, this.pot, built, s.materials, { pop: s.pop, now }).map((i) => {
       let gain = 0; if (!i.have) { const copy = JSON.parse(JSON.stringify(hero)); giveTo(copy, i.id); gain = Math.round((exactPower(copy) - exactPower(hero)) * 10) / 10; }      // what it would do for their power
       return { ...i, gain, act: `buy:${hero.id}:${i.id}`, label: `${i.cost} ●` };
     });
@@ -980,6 +984,7 @@ class TownHud extends Hud {
       if (levels && HARD[open + 1]) lines.push(...wrapText(`Beat it on ${HARD[open].name} to open ${HARD[open + 1].name}.`, w - 20));
       const there = s.runs.filter((r) => r.levelId === site.dungeon).flatMap((r) => [r.hero.name, ...(r.mates || []).map((m) => m.name)]); if (there.length) lines.push(...wrapText(`Down there now: ${there.join(', ')}.`, w - 20));
       const ready = s.heroes.filter((h) => free(h, now)); crew = (site.with || []).map((id) => ready.find((h) => h.id === id)).filter(Boolean); if (ready.length === 1) crew = ready;
+      const pel = pelletOf(site.dungeon); if (!pop.settled && (s.built || {}).hunter && view.pot >= pel.cost) buttons.push([`pellet:${site.dungeon}`, `Pellets: ${pel.amount} fewer monsters, ${pel.cost} ●`]);
       if (pop.settled) { /* nothing to fight */ }
       else if (!ready.length) lines.push('Nobody is free to go.');
       else if (ready.length === 1) buttons.push([`send:${ready[0].id}:${site.dungeon}`, `Send ${ready[0].name} (${powerOf(ready[0])})`]);
@@ -1096,6 +1101,8 @@ async function press(hit) {
   else if (what === 'brew' || what === 'quaff') { if (await desk.act(what, Number(a))) sfx('heal'); }
   else if (what === 'build') { const shop = chosen && chosen.id === 'shop'; if (await desk.act('build', a)) { sfx('chime'); if (!shop) chosen = null; } }
   else if (what === 'sellfinds') { if (await desk.act('sellfinds', a)) sfx('coin'); }
+  else if (what === 'sellcaught') { if (await desk.act('sellcaught')) sfx('coin'); }
+  else if (what === 'pellet') { if (await desk.act('pellet', Number(a))) sfx('chime'); }
   else if (what === 'ask') { if (chosen) chosen.ask = b; }                    // a drink or a bed: show what it does first
   else if (what === 'asknot') { if (chosen && chosen.from === 'person') chosen = person(chosen.heroId); else if (chosen) chosen.ask = null; }
   else if (what === 'treats') chosen = { id: 'sheet', name: 'Kit', heroId: Number(a), at: town.sites[0].at, ask: 'list', from: 'person' };       // the list of treats, and back to their card after
@@ -1281,7 +1288,7 @@ if (desk.setViewer) desk.setViewer(openFrame);
 if (params.has('frame')) { const r = state.runs[0]; if (r) { if (params.get('frame') === 'min') { minis.set(r.id, {}); layout(); } else openFrame(r.id, params.get('frame')); } }       // testing aid: float, dock, max or min
 
 const quiet = () => Object.keys(DUNGEONS).filter((id) => popOf(state, id, Date.now()).settled);      // settled dungeons
-const settled = () => { town.setSettled(quiet()); town.setBuilt(state.built); town.setFound(state.found, state.quests.done); for (const f of folk) f.sprite.group.visible = f.shadow.visible = here(f); };
+const settled = () => { town.setSettled(quiet()); town.setBuilt(state.built); town.setCaught(state.caught); town.setFound(state.found, state.quests.done); for (const f of folk) f.sprite.group.visible = f.shadow.visible = here(f); };
 desk.onChange((s) => {
   for (const h of s.heroes) { const was = state.heroes.find((q) => q.id === h.id), a = actors.get(h.id); if (h.treat && h.treat.done && was && was.treat && !was.treat.done && was.treat.at === h.treat.at) { sfx('heal'); if (a && a.shown) sparks.burst(a.sx, 1.4, a.sz, [1.2, 2.4, 0.8], { count: 18, speed: 1.0, up: 1.8, gravity: -0.6, life: 1.1 }); } }      // a treat is over
   state = s; useWords(s.settings); settled(); sync(false); tabs(); });

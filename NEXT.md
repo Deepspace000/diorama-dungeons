@@ -222,6 +222,21 @@ The user's design: each dungeon has a population; kills lower it; at none it is 
 - A finished quest is asked for again only after 8 hours (`ASK_AGAIN`, per quest in `quests.back`); new quests still come at once. The user asked for this.
 - Still open: with 3 adventurers `tools/playthrough.mjs` still makes about 200,000 gold from runs on Normal by hour 20 (Painted Hills pay).
 
+## Not released yet: the monster hunter (step 3 of 4)
+
+A building (1,600 gold, the eighth plot) with its own shop tab, `Hunter`. `HUNT` in `src/game/buildings.js` holds every number.
+
+| Thing | Rule |
+|---|---|
+| Eradication pellets | One per dungeon on the shelf (`pellet:<id>`), also a button on the dungeon card. Takes off 1/40 of the dungeon's full population at once (`pelletOf` in `state.js`: 10 in Glowcap Hollow, 76 in Citrine Keep). Costs that many monsters at twice an average kill's gold there (56 to 1,078). Can settle a dungeon (`once` is set). Not on a settled one. |
+| Nets, cages | Bought three at a time (18 and 30 gold), up to 9 of each per adventurer, carried apart from the pack (`hero.nets`, `hero.cages`; `snap` in `send` records them). |
+| Catches | Worked out in `finish` (`Game.catches`), not in the fight: each net and empty cage turns one beaten non-boss monster into a catch, dearest kind first. `run.js` only gained `result.killed` (kills by kind). Nothing is caught if the leader was carried home; the net and cage are then kept. Catches still lower the population. A net or a cage used is gone. |
+| Selling | A catch is worth 5 times a kill's gold plus 10, times the setting's pay (spider 30, mimic 80). It comes home in the haul (`haul.caught`), is tipped into `game.caught` with the gold, and waits caged at the hut until `sellcaught` (a row in the shop). Up to six cages show beside the hut in town (`town.setCaught`). |
+
+Art: three new goods icons on the end of the atlas (`net`, `cage`, `pellet`) and `keeper_hunter`, made in `tools/make-art.js`. Running `npm run art` rewrites every sprite json with LF endings: keep only the new and changed ones.
+
+The plot loop in `src/town.js` now tries 400 spots, not 80. With 80 only six of the plots were ever staked, so the Herbatorium had none; now all eight are. Houses near the new plots may have moved.
+
 ## Not released yet: Repeat keeps going after a loss
 
 A loss (or a retreat) no longer switches Repeat off: the adventurer is patched up, rests until fit (spirits back to steady, `MORALE.steady`), and goes out again, whatever their "if it goes badly" plan says. Repeat ends only when called off, or when they cannot be sent. "Try again for" now also has 8 hours, and rests until fit before going back. Code: `onward` and `finish` in `src/game/state.js`; checks in `tools/game-test.mjs`.

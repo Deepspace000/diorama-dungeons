@@ -2,8 +2,8 @@
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
 import fs from 'node:fs';
-import { againWhy, startOver, Game, popOf, CREEP, hardestOpen, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
-import { BUILDINGS, ACTIVITIES, SHOPS } from '../src/game/buildings.js';
+import { againWhy, startOver, Game, popOf, pelletOf, CREEP, hardestOpen, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
+import { BUILDINGS, ACTIVITIES, SHOPS, PLOTS, HUNT } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
 import { SKILLS, gearOf, KIT } from '../src/sim/gear.js';
 import { DUNGEONS, getLevel } from '../src/levels.js';
@@ -457,6 +457,44 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   check('no amount of defence stops a blow altogether', most >= 5, `a blow of 40 still does up to ${most}`); }
 { const files = ['hud', 'dungeon', 'title'].map((f) => fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')); check('hints are turned off in Settings, and nowhere else', !/Turn hints off|hintsoff/.test(files[0] + files[1]) && /'Hints', ink, \['hints'/.test(files[2])); }
 { const was = new Game(null, T0); was.addHero('Wren'); Object.assign(was.settings, { hints: false, muted: true, toldFirst: true }); const now = startOver(was, T0); check('a new game keeps what was chosen in Settings, and nothing else', now.heroes.length === 0 && now.settings.hints === false && now.settings.muted === true && !now.settings.toldFirst); }
+
+// ── the monster hunter: pellets, nets, cages ──
+{
+  const q = new Game(null, T0), v = q.addHero('Wren'); v.kit = { ...STRONG }; q.gold = 9000;
+  const sold = (id) => shelfOf('hunter', v, q.gold, q.built, q.materials, { pop: q.pop, now: T0 }).find((i) => i.id === id), buyIt = (id, at = T0) => q.act('buy', [v.id, id], at);
+  check('the monster hunter is a building with a plot, a shop, a keeper and goods', !!BUILDINGS.hunter && PLOTS.includes('hunter') && !!SHOPS.hunter && SHOPS.hunter.face === 'keeper_hunter' && ['net', 'cage', 'pellet:1'].every((id) => sold(id) && sold(id).icon));
+  check('before it is built you can look, but not buy', !sold('net').ok && !buyIt('net') && !buyIt('pellet:1') && !q.act('pellet', [1], T0) && q.gold === 9000 && v.nets === 0);
+  check('it can be built, for gold', q.act('build', ['hunter'], T0) && q.gold === 9000 - BUILDINGS.hunter.cost && q.built.hunter);
+  const g0 = q.gold; check('nets and cages are bought three at a time and carried apart from the pack', buyIt('net') && buyIt('cage') && v.nets === HUNT.bundle && v.cages === HUNT.bundle && g0 - q.gold === HUNT.net * HUNT.bundle + HUNT.cage * HUNT.bundle && v.weapons.length + v.potions === 1, `${v.nets} nets, ${v.cages} cages`);
+  buyIt('net'); buyIt('net'); check('nobody carries more than the most', v.nets === HUNT.max && !buyIt('net') && !sold('net').ok && v.nets === HUNT.max, sold('net').why);
+  // pellets
+  const P = pelletOf(1), before = popOf(q, 1, T0).left, gp = q.gold;
+  check('a pellet takes off a set share of a dungeon and costs by what an average kill pays', P.amount === Math.round(DUNGEONS[1].pop * HUNT.share) && P.cost > 0 && pelletOf(11).cost > P.cost, `${P.amount} for ${P.cost}, and ${pelletOf(11).amount} for ${pelletOf(11).cost} in the Keep`);
+  check('bought at the shop, pellets lower the dungeon at once', buyIt('pellet:1') && popOf(q, 1, T0).left === before - P.amount && gp - q.gold === P.cost, `${before} to ${popOf(q, 1, T0).left}`);
+  check('and straight from the dungeon, too', q.act('pellet', [1], T0) && popOf(q, 1, T0).left === before - 2 * P.amount);
+  q.pop[1] = { n: 3, at: T0, settled: false }; q.gold = 9000; check('the last few monsters can be pelleted away, which settles it', q.act('pellet', [1], T0) && popOf(q, 1, T0).settled && q.pop[1].once === true && popOf(q, 1, T0).left === 0);
+  check('nothing can be pelleted once it is settled', !q.act('pellet', [1], T0) && !buyIt('pellet:1') && sold('pellet:1').why === 'Settled' && q.gold === 9000 - P.cost);
+  check('pellets need the gold', (q.gold = P.cost - 1, !q.act('pellet', [2], T0)) && !buyIt('pellet:2'));
+  // catches
+  const c = new Game(null, T0), w = c.addHero('Tobin'); w.kit = { ...STRONG }; c.built.hunter = true; c.gold = 0; w.nets = 4; w.cages = 2;
+  const full = popOf(c, 1, T0).max, run = c.send(w.id, 1, T0); check('nets and cages are taken along', run.hero.nets === 4 && run.hero.cages === 2);
+  let end = null; for (let t = T0; t < T0 + 600000 && !end; t += 1000) end = c.advance(t)[0];
+  const killed = full - popOf(c, 1, end.at).left;
+  check('a net and a cage turn a kill into a catch: as many catches as the fewer of them', end.caught === 2 && w.nets === 2 && w.cages === 0 && killed >= 2, `${end.caught} caught, ${killed} beaten, ${w.nets} nets and ${w.cages} cages left`);
+  const hauled = Object.values(w.haul.caught || {}); check('the catches come home in the haul and are not the town\'s yet', hauled.reduce((a, k) => a + k.n, 0) === 2 && Object.keys(c.caught).length === 0);
+  check('catches still lower the dungeon: every beaten monster counts', popOf(c, 1, end.at).left === full - killed);
+  c.advance(w.haul.until + 1000); const stock = Object.entries(c.caught), n = stock.reduce((a, [, k]) => a + k.n, 0), worth = stock.reduce((a, [, k]) => a + k.gold, 0);
+  check('tipped into the pot, they wait caged at the hunter\'s', n === 2 && !w.haul && worth > 0, JSON.stringify(c.caught));
+  check('a catch sells for much more than the gold from a kill', stock.every(([k, v]) => v.gold / v.n >= 5 * MOBS[k].gold + 10 && v.gold / v.n > MOBS[k].gold * 3), stock.map(([k, v]) => `${k} ${v.gold / v.n}`).join(', '));
+  const gold = c.gold; check('the hunter buys them all', c.act('sellcaught', [], T0) === worth && c.gold === gold + worth && Object.keys(c.caught).length === 0 && !c.act('sellcaught', [], T0));
+  { const d = new Game(null, T0), x = d.addHero('Mab'); x.kit = { ...STRONG }; d.built.hunter = true; x.nets = 3; x.cages = 0; d.send(x.id, 1, T0); let e = null; for (let t = T0; t < T0 + 600000 && !e; t += 1000) e = d.advance(t)[0];
+    check('a net with no cage catches nothing', e.caught === undefined && x.nets === 3 && !x.haul.caught, `${x.nets} nets`); }
+  { const d = new Game(null, T0), x = d.addHero('Pip'); x.nets = x.cages = 3; const rec = { hero: { nets: 3, cages: 3 }, mates: [] }, res = { kind: 'won', killed: { slime: 5, spider: 1, bat: 2 }, hero: {} };
+    const out = d.catches(rec, res, [x])[0]; check('the dearest kinds are caught first', out.n === 3 && out.kinds.spider.n === 1 && out.kinds.bat.n === 2 && !out.kinds.slime, JSON.stringify(out.kinds));
+    check('nothing is caught if they were carried home', d.catches(rec, { ...res, kind: 'failed' }, [x])[0] === null);
+    check('with fewer kills than nets, only the kills are caught', d.catches(rec, { ...res, killed: { slime: 1 } }, [x])[0].n === 1); }
+  check('a save from before the hunter still loads', (() => { const old = JSON.parse(JSON.stringify(c)); delete old.caught; old.heroes.forEach((h) => { delete h.nets; delete h.cages; }); const l = new Game(old, T0); return typeof l.caught === 'object' && l.heroes[0].nets === 0; })());
+}
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);
