@@ -281,7 +281,7 @@ export class RunView {
     }
     if (quiet) return;
     switch (e.type) {
-      case 'say': hud.say(e.text); break;
+      case 'say': hud.say(e.text, e.who || 0); break;
       case 'swing': {
         this.attackT = 0.36; this.hero.play('attack', true); sfx('swing');
         this.slash.group.position.set(e.x + e.face * 0.35, e.y + 0.72, 0.25); this.slash.face(e.face, true); this.slash.play('sweep', true); this.slash.group.visible = true;

@@ -47,7 +47,7 @@ export function pelletOf(id) {
   const amount = Math.max(1, Math.round((L.pop || 100) * HUNT.share));
   return { amount, cost: Math.max(10, Math.round(amount * goldOf[id] * HUNT.pay)) };
 }
-export const AWAY_PAY = 0.5;                 // and a run that ends while it is closed brings home only this share of its gold
+export const AWAY_PAY = 0.2;                 // and a run that ends while it is closed brings home only this share of its gold
 const PATCH_UP = 90;                         // seconds of bandaging after being carried home
 const FAME = { S: 5, A: 4, B: 3, C: 2, D: 1 };
 const REST_BETWEEN_REPEATS = 8;              // seconds at the tavern before going out again on a standing order
@@ -567,6 +567,7 @@ export class Game {
         const h = sim.run.hero;
         const floors = sim.run.level.floors.length, stops = Math.max(1, sim.run.floor.stops.length);
         rec.status = { t: sim.run.t, hp: h.hp, hpMax: h.hpMax, state: h.state, floor: sim.run.floorIndex + 1, floors, progress: (sim.run.floorIndex + Math.min(1, sim.run.stopAt / stops)) / floors, mates: sim.run.mates.map((c) => ({ hp: c.hp, hpMax: c.hpMax, out: c.out })) };      // progress: how far through the whole dungeon
+        sim.run.mates.forEach((c, i) => { if (c.out && !(rec.gone || []).includes(rec.party[i])) this.leave(rec, i, c, rec.startedAt + (c.outAt ?? sim.run.t) * 1000); });      // whoever dropped out is home already
         if (sim.run.finished) { done.push(this.finish(rec, sim.run.result, rec.startedAt + sim.run.t * 1000)); again = true; }
       }
       for (const hero of this.heroes) if (this.settle(hero, now)) again = true;
@@ -671,8 +672,19 @@ export class Game {
   }
   // A run is over. Nothing is in the pot yet: each one who went carries their share back along the
   // trail (hero.haul), and it counts when they tip it in. Whatever they do next starts after that.
+  // A companion who lost all their health leaves the party there and then: carried home and put to bed, with what they
+  // learned and the experience they had earned, but no share of what the others go on to find.
+  leave(rec, i, c, at) {
+    const hero = this.hero(rec.party[i]); rec.gone = [...(rec.gone || []), rec.party[i]]; if (!hero || hero.runId !== rec.id) return;
+    hero.level = c.level; hero.xp = c.xp; hero.runId = null; hero.potions = Math.max(0, hero.potions - (c.potionsUsed || 0)); hero.health = HEALTH.carried;
+    for (const [k, v] of Object.entries(c.learned || {})) hero.knows[k] = (hero.knows[k] || 0) + v;
+    const change = moraleChange(hero, { kind: 'failed', hero: { levelsGained: c.levels || 0 } }, false);
+    hero.morale = Math.max(0, Math.min(100, hero.morale + change)); hero.moraleAt = at; this.mark(hero);
+    hero.last = { runId: rec.id, levelId: rec.levelId, kind: 'failed', letter: null, at, morale: change, left: null, nowKnown: [], together: true };
+    hero.haul = null; hero.banked = null; hero.repeat = null; hero.doing = { what: 'rest', until: at + PATCH_UP * 1000, why: 'patch', retry: null };
+  }
   finish(rec, result, at) {
-    const L = result.level.id, ids = [rec.heroId, ...(rec.party || [])], crew = ids.map((id) => this.hero(id)), walk = (DUNGEONS[L].walk || 20) * 1000, solo = ids.length === 1;
+    const L = result.level.id, ids = [rec.heroId, ...(rec.party || [])], crew = ids.map((id) => ((rec.gone || []).includes(id) ? null : this.hero(id))), walk = (DUNGEONS[L].walk || 20) * 1000, solo = ids.length === 1;
     let fame = 0, first = false;
     if (result.kind === 'won') {
       const c = this.clears[L] || (this.clears[L] = { best: null, count: 0, lastTime: 0, bestTime: Infinity });
@@ -686,7 +698,7 @@ export class Game {
     for (const r of result.goats || []) { const pt = this.pets.find((q) => q.id === r.id); if (pt) { pt.health = r.out ? PET_REST.home : r.health; pt.grazed = at; pt.xp = (pt.xp || 0) + (result.kind === 'won' ? PET_XP.win : PET_XP.run); continue; } const g = this.goats.find((q) => q.id === r.id); if (g) { g.fed = Math.max(0, g.fed - GOAT.trip - (r.out ? GOAT.hurt : 0)); g.health = r.out ? GRAZE.home : r.health; g.grazed = at; } }      // hungry work, and they come home as hurt as they were
     this.runs = this.runs.filter((r) => r.id !== rec.id); this.sims.delete(rec.id);
     const settledNow = this.lower(L, result.kills || 0, at), took = this.catches(rec, result, crew);      // fewer monsters live there now; some of the beaten ones may be caught
-    if (this.closed && at > this.closed.from && at <= this.closed.to) { result.loot.gold = Math.floor(result.loot.gold * AWAY_PAY); result.halfPay = true; }      // nobody was watching: half pay
+    if (this.closed && at > this.closed.from && at <= this.closed.to) { result.loot.gold = Math.floor(result.loot.gold * AWAY_PAY); result.halfPay = true; }      // nobody was watching: a share of the pay (AWAY_PAY)
     const there = crew.filter(Boolean).length || 1, each = Math.floor(result.loot.gold / there);
     let again = false, morale = 0, given = 0;
     crew.forEach((hero, i) => {

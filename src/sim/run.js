@@ -15,6 +15,14 @@ import { PETS, petGrow } from '../game/pets.js';
 
 export const TICK = 1 / 30;
 const WALK = 1.9, CLIMB = 1.9, GRAVITY = 22, ATTACK_CD = 0.72;
+// In a party the creatures crowd round everyone, but most go for the leader at the front: LEAD_PULL is how much nearer
+// the leader counts when a creature picks whom to go for, and LEAD_SHARE the share of blows nobody aimed (traps, falling
+// rock) that the leader takes.
+const LEAD_PULL = 2.8, LEAD_SHARE = 0.45;
+// In a party anyone may say these; the rest belong to whoever it happened to. Lines never run into each other:
+// after one, the others wait until it has been read. Now and then somebody answers with a word (BARKS.reply).
+const CHATTER = new Set(['idle', 'idleHills', 'kill', 'cleanFight', 'deeper', 'place', 'arrive', 'stairs', 'treasure', 'bossHalf', 'bossSplit', 'trapSee', 'splash', 'mateOut', 'mateMissed']);
+const SPEAK_ANYWAY = new Set(['fall', 'rise', 'mateOut', 'levelUp', 'retreat', 'tooHard']), REPLY = { chance: 0.3, after: 0.3 };
 const MATE_GAP = 10;      // steps of the leader's trail between one member of a party and the next
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -161,6 +169,8 @@ export class DungeonRun {
     // Companions who came along. They walk in the leader's steps, and when there is a fight each picks
     // their own creature and goes for it. Their spare pack slots carry for everyone.
     this.mates = (opts.mates || []).map((m, i) => this.makeMate(m, i));
+    this.talkRand = rng(seed * 31 + 7); this.hushUntil = 0;      // who speaks has its own dice, so talk never changes how a run goes
+    this.mates.forEach((c, i) => { const m = opts.mates[i]; c.talker = new Narrator(seed + 101 * (i + 1), m.voice, m.kin || null, m.name || 'Me', null); c.talker.misplaced = this.voice.misplaced; });
     this.trail = []; this.trailN = 0;
     // Goats that came with them. They are not counted as members of the party: the dungeon is no harder for them.
     this.goats = (opts.goats || []).map((g, i) => {      // a village goat, or a pet from the Pet shop (g.kind: src/game/pets.js)
@@ -193,7 +203,25 @@ export class DungeonRun {
   paid(n, many = this.many) { return (this.hard.pay === 1 ? n : Math.round(n * this.hard.pay)) * many; }      // many: a share for each of them
   emit(type, data = {}) { this.events.push({ type, t: this.t, ...data }); }
   drunk() { return this.t < this.drunkFor; }
-  say(kind, about) { const text = this.voice.line(kind, this.t, about); if (text) this.emit('say', { text: this.drunk() ? slur(text) : text, kind }); return !!text; }
+  say(kind, about) {
+    if (!this.mates.length) { const text = this.voice.line(kind, this.t, about); if (text) this.emit('say', { text: this.drunk() ? slur(text) : text, kind }); return !!text; }
+    if (this.t < this.hushUntil && !SPEAK_ANYWAY.has(kind)) return false;      // somebody else is still talking
+    let who = null; if (CHATTER.has(kind)) { const up = this.mates.filter((c) => !c.out), r = this.talkRand() * (up.length + 2); if (r >= 2) who = up[Math.floor(r - 2)]; }      // the leader twice as often as any one of the rest
+    const v = who ? who.talker : this.voice; v.who = this.lost || null;
+    const text = v.line(kind, this.t, about); if (!text) return false;
+    this.spoken(text, kind, who);
+    if (kind === 'mateOut' && /is dead\.$/.test(text)) { const name = this.lost; this.after(this.hushUntil - this.t + 0.2, () => { this.lost = name; this.answer(who, 'notDead'); }); return true; }      // somebody will not have that
+    if (CHATTER.has(kind) && this.talkRand() < REPLY.chance) this.after(this.hushUntil - this.t + REPLY.after, () => this.answer(who));      // once the line has been read
+    return true;
+  }
+  spoken(text, kind, who) { this.emit('say', { text: this.drunk() && !who ? slur(text) : text, kind, ...(who ? { who: who.mate } : {}) }); this.hushUntil = this.t + 1.4 + text.length * 0.055; }
+  // Somebody else in the party answers whoever spoke last (by: a companion, or null for the leader)
+  answer(by, kind = 'reply') {
+    if (this.ending || (this.t < this.hushUntil && kind === 'reply')) return;
+    const can = [...(by ? [null] : []), ...this.mates.filter((c) => !c.out && c !== by)]; if (!can.length) return;
+    const who = can[Math.floor(this.talkRand() * can.length)], v = who ? who.talker : this.voice; v.who = this.lost || null;
+    const text = v.line(kind, this.t); if (text) this.spoken(text, kind, who);
+  }
   after(sec, fn) { this.timers.push({ at: this.t + sec, fn }); }
   drain() { const e = this.events; this.events = []; return e; }
 
@@ -596,7 +624,7 @@ export class DungeonRun {
     if (h.dodge || h.downed) return false;
     if (from && this.goats.length) { for (const g of this.goats) if (!g.out && Math.abs(g.x - h.x) < 3 && Math.abs(g.y - h.y) < 1 && this.rand() < g.cover) return this.hurtGoat(g, atk, from, how); }      // the goat got in the way
     const up = this.mates.filter((c) => !c.out);
-    if (!aimed && up.length && this.rand() < up.length / (up.length + 1)) return this.hurtMate(up[Math.floor(this.rand() * up.length)], atk, from, how, raw);      // a companion takes this one
+    if (!aimed && up.length && this.rand() < 1 - LEAD_SHARE) return this.hurtMate(up[Math.floor(this.rand() * up.length)], atk, from, how, raw);      // a companion takes this one
     if (!raw && h.traits.includes('Nimble') && this.rand() < 1 / 6) { this.stats.dodges++; this.emit('slip', { x: h.x, y: h.y + 1.2 }); return true; }      // light on the toes: it goes past
     const big = from && from.rank === 'boss', hard = atk * (h.gear.guard[HARM_KIND[how]] ?? 1) * (2 - this.form) * (this.style.harm || 1); this.crushed = false;
     const dmg = raw ? atk : big ? this.bossBlow(h, hard, MOBS[from.kind]) : Math.max(1, Math.round(softened(hard * (0.75 + this.rand() * 0.5), h.def)));        // blows land harder or softer
@@ -641,7 +669,7 @@ export class DungeonRun {
       for (const p of this.party()) {
         if (!fit(p)) continue;
         let on = 0; for (const q of this.mobs) if (q !== m && !q.dead && q.awake && q.prey === p) on++;
-        const s = Math.abs(p.x - m.x) + Math.abs(p.y - m.y) * 1.5 + on * 0.7; if (s < bs) { bs = s; best = p; }
+        const s = Math.abs(p.x - m.x) + Math.abs(p.y - m.y) * 1.5 + on * 0.7 - (p === this.hero ? LEAD_PULL : 0); if (s < bs) { bs = s; best = p; }
       }
       m.prey = best || this.hero; m.preyT = this.t + 2 + (m.id % 5) * 0.3;
     }
@@ -744,7 +772,8 @@ export class DungeonRun {
     this.emit('hurt', { x: c.x, y: c.y + 1.2, dmg, by: from ? from.kind : how, how, who: c.mate, ...(this.crushed ? { crush: true } : {}) });
     if (c.hp > 0 && c.hp / c.hpMax < c.drinkAt && c.potions > 0) { c.potions--; c.potionsUsed++; const n = Math.min(c.hpMax - c.hp, c.heals); c.hp += n; this.emit('heal', { x: c.x, y: c.y, amount: n, potion: true }); }
     if (c.hp <= 0 && c.gear.rise && !c.risen) { c.risen = true; c.hp = Math.round(c.hpMax * c.gear.rise); this.emit('rise', { x: c.x, y: c.y, amount: c.hp, who: c.mate }); this.say('rise'); return true; }
-    if (c.hp <= 0) { c.hp = 0; c.out = true; c.state = 'down'; this.emit('mateOut', { who: c.mate, name: c.name, x: c.x, y: c.y }); this.say('mateOut'); }
+    if (c.hp <= 0) { c.hp = 0; c.out = true; c.outAt = this.t; c.state = 'down'; this.emit('mateOut', { who: c.mate, name: c.name, x: c.x, y: c.y }); this.lost = c.name; this.say('mateOut');
+      this.after(16 + this.talkRand() * 14, () => { if (!this.ending) { this.lost = c.name; this.say('mateMissed'); } }); }      // and a while later somebody notices the gap
     return true;
   }
 
@@ -952,8 +981,8 @@ export class DungeonRun {
     m.awake = true;
     this.emit('wake', { id: m.id, kind: m.kind, x: m.x, y: m.y, name: m.name, rank: m.rank });
     const known = this.knowsOf(m.kind);
-    const text = m.errand ? null : this.voice.meet(m.kind, known ? d.weak : null, h.weapons.some((w) => WEAPONS[w].blow === d.weak), this.t);
-    if (text) this.emit('say', { text: this.drunk() ? slur(text) : text, kind: 'see' });
+    const text = m.errand || (this.mates.length && this.t < this.hushUntil) ? null : this.voice.meet(m.kind, known ? d.weak : null, h.weapons.some((w) => WEAPONS[w].blow === d.weak), this.t);
+    if (text) { this.emit('say', { text: this.drunk() ? slur(text) : text, kind: 'see' }); if (this.mates.length) this.hushUntil = this.t + 1.4 + text.length * 0.055; }
     if (m.errand) this.say('questHunt');
     if (m.pack) for (const q of this.mobs) if (q.pack === m.pack && !q.awake && q.mind !== 'bat' && q.mind !== 'spider' && q.mind !== 'mimic') { q.awake = true; q.cd = Math.max(q.cd, 0.4 + this.rand() * 0.9); this.emit('wake', { id: q.id, kind: q.kind, x: q.x, y: q.y, name: q.name, rank: q.rank }); }
     if (m.rank === 'boss') this.fought[m.kind] = true;

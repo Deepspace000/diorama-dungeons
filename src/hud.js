@@ -141,7 +141,7 @@ export class Hud {
     this.canvas.width = Math.ceil(cssW / this.zoom); this.canvas.height = Math.ceil(cssH / this.zoom);
   }
   // ── things the game tells the HUD ──
-  say(text) { this.bubble = { text, lines: wrapText(text, 132), age: 0, hold: Math.max(2.4, 1.2 + text.length * 0.06) }; }
+  say(text, who = 0) { this.bubble = { text, who, lines: wrapText(text, 132), age: 0, hold: Math.max(2.4, 1.2 + text.length * 0.06) }; }      // who: which companion, 0 for the leader
   float(text, wx, wy, color, big = false) { this.floats.push({ text, wx: wx + (Math.random() - 0.5) * 0.3, wy, color, big, age: 0 }); }
   // notes: extra lines under the loot, each { text, color }
   showReport(result, buttons, notes = []) { this.report = { result, buttons, age: 0, shown: 0, notes: notes.flatMap((n) => wrapText(n.text, 222).map((text) => ({ text, color: n.color }))) }; }
@@ -172,7 +172,7 @@ export class Hud {
   }
   // A whole party along the foot of the window: for each of them everything one adventurer's block shows.
   partyBoxes(view, dt, W, H) {
-    const c = this.ctx, all = [view.hero, ...view.mates], n = all.length, bw = Math.min(146, Math.floor((W - 6) / n) - 3), tight = bw < 124, top = H - PARTY_H + 4, fit = (t, room) => { while (t && textWidth(t) > room) t = t.slice(0, -1); return t; };
+    const c = this.ctx, all = [view.hero, ...view.mates.filter((m) => !m.out)], n = all.length, bw = Math.min(146,      /* whoever dropped out has gone home, and leaves the line-up */ Math.floor((W - 6) / n) - 3), tight = bw < 124, top = H - PARTY_H + 4, fit = (t, room) => { while (t && textWidth(t) > room) t = t.slice(0, -1); return t; };
     all.forEach((p, i) => {
       const x = 4 + i * (bw + 3), tx = x + 4, room = bw - 8, out = !!p.out, hp = Math.max(0, p.hp), low = hp / p.hpMax < 0.35, blink = low && !out && Math.floor(this.time * 4) % 2; let y = top + 4;
       const bh = PARTY_H - 8; c.fillStyle = i ? 'rgba(138,120,196,0.6)' : 'rgba(255,203,82,0.85)'; c.fillRect(x - 1, top - 1, bw + 2, 1); c.fillRect(x - 1, top + bh, bw + 2, 1); c.fillRect(x - 1, top, 1, bh); c.fillRect(x + bw, top, 1, bh);
@@ -305,7 +305,7 @@ export class Hud {
         else {
           const shown = Math.floor(b.age * 34); let left = shown;
           const bw = Math.max(...b.lines.map((l) => textWidth(l))) + 10, bh = b.lines.length * 10 + 7;
-          const [hx, hy] = at(h.x, h.y + 2.05);
+          const sp = (b.who && (view.mates || []).find((c) => c.mate === b.who)) || h, [hx, hy] = at(sp.x, sp.y + 2.05);
           const bx = Math.max(3, Math.min(W - bw - 3, hx - Math.round(bw / 2))), by = Math.max(3, hy - bh - 5);
           c.fillStyle = '#17111f'; c.fillRect(bx - 1, by, bw + 2, bh); c.fillRect(bx, by - 1, bw, bh + 2);
           c.fillStyle = '#f6f0df'; c.fillRect(bx, by, bw, bh);

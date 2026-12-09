@@ -76,7 +76,7 @@ check('time away is capped', Math.abs((sec(1801 + AWAY_CAP + 5000) - longGone.ru
   const q = new Game(null, T0), w = q.addHero('Moss'); q.send(w.id, 1, T0); const kept = JSON.stringify(q);
   let open = null; for (let t = T0; t < T0 + 900000 && !open; t += 1000) open = q.advance(t)[0] || null;
   const shut = new Game(JSON.parse(kept), open.at + 600000), back = shut.advance(open.at + 600000)[0], note = summarise([back])[0];
-  check('a run that ends while the game is closed brings home half the gold', open.gold > 10 && !open.halfPay && back.gold === Math.floor(open.gold * AWAY_PAY) && back.halfPay && note.halfPay && shut.gold === back.gold && !('closed' in JSON.parse(JSON.stringify(shut))), `${open.gold} watched, ${back && back.gold} closed`); }
+  check('a run that ends while the game is closed brings home a fifth of the gold', open.gold > 10 && !open.halfPay && back.gold === Math.floor(open.gold * AWAY_PAY) && back.halfPay && note.halfPay && shut.gold === back.gold && !('closed' in JSON.parse(JSON.stringify(shut))), `${open.gold} watched, ${back && back.gold} closed`); }
 
 // ── a save from the first build ──
 const old = new Game({ name: 'Pip', level: 2, xp: 37, gold: 225, gems: 1, materials: { glowcap: 6 }, runs: 2, clears: { 1: { letter: 'A', total: 86, time: 69 } }, nudges: false }, T0);
@@ -304,6 +304,21 @@ for (let s = 1; s <= 12; s++) {
   check('each of them earns about what one alone would', Math.abs(g3 / g1 - 1) < 0.2 && x3 / x1 > 0.95 && x3 / x1 < 1.3, `gold ${Math.round(g1)} and ${Math.round(g3)}, experience ${Math.round(x1)} and ${Math.round(x3)}`);
   check('five newcomers no longer walk through the hardest dungeon', [1, 2, 3, 4, 5, 6].every((s) => go(11, raw, 5, s * 7).run.result.kind === 'failed'));
   check('a fallen leader is helped up by a companion', [1, 2, 3, 4, 5, 6, 7, 8].some((s) => go(3, raw, 3, s * 13).seen.includes('helpUp'))); }
+{ // a party of five: who is hit, who talks, and what becomes of somebody who drops out
+  const five = (i) => ({ name: ['Wren', 'Bram', 'Isolde', 'Grubnak', 'Pim'][i], level: 6, xp: 0, traits: [], slots: 8, knows: {}, look: 1 + i, voice: ['chatty', 'funny', 'angry', 'scared', 'dark'][i], kit: { atk: 6, hp: 6, def: 6 }, weapons: ['sword', 'club', 'spear'], potions: 2 });
+  const taken = [0, 0, 0, 0, 0], said = [0, 0, 0, 0, 0]; let clash = 0, replies = 0;
+  for (const seed of [977, 1954, 2931, 3908]) {
+    const crew = [0, 1, 2, 3, 4].map(five), run = new DungeonRun(getLevel(9), crew[0], seed, { mates: crew.slice(1) }); let free = -9;
+    for (let t = 0; !run.finished && t < 30 * 3600; t++) { run.tick(); for (const e of run.drain()) { if (e.type === 'hurt') taken[e.who || 0] += e.dmg; if (e.type === 'say') { said[e.who || 0]++; if (e.kind === 'reply') replies++; if (e.t < free && !['fall', 'rise', 'mateOut', 'levelUp', 'retreat', 'tooHard', 'notDead'].includes(e.kind)) clash++; free = e.t + 1.4; } } }
+  }
+  check('in a party everybody is hit, and the leader most of all', taken.every((n) => n > 0) && taken.slice(1).every((n) => n < taken[0]), taken.join(' '));
+  check('everybody in a party talks, in turn, and now and then somebody answers', said.every((n) => n > 3) && clash === 0 && replies > 2, `lines ${said.join(' ')}, ${replies} answers, ${clash} spoken over`);
+  const q = new Game(null, T0), lead = q.addHero('Ansel'), weak = q.addHero('Pim'); lead.kit = { ...STRONG }; lead.level = 4; weak.health = 0.05;
+  const rec = q.send(lead.id, 3, T0, false, [weak.id]); let home = null;
+  for (let t = T0; t < T0 + 900000 && !home; t += 1000) { q.advance(t); if (!weak.runId && lead.runId) home = t; }
+  check('whoever drops out is back in the village at once, while the rest go on', !!home && weak.doing && weak.doing.what === 'rest' && weak.last.kind === 'failed' && !weak.haul && q.runs.length === 1 && (rec.gone || []).includes(weak.id), home ? `home after ${Math.round((home - T0) / 1000)}s` : 'never left');
+  const before = q.gold; let end = null; for (let t = home; t < T0 + 3600000 && !end; t += 1000) if (q.advance(t).length) end = t;
+  check('and the run ends without them', !!end && !weak.haul && weak.last.at < end); }
 check('a companion who is hurt too badly drops out, and the rest go on', dropped && dropped.mates[0].hp === 0, dropped ? `run ${dropped.kind}` : 'nobody dropped out');
 { const g3 = new Game(null, T0), l3 = g3.addHero('Ansel'), m3 = g3.addHero('Pim'); m3.health = 0.05; l3.kit = { ...STRONG }; l3.repeat = 1;
   const rec3 = g3.send(l3.id, 1, T0, false, [m3.id]); const out3 = Game.play(rec3, 3600).run.result; g3.advance(T0 + 3600000);

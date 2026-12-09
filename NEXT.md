@@ -4,6 +4,16 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 
 
+## Not released yet (10 December 2026): parties, and less gold while closed
+
+- A run that ends while the game is closed brings home a fifth of its gold (`AWAY_PAY` 0.2, was 0.5).
+- In a party the creatures still crowd round everybody, but the leader is hit most (`LEAD_PULL`, `LEAD_SHARE` in `src/sim/run.js`). Measured over five-person runs: the leader takes the most in every dungeon tried; win rates moved only within chance.
+- Everybody in a party talks. Each companion has their own `Narrator` (`c.talker`); for general chatter (`CHATTER`) anyone may speak, the leader twice as often as any one other. Nobody speaks while another line is still being read (`hushUntil`). Who speaks is drawn from its own dice (`talkRand`), so talk never changes how a run goes. The bubble is drawn over whoever speaks. Sometimes somebody answers with a word (`BARKS.reply`, the user's own list).
+- When a companion drops out the others say so by name (`{who}` in `BARKS.mateOut`, `mateMissed` a while later, `notDead` answering "is dead"), all lines the user wrote.
+- Whoever drops out leaves the line-up at the foot of the window and is back in the village at once, in bed (`Game.leave`, `rec.gone`); they keep their experience and what they learned, and get no share of what the others go on to find.
+
+The user also asked for these, not started: an upstairs for the tavern (buy extra beds, a staircase and an upper-level button, everyone who is healing shown there); and the Suburb of Heroes, a late-game money sink (dear player houses on a path from the village, heroes seen moving about inside, and a furniture shop there called Dioramaikea with a joke sign).
+
 ## Area three made tougher (not released yet)
 
 The user: "Make sure the area 3 dungeons are nice and tough." They were softer than their ratings: steel gear (power 20) won the Garnet Citadel a third of the time.
