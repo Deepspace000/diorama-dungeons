@@ -5,16 +5,18 @@ import { DRUNK } from '../sim/gear.js';
 
 export const BUILDINGS = {
   tavern:   { name: 'The tavern', cost: 0, blurb: 'Socialise, booze, sleep.' },
-  park:     { name: 'Park', cost: 1200, blurb: 'Somewhere to walk and to exercise, and a cat to make friends with.' },
-  trader:   { name: 'Trader', cost: 1400, blurb: 'Sells bigger packs and charms, and buys what your adventurers find. Shopping cheers people up, too.' },
-  smith:    { name: 'Blacksmith', cost: 1000, blurb: 'Sells swords, clubs and spears, sharpens them, and buys old ones back.' },
-  armourer: { name: 'Armourer', cost: 1200, blurb: 'Sells helmets, gloves and boots, and better jerkins and bucklers than the innkeeper keeps.' },
-  green:    { name: 'Outdoor area', cost: 1000, blurb: 'A quiet corner for drawing and other restful skills, which get better with practice.' },
-  library:  { name: 'Library', cost: 2200, blurb: 'Reading up on creatures: knowledge without the bruises.' },
-  herbs:    { name: 'Herbatorium', cost: 1800, blurb: 'Sells healing draughts for less than the bar asks, tonics for the next run, and teas. Brews draughts from glowcaps.' },
-  loft:     { name: 'Tavern loft', cost: 2000, blurb: 'Two more beds under the roof, so room for two more adventurers.' },
+  park:     { name: 'Park', cost: 1200, level: 2, blurb: 'Somewhere to walk and to exercise, and a cat to make friends with.' },
+  trader:   { name: 'Trader', cost: 1400, level: 3, blurb: 'Sells bigger packs and charms, and buys what your adventurers find. Shopping cheers people up, too.' },
+  smith:    { name: 'Blacksmith', cost: 1000, level: 1, blurb: 'Sells swords, clubs and spears, sharpens them, and buys old ones back.' },
+  armourer: { name: 'Armourer', cost: 1200, level: 1, blurb: 'Sells helmets, gloves and boots, and better jerkins and bucklers than the innkeeper keeps.' },
+  green:    { name: 'Outdoor area', cost: 1000, level: 1, blurb: 'A quiet corner for drawing and other restful skills, which get better with practice.' },
+  library:  { name: 'Library', cost: 2200, level: 5, blurb: 'Reading up on creatures: knowledge without the bruises.' },
+  herbs:    { name: 'Herbatorium', cost: 1800, level: 4, blurb: 'Sells healing draughts for less than the bar asks, tonics for the next run, and teas. Brews draughts from glowcaps.' },
+  bank:     { name: 'Counting house', cost: 2500, level: 6, blurb: 'Changes gold into gems. Each gem costs a little more than the one before.' },
+  uni:      { name: 'University', cost: 4000, gems: 15, level: 7, blurb: 'Teaches spells. Each adventurer can learn one, and more once the university is built up.' },
+  loft:     { name: 'Tavern loft', cost: 2000, level: 3, blurb: 'Two more beds under the roof, so room for two more adventurers.' },
 };
-export const PLOTS = ['park', 'trader', 'smith', 'armourer', 'green', 'library', 'herbs'];      // one staked plot for each, in this order
+export const PLOTS = ['park', 'trader', 'smith', 'armourer', 'green', 'library', 'herbs', 'bank', 'uni'];      // one staked plot for each, in this order
 
 // The shops, in the order their names are shown. face: the shopkeeper's sprite.
 export const SHOPS = {
@@ -22,28 +24,44 @@ export const SHOPS = {
   smith:    { name: 'Blacksmith', tab: 'Smith', face: 'keeper_smith', hello: 'Weapons and sharpening. I buy old weapons too.', sold: 'Mind the edge.' },
   armourer: { name: 'Armourer', tab: 'Armourer', face: 'keeper_armourer', hello: 'Head, hands and feet. I take old pieces in trade, at half price.', sold: 'A good fit.' },
   trader:   { name: 'Trader', tab: 'Trader', face: 'keeper_trader', hello: 'Packs and charms. I buy finds, and take old charms in trade.', sold: 'A pleasure.' },
+  uni:      { name: 'University', tab: 'University', face: 'keeper_uni', hello: 'A spell works by itself once it is learned. Whoever leads a run casts theirs.', sold: 'Practise on something that bites.' },
   herbs:    { name: 'Herbatorium', tab: 'Herbs', face: 'keeper_herbs', hello: 'Draughts, tonics and teas, all fresh.', sold: 'Drink it all. It tastes awful.' },
 };
 // Building a shop up: what it costs, what has to be brought back for it, and what it then sells. The first
 // entry is the second level. A shop's level is kept in "built": true or 1 is a plain one, 2 and 3 the better ones.
 export const UPGRADES = {
   smith: [
-    { name: 'Bigger forge', cost: 4500, needs: { 'beetle shell': 4, 'crystal shard': 6 }, gives: 'sells fire-steel weapons' },
-    { name: 'Great forge', cost: 15000, needs: { 'golem brick': 4, 'fire scale': 4 }, gives: 'sells citrine weapons' },
+    { name: 'Bigger forge', cost: 4500, level: 6, needs: { 'beetle shell': 4, 'crystal shard': 6 }, gives: 'sells fire-steel weapons' },
+    { name: 'Great forge', cost: 15000, level: 8, needs: { 'golem brick': 4, 'fire scale': 4 }, gives: 'sells citrine weapons' },
   ],
   armourer: [
-    { name: 'Fitting room', cost: 4500, needs: { 'spider silk': 4, 'beetle shell': 4 }, gives: 'sells fire-steel armour' },
-    { name: 'Armour hall', cost: 15000, needs: { 'golem brick': 4, 'crab claw': 4 }, gives: 'sells citrine armour' },
+    { name: 'Fitting room', cost: 4500, level: 6, needs: { 'spider silk': 4, 'beetle shell': 4 }, gives: 'sells fire-steel armour' },
+    { name: 'Armour hall', cost: 15000, level: 8, needs: { 'golem brick': 4, 'crab claw': 4 }, gives: 'sells citrine armour' },
   ],
   trader: [
-    { name: 'Back room', cost: 4000, needs: { 'bat wing': 4, 'wasp wing': 3 }, gives: 'sells a 16-slot pack, better charms' },
-    { name: 'Warehouse', cost: 12500, needs: { 'lamp glass': 3, 'frog skin': 4 }, gives: 'sells a 20-slot pack, best charm' },
+    { name: 'Back room', cost: 4000, level: 6, needs: { 'bat wing': 4, 'wasp wing': 3 }, gives: 'sells a 16-slot pack, better charms' },
+    { name: 'Warehouse', cost: 12500, level: 8, needs: { 'lamp glass': 3, 'frog skin': 4 }, gives: 'sells a 20-slot pack, best charm' },
   ],
   herbs: [
-    { name: 'Copper still', cost: 4000, needs: { 'spore cap': 4, glowcap: 8 }, gives: 'draughts heal 22, strong tonics' },
-    { name: 'Distillery', cost: 12500, needs: { 'lamp glass': 3, 'wasp wing': 4 }, gives: "draughts heal 32, hero's tonic" },
+    { name: 'Copper still', cost: 4000, level: 6, needs: { 'spore cap': 4, glowcap: 8 }, gives: 'draughts heal 22, strong tonics' },
+    { name: 'Distillery', cost: 12500, level: 8, needs: { 'lamp glass': 3, 'wasp wing': 4 }, gives: "draughts heal 32, hero's tonic" },
+  ],
+  uni: [
+    { name: 'Observatory', cost: 9000, gems: 40, level: 8, gives: 'two spells each, and Frost' },
+    { name: 'Great hall', cost: 24000, gems: 120, level: 10, gives: 'three spells each' },
   ],
 };
+// The town's level: what it has been allowed to grow into. Each step wants fame (from good runs, more for a
+// first win and for harder settings) and some buildings already standing, not counting the tavern.
+// A building, and each shop improvement, waits for the town to reach its level.
+export const TOWN_LEVELS = [{ fame: 0, built: 0 }, { fame: 40, built: 1 }, { fame: 100, built: 2 }, { fame: 180, built: 3 }, { fame: 280, built: 4 }, { fame: 400, built: 5 }, { fame: 550, built: 6 }, { fame: 750, built: 8 }, { fame: 1000, built: 9 }, { fame: 1400, built: 10 }];
+export const standing = (built) => Object.keys(BUILDINGS).filter((id) => id !== 'tavern' && (built || {})[id]).length;
+export function townLevel(fame, built) { let n = 1; while (n < TOWN_LEVELS.length && fame >= TOWN_LEVELS[n].fame && standing(built) >= TOWN_LEVELS[n].built) n++; return n; }
+// What stands in the way of building it, or of the next improvement: '' when nothing does
+export function lockedBy(id, built, fame) { const U = upgradeOf(built, id), L = U ? U.level : (BUILDINGS[id] || {}).level || 1; return townLevel(fame, built) >= L ? '' : `Needs town level ${L}`; }
+// The counting house: a gem for gold, dearer each time
+export const GEM_PRICE = { first: 500, rise: 1.06 };
+export const gemPrice = (bought = 0) => Math.round(GEM_PRICE.first * Math.pow(GEM_PRICE.rise, bought) / 10) * 10;
 export const levelOf = (built, id) => Number((built || {})[id]) || 0;
 export const upgradeOf = (built, id) => (levelOf(built, id) ? (UPGRADES[id] || [])[levelOf(built, id) - 1] || null : null);
 // Counting finds: "3 fire scales", "2 lamp glass"

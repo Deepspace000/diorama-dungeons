@@ -61,7 +61,7 @@ while (now - T0 < hours * 3600e3) {
     }
     pick = pick || { id: 1, h: 0 }; g.act('hard', [pick.id, pick.h], now); g.send(hero.id, pick.id, now);
   }
-  now += 10e3; if ((now - T0) % 3600e3 === 0 && [1, 2, 3, 5, 8, 12, 20].includes((now - T0) / 3600e3)) console.log(at(), `  -- ${tally.gold} gold from dungeons so far, ${g.gold} in the pot`);
+  now += 10e3; if ((now - T0) % 3600e3 === 0 && [1, 2, 3, 5, 8, 12, 20].includes((now - T0) / 3600e3)) console.log(at(), `  -- ${tally.gold} gold from dungeons so far, ${g.gold} in the pot, ${g.gems} gems, ${g.fame} fame, ${g.score()} buildings`);
 }
 console.log(`\nafter ${hours} hours: ${tally.won} won, ${tally.failed} lost, ${tally.quests} quests, ${g.gold} gold in the pot, power ${g.heroes.map((h) => g.power(h)).join(' ')}, levels ${g.heroes.map((h) => h.level).join(' ')}`);
 for (const h of g.heroes) console.log(h.name, [...h.weapons, ...Object.values(h.worn)].join(' '));

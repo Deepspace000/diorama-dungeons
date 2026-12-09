@@ -210,6 +210,29 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
+## IN PROGRESS on branch `work/town-levels`: town levels, the counting house, the university and spells
+
+Paused at the user's request, 9 December 2026. This work is on the branch `work/town-levels`, not on `main`; `main` is still releasable (0.0.23 is out; hiring at three times the price is on `main` but not released). Finish the work on the branch, then merge it into `main` and release.
+
+What the user asked for: shops that only open at town levels 4, 5, 6 and on; a university where spells are taught; a higher currency that gold is changed into at a falling rate (gems, which were only counted before); and, last, a way to pick another adventurer on any Kit screen.
+
+### Done on the branch (the rules only; nothing on screen yet)
+- `src/game/buildings.js`: `TOWN_LEVELS` (levels 1 to 10; each wants fame and buildings standing, the tavern not counted), `townLevel`, `standing`, `lockedBy`. Every building has a `level`: smith, armourer and outdoor area 1, park 2, trader and loft 3, herbatorium 4, library 5, counting house 6, university 7. First shop improvements need level 6, second ones level 8. New buildings `bank` (Counting house, 2,500) and `uni` (University, 4,000 and 15 gems), both added to `PLOTS`; `SHOPS.uni` with keeper sprite `keeper_uni` (not drawn yet); `UPGRADES.uni` (Observatory 9,000 + 40 gems; Great hall 24,000 + 120 gems). `GEM_PRICE`/`gemPrice`: 500 gold for the first gem, 6% more for each after.
+- `src/sim/gear.js`: `SPELLS` (light, spark, mend, ward, frost, each with gold and gem price, level needed, power) and `spellPower`.
+- `src/game/state.js`: `shopList`/`shelfOf` take the town's gems and list the spells (one each, more with the university built up); buying spends gems; `giveTo` adds `hero.spells`; spells go into the run's hero snapshot; `act('build')` checks the town level and gems; new `act('exchange', [count])`; `townLevel()`; `shared()` sends `townLevel` and `gemPrice` to the pages.
+- `src/sim/run.js`: `heroPower` adds `spellPower` (identical for anyone without spells).
+- `tools/playthrough.mjs` prints gems, fame and buildings every few hours.
+
+### Still to do, in this order
+1. Checks: `npm test` fails about a dozen checks in `tools/game-test.mjs`, because they build with no fame. Give those games enough fame (e.g. `g.fame = 5000`) and add checks: a building waits for its town level; the counting house price rises; a spell costs gems, one each until the university is improved; a run with no spells replays exactly as before.
+2. Spells in the dungeon (`src/sim/run.js`, for whoever leads): store `this.spells` from `heroSave.spells`; Light sets `gear.spots` and `gear.keen` 0.75; Spark in `tickHero` while fighting, every `SPELLS.spark.every` seconds, `might x 1.2`, through shells, emits `spell` and `hit`; Ward in `hurtHero`, the first blow a floor of at least 12% of full health is turned aside; Mend in `hurtHero`, once a floor under 40% health, heals 35%; Frost in `spawn` for bosses, atk x 0.75, and a `spell` event when the boss wakes (`wake`). Reset the once-a-floor flags in `enterFloor`. Spells must use no extra random numbers.
+3. Effects in `src/view.js`: a `case 'spell'` with sparks and a floating word for each spell.
+4. Town screens (`src/townwin.js`): town level next to the gold, gems and fame at the top; the pot card says what the next level needs; locked plots say "Needs town level N" and do not light up (`canBuild`); the shop's Build button and the improvement row respect the level and show gem prices (`label` with ◆); the counting house card shows the gem price with "Change for 1 gem" and "for 5" buttons (`exchange:`); the shops' "For:" row already exists.
+5. Pictures: `tools/make-art.js`: `makeKeeper('keeper_uni', ...)` (a scholar in a hood or a pointed hat) and GOODS entries `spell:light`, `spell:spark`, `spell:mend`, `spell:ward`, `spell:frost` from existing shapes in new colours; then `npm run art` and check only those files changed. `src/town.js`: `MODELS.bank` (a stone counting house with a gem sign) and `MODELS.uni` (a tall hall with a dome or tower); check that all nine plots still find a place.
+6. Kit page (`sheet` in `src/townwin.js`): arrows or a row of names to go to the next or previous adventurer (`chosen.heroId`), on every view of the card (kit, time off).
+7. `tools/playthrough.mjs`: build only what the town level allows (today it waits forever on a locked building), change spare gold into gems late on, and buy spells. Check the pace with 1, 3 and 5 adventurers: town level 7 at about 9 to 11 hours alone.
+8. Look at it all on screen with the screenshot rig, update `docs/progression.md`, write the news entry, merge into `main`, release as 0.0.24 with the hiring price change.
+
 ## Not released yet: dearer adventurers
 
 Hiring costs three times what it did: 180 gold, plus 45 for each better skill, plus 210 for each level above the first. Posters already up keep the price they were put up with. In `tools/playthrough.mjs` (3 adventurers) the second is hired at 0.4 hours and the third at 0.8 (were 0.0 and 0.1).

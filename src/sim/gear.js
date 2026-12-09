@@ -114,6 +114,19 @@ export const BLOW_NAMES = { slash: 'blades', bash: 'clubs', stab: 'spears' };
 
 // Packs. Everything carried takes a slot: each weapon, each draught, and whatever is found on
 // the way. What does not fit is left where it lay, coins included.
+// Spells, taught at the university for gold and gems. One each to begin with, more as it is built up.
+// Whoever leads a run casts theirs, by themselves. shop: how far the university must be built up.  power: what it adds to their power
+//   spark: a bolt every few seconds that ignores shells and resistances   mend: heals a share once a floor when badly hurt
+//   ward: turns one heavy blow aside each floor   light: spots most cracked walls   frost: bosses hit softer
+export const SPELLS = {
+  light: { name: 'Light', does: 'spots most cracked walls', cost: 1200, gems: 8, need: 2, power: 0 },
+  spark: { name: 'Spark', does: 'a bolt every 7 seconds, through any shell', cost: 1600, gems: 10, need: 3, power: 1, every: 7, hit: 1.2 },
+  mend:  { name: 'Mend', does: 'heals 35% once a floor when badly hurt', cost: 2000, gems: 12, need: 3, power: 1, heals: 0.35, below: 0.4 },
+  ward:  { name: 'Ward', does: 'turns aside one heavy blow each floor', cost: 2800, gems: 18, need: 4, power: 1, over: 0.12 },
+  frost: { name: 'Frost', does: 'bosses hit a quarter softer', cost: 4500, gems: 25, need: 5, power: 0.5, shop: 2, soft: 0.75 },
+};
+export const spellPower = (spells) => (spells || []).reduce((a, k) => a + ((SPELLS[k] || {}).power || 0), 0);
+
 export const PACKS = [
   { name: 'Belt pouch', slots: 3, cost: 0 },
   { name: 'Satchel', slots: 5, cost: 60 },

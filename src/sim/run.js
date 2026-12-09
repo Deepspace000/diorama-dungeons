@@ -8,7 +8,7 @@
 import { Nav } from './grid.js';
 import { rng } from './rng.js';
 import { Narrator, misplaced } from './barks.js';
-import { WEAPONS, PACKS, STACK, POTION, HARM_KIND, KNOW_AT, STYLES, KIN, DRUNK, slotsUsed, gearOf, kitOf, plainOf, armourFor, armourOf } from './gear.js';
+import { WEAPONS, PACKS, STACK, POTION, HARM_KIND, KNOW_AT, STYLES, KIN, DRUNK, slotsUsed, gearOf, kitOf, plainOf, armourFor, armourOf, spellPower } from './gear.js';
 import { slur, talkNow } from './barks.js';
 import { BUTT } from '../game/goats.js';
 
@@ -36,7 +36,7 @@ const edgeOf = (weapons) => Math.max(0, ...weapons.map((w) => (WEAPONS[w] ? (WEA
 const spareOf = (weapons) => Math.max(0, new Set(weapons.filter((w) => WEAPONS[w]).map((w) => WEAPONS[w].blow)).size - 1);
 export function powerOf(stats, weapons = ['sword'], potions = 0, exact = false) { const p = (stats.hpMax / 10 + stats.atk + edgeOf(weapons) + stats.def) * 0.62 + 0.8 * spareOf(weapons) + 0.6 * potions; return exact ? p : Math.round(p); }
 // The same for a saved adventurer: { level, traits, kit, worn, tonic, mood, weapons, potions }
-export function heroPower(hero, exact = false) { return powerOf(heroStats(hero.level || 1, hero.traits, kitOf(hero), hero.mood), hero.weapons || ['sword'], hero.potions || 0, exact); }
+export function heroPower(hero, exact = false) { const p = powerOf(heroStats(hero.level || 1, hero.traits, kitOf(hero), hero.mood), hero.weapons || ['sword'], hero.potions || 0, true) + spellPower(hero.spells); return exact ? p : Math.round(p); }
 // And for several going down together: their powers added up. The dungeon's rating goes up to match (see ratedOf).
 export function partyPower(heroes) { return heroes.reduce((a, h) => a + heroPower(h), 0); }
 
