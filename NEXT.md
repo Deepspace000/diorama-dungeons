@@ -210,7 +210,7 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
-## Not released yet: dearer town and gear
+## Version 0.0.22: dearer town and gear
 
 The user found about 3,000 gold waiting after a few hours away. Every building now costs 1,000 to 2,200 (11,800 for the whole town, was 4,950); shop improvements 4,000 to 15,000. Gear is dearer by tier: x1.5 plain, x2 iron, x2.5 steel and fire-steel, x3 citrine; kit steps rise more the further up they go. In `tools/playthrough.mjs` the whole town now takes 8 to 10 hours with one adventurer (was 4 to 5) and about 7 with three (was 3). Still open: with three or more adventurers, gold piles up into the hundreds of thousands once they reach the Painted Hills, and there is nothing to spend it on.
 
