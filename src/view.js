@@ -1,5 +1,6 @@
 // Shows a run: puts a sprite on every creature and thing the simulation knows about, and turns
 // the simulation's events into sparks, sounds, numbers and speech.
+import { PETS } from './game/pets.js';
 import * as THREE from 'three';
 import { PixelSprite } from './sprite.js';
 import { softTex, PX, ASSETS } from './assets.js';
@@ -188,12 +189,16 @@ export class RunView {
     if (this.shadowTurn++ % 2 === 0) this.lantern.shadow.needsUpdate = true;
     this.halo.position.set(this.lampAt.x, this.lampAt.y, 0.3); this.halo.material.opacity = 0.14 * flicker;
 
+    let lineUp = 1.9;                                      // companions trail behind the leader in a line, big ones with more room
     (run.goats || []).forEach((g, i) => {
       const v = this.goats[i]; if (!v) return;
-      const s = v.sprite, x = mix(g.px, g.x), y = mix(g.py, g.y), ladder = g.state === 'climb'; if (g.out) v.gone += dt;
+      const pk = PETS[g.kind] || PETS.goat, room = pk.room || 1.4;
+      let x = mix(g.px, g.x); const y = mix(g.py, g.y);
+      if (!g.out) { const at = lineUp + room / 2; lineUp += room; if (!g.butt && g.state !== 'climb' && g.state !== 'fall' && Math.abs(g.y - run.hero.y) < 0.6) x = run.hero.x - (run.hero.face || 1) * at; }
+      const s = v.sprite, ladder = g.state === 'climb'; if (g.out) v.gone += dt;
       const show = !g.out || v.gone < 1.6; s.group.visible = show; v.shadow.visible = show && !ladder && g.state !== 'fall'; if (!show) return;
       const off = g.out ? -g.face * v.gone * 3 : 0;          // hurt: it bolts back the way it came
-      s.group.position.set(x + off, y, -0.3 - 0.05 * i);
+      s.group.position.set(x + off, y + (pk.fly && !ladder ? 0.45 : 0), -0.3 - 0.05 * i); s.group.scale.setScalar(pk.size || 1);
       if (!g.out && (!g.kind || g.kind === 'goat') && Math.random() < dt / 28) { this.hud.float('Baah', x, y + 1.1, '#f4f0ff'); sfx('bleat'); }      // now and then, for no reason
       const pose = g.out || g.state === 'retreat' ? 'walk' : g.hurt > 0.08 ? 'hurt' : { walk: 'walk', climb: 'climb', fall: 'fall', attack: 'attack', cheer: 'cheer' }[g.state] || 'idle';
       s.play(pose); s.face(g.out || g.state === 'retreat' ? -g.face : g.face); s.flash = g.hurt > 0.14 ? 0.8 : 0; s.update(ladder && g.still ? 0 : dt);

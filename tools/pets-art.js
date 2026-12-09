@@ -167,14 +167,14 @@ module.exports = function (A) {
     save('owl', frames, W, H);
   }
   { // giant beetle: a high domed shell, a horn, six legs
-    const W = 36, H = 24, P = tones('#3f9a6a'), gold = tones('#e8c060'), dark = tones('#24402f');
+    const W = 36, H = 29, P = tones('#3f9a6a'), gold = tones('#e8c060'), dark = tones('#24402f');
     const make = (pose) => {
       const f = newFrame(W, H), g = H - 3, cx = 16 + (pose.shift || 0), st = pose.step || 0, low = pose.low || 0;
-      for (let i = 0; i < 3; i++) for (const far of [true, false]) { const x = cx - 7 + i * 6 + (far ? 2 : 0), sw = ((i + (far ? 1 : 0) + st) % 2) * 2 - 1, c = far ? dark.m : dark.d; line(f, x, g - 6, x + 2 + sw, g - 2, c); line(f, x + 2 + sw, g - 2, x + 2 + sw * 2, g, c); }
-      ell(f, cx, g - 8 + low, 11.5, 8.5, P, null); for (let y = g - 16 + low; y < g - 1 + low; y++) put(f, cx + 1, y, dark.d);
-      for (const [dx, dy] of [[-6, -9], [-3, -12], [5, -9], [7, -6]]) { put(f, cx + dx, g + dy + low, gold.l); put(f, cx + dx + 1, g + dy + low, gold.m); }
-      for (let x = cx - 10; x <= cx + 10; x++) { const u = (x - cx) / 11.5, y = Math.round(g - 8 + low - 8.5 * Math.sqrt(Math.max(0, 1 - u * u))) + 1; put(f, x, y, gold.m); }
-      const hx = cx + 12 + (pose.hx || 0), hy = g - 7 + low + (pose.hy || 0); ell(f, hx, hy, 4.4, 3.6, tones('#2a6a48'));
+      for (let i = 0; i < 3; i++) for (const far of [true, false]) { const x = cx - 7 + i * 6 + (far ? 2 : 0), sw = ((i + (far ? 1 : 0) + st) % 2) * 2 - 1, c = far ? col('#7a5a3a') : col('#4a3020'); line(f, x, g - 6, x + 2 + sw, g - 1, c); line(f, x + 2 + sw, g - 2, x + 2 + sw * 2, g, c); }
+      ell(f, cx, g - 12 + low, 11.5, 8.5, P, null); for (let y = g - 20 + low; y < g - 5 + low; y++) put(f, cx + 1, y, dark.d);
+      for (const [dx, dy] of [[-6, -9], [-3, -12], [5, -9], [7, -6]]) { put(f, cx + dx, g - 4 + dy + low, gold.l); put(f, cx + dx + 1, g - 4 + dy + low, gold.m); }
+      for (let x = cx - 10; x <= cx + 10; x++) { const u = (x - cx) / 11.5, y = Math.round(g - 12 + low - 8.5 * Math.sqrt(Math.max(0, 1 - u * u))) + 1; put(f, x, y, gold.m); }
+      const hx = cx + 12 + (pose.hx || 0), hy = g - 11 + low + (pose.hy || 0); ell(f, hx, hy, 4.4, 3.6, tones('#2a6a48'));
       const hl = pose.open ? 9 : 7; line(f, hx + 2, hy - 3, hx + 6, hy - hl - 2, col('#f2e4c0'), 2); put(f, hx + 6, hy - hl - 3, WHITE);
       put(f, hx + 2, hy - 1, col('#ffd060'), 1); put(f, hx + 3, hy - 1, BLACK); line(f, hx + 3, hy + 2, hx + 6, hy + 4 - (pose.open ? 1 : 0), col('#f2e4c0')); line(f, hx - 1, hy + 3, hx + 2, hy + 5, col('#f2e4c0'));
       return f;

@@ -37,19 +37,19 @@ Decisions made without asking:
 | Drake | 260,000 | 11 | 780 | 0.32 / 0.36, 2.0 s | Fire from reach 5 |
 | Griffin | 400,000 | 12 | 1,200 | 0.40 / 0.43, 1.8 s | Reaches 5, first blow doubled |
 
-(`src/game/pets.js` is the truth; this table was written when it was balanced.)
+(`src/game/pets.js` is the truth: the health and strength shares in this table are from before the last retune and are now about 0.7 to 0.9 times these for the top tier and 0.8 for the rest.)
 
 Balance results (wins of 40, `node tools/pets-balance.mjs 40`; hero level in brackets):
 
 | Dungeon | none | 1 goat | 1 bear | dog+fox+snake | unicorn+spider+owl | bear+drake+griffin | one more adventurer |
 |---|---|---|---|---|---|---|---|
-| 3 (2) | 14 | 23 | 23 | 30 | 31 | 34 | 24 |
-| 5 (4) | 34 | 35 | 34 | 38 | 38 | 39 | 34 |
-| 8 (6) | 6 | 20 | 16 | 22 | 27 | 35 | 2 |
-| 11 (8) | 25 | 28 | 27 | 29 | 32 | 34 | 28 |
-| 14 (10) | 25 | 32 | 33 | 29 | 36 | 37 | 37 |
+| 3 (2) | 14 | 23 | 19 | 30 | 27 | 26 | 24 |
+| 5 (4) | 34 | 35 | 34 | 35 | 40 | 38 | 34 |
+| 8 (6) | 6 | 20 | 15 | 21 | 24 | 27 | 2 |
+| 11 (8) | 25 | 28 | 22 | 32 | 33 | 31 | 28 |
+| 14 (10) | 25 | 32 | 30 | 33 | 39 | 36 | 37 |
 
-Three strong pets are a bit better than one more adventurer in the hard cases (the extra adventurer makes the dungeon harder); a cheap trio is about one extra adventurer. If too strong, scale `hp` and `might` in `PETS`.
+Three of the strongest pets (bear, drake, griffin) land near the "one more adventurer" column; a single pet is a modest help. (d8 is an outlier: a second adventurer makes that dungeon much harder.) If it needs adjusting, scale `hp` and `might` in `PETS`. Pets are drawn in a line behind the leader (`size`, `room`, `fly` per kind in `LOOK` in pets.js; the line-up is in view.js), so they do not pile up.
 
 Pictures: `tools/pets-sheet.html` (contact sheet); Kit page: `--page=src/town.html "--query=area=1&mute=1&sheet=<heroId>" --save=<fixture>`; shop: `shop=pets&for=<heroId>`; dungeon: `--solo "--query=dungeon=2&mute=1&nosave&pets=drake,unicorn,spider&ff=60"`. The fixture was made with a small script that makes a `Game`, builds the pets plot, `addPet`s and writes JSON (set `settings.notify = false` to avoid the question at the top).
 
