@@ -4,9 +4,11 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 
 
-## Not released yet: four save slots
+## Not released yet: four save slots, personalities, the morale bar
 
 Starting a new game asks which of four slots it goes in, and warns before starting over in one that holds a game; Load lists all four; Continue takes up the one last played. Slot 1 is the save there has always been (`save.json`, browser key `diorama-game`), so nobody loses a game; the others are `save2.json` to `save4.json` and `diorama-game.s2` to `.s4`, and `slot.json` / `diorama-game.slot` says which is being played. `desk.slots()`, `desk.newGame(n)`, `desk.loadSlot(n)` in `main.js`, `preload.js` and `src/webdesk.js`; the pages are `slots` and `load` in `src/title.js` (`window.__open('slots')` opens one for a test). Seen in the rig for both versions; switching slots in the Windows version (closing the other windows) has not been watched, only the browser one.
+
+The personality chooser (`PERSONALITIES` in `src/hud.js`) says what each is like and something they might do, with no word of draughts and nothing that makes one sound worse than another. Pointing along any morale bar in the town (`moraleBar` in `src/townwin.js`) says what morale in that part of it does, and what it is doing to that adventurer now.
 
 ## Version 0.0.30 (10 December 2026): parties, and less gold while closed
 
