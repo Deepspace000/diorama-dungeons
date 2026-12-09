@@ -95,6 +95,24 @@ Layouts and runs in the first five dungeons are exactly as they were.
 
 **Not tried:** the new sounds have not been heard by anyone; speed of the bigger town on a real iPad.
 
+## Not released yet: dungeon designer
+
+`tools/dungeon-designer.html` is a stand-alone page (no build step) for drawing a dungeon by hand. Open it from disk, or run `npm run serve` and go to <http://localhost:5179/tools/dungeon-designer.html>. It keeps its work in the browser's local storage. It is not linked from the game, and no game rule changed.
+
+**How the user works:** set name, look (one of the existing themes), width, height and floors; paint each floor (it starts as solid rock, so carve with Open space); place Start and Way down, enemies, loot, traps, pits, springs and so on; **Export file** (downloads `<name>.dungeon.json`), **Copy JSON**, or **Import...** to load one back. Undo and redo, rectangle fill, eraser, zoom and pan, and a **Checks** list (no start, no way down, a way down the adventurer cannot walk to, things floating or inside rock, no boss or treasure on the last floor). The walking rules in the checker are a copy of `Nav` in `src/sim/grid.js`; if those change, change `class Nav` in the page too.
+
+**File format** (also written at the top of the page): `{ format: 'diorama-dungeon-design', version: 1, name, theme, level, armour, blurb, jumps, width, height, enemies: [...], floors: [{ rows, start, things }] }`.
+- `rows` is one string per row, **top row first** (as `Grid.toText()` prints). Characters are the game's own: `#` rock, `.` air, `=` half step, `H` ladder, `%` cracked wall, `-` thin platform. x counts from the left and y from the bottom (row 0 is the last string), as in `Grid.get(x, y)`.
+- `start` is `{x, y}`. `things` each have `type`, `x`, `y`: `mob` (`kind`, optional `name`, `hangs`), `exit`, `chest` (`gold`), `gather` (`item`, `amount`), `fountain`, `rest`, `cocoon`, `web`, `treasure` (`gold`, `materials`), `secretChest` (`gold`, `gems`), `trap` (`kind`: spikes, flame, blade, rock, dart), `pit` (`kind`: spikes, water, embers; also `x1`, a run along row `y`), `decor` (`kind`: mushrooms or crystals, `color`, `hanging`).
+- `enemies` lists only **new** creatures, with the same fields as a `MOBS` entry (`r` size, `hp`, `atk`, `speed`, `mind` behaviour, `gold`, `xp`, `flies`, `weak`, `resist`, `boss`, `brood`) plus `id`, `name`, `look` (words for the artist), `basedOn` (the nearest existing creature) and `color` (the designer's placeholder). A `mob` whose `kind` is a key of `MOBS` is pre-made; one whose `kind` is an `enemies` id is new.
+
+**Turning a design into a level:**
+1. Add the dungeon to `DUNGEONS` in `src/levels.js` with the next id, `theme`, `level`, `armour`, `blurb`, and `power`, `pop`, `par`, `walk`, `tough`, `clearXp` set afterwards from `tools/calibrate.mjs` (the design does not carry them). Put the design in a new file (for example `src/designed/<name>.js`) and make `build` return its floors.
+2. Each floor is `{ grid, start, mobs, stops, secret/secrets, traps, decor }` like the output of `makeFloor` or `makeRooms`. Make the grid with `new Grid(width, height)` and set each cell from `rows` (row index `i` is y = height - 1 - i). `start` is `{x, y: height - 1}` over the ladder, or the start cell given. A thing at cell (x, y) is at game position x + 0.5; `y` is the floor height it stands on (flyers and hangers: the cell they hang in).
+3. `stops` are what the adventurer walks to, in the order along the route: `chest`, `gather`, `fountain`, `rest`, `cocoon`, `web`, `exit` and `treasure`, each with `standAt` (the cell next to it on the floor, as the generators set them). Each ground creature also gets a `prowl` stop. `secretChest` becomes the floor's `secret` entry (`wall` = the `%` cells beside it, `chest`, `chestStandAt`, `gold`, `gems`). `trap` and `pit` become `traps` entries as in `src/sim/rooms.js` (`x0`, `x1`, `y`, and for roof traps `roof`, `back`, `ahead`); pits use the dungeon's pit kind. `decor` becomes `decor` entries (see `level1.js` for the fields).
+4. **Pre-made:** every picture, sound and behaviour for the existing creatures, the six block kinds of each theme, chests, springs, cocoons, traps, pits and glowing decor. **New:** each `enemies` entry needs a sprite (`assets/sprites/<id>.png` and `.json`, plus `_glow.png`, via `tools/make-art.js`), a `MOBS` entry, and a name in the dungeon's lists. If its `mind` is an existing behaviour nothing else is needed; a behaviour that is not in the list means new code in `src/sim/run.js`. New `gather` items and `treasure` materials need to exist in the materials the shops and quests understand.
+5. Run `npm test` and `tools/calibrate.mjs`; open the dungeon with `--solo` to see it.
+
 ## Not released yet: tiers of gear, quests, a bigger town
 
 Built on the night of 8 December 2026. Released as version 0.0.6.
