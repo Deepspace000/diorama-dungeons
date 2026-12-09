@@ -628,9 +628,11 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   };
   for (const Z of P.zones) {
     for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++) mark(Z.n, Z.px + dx, Z.pz + dz, 'house');
-    for (let z = Z.field.z0 - 1; z <= Z.field.z1 + 1; z++) for (let x = Z.field.x0 - 1; x <= Z.field.x1 + 1; x++) mark(Z.n, x, z, 'field');
+    for (const F of [Z.field, ...Z.extras]) for (let z = F.z0 - 1; z <= F.z1 + 1; z++) for (let x = F.x0 - 1; x <= F.x1 + 1; x++) mark(Z.n, x, z, 'field');
   }
-  check('every house has its place, all ' + HOUSE_COUNT + ' of them', P.zones.length === HOUSE_COUNT);
+  check('every house has its place, all ' + HOUSE_COUNT + ' of them, each with extra fields', P.zones.length === HOUSE_COUNT && P.zones.every((Z) => Z.extras.length >= 2), P.zones.map((Z) => Z.extras.length).join(' '));
+  const outs = P.zones.map((Z) => P.out(Z.px + 1.5, Z.pz + 1.5)); check('the houses spread outward as they are bought', outs[HOUSE_COUNT - 1] > outs[0] + 8 && P.zones.reduce((n, Z) => n + Z.extras.length, 0) >= 30, outs.map((o) => Math.round(o)).join(' '));
+  check('every dungeon mouth is clear of the houses and fields', P.field.every((f) => !P.inZone(f.x + 0.5, f.z + 0.5, 1.5)) && !P.inZone(P.hollow.x + 0.5, P.hollow.z + 0.5, 1.5));
   check('no house or field is on a road, a plot, a farm, another house, or off the island', bad.length === 0, bad.slice(0, 3).join('; '));
 }
 

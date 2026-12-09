@@ -14,7 +14,7 @@ import { buildCrags, SPOTS } from './area3/island.js';
 import { defenceMark } from './defmark.js';
 import { settledMark, markKind, dropMark } from './dressing.js';
 import { CROPS, SOIL, plant, scarecrow, cottage, garden, tools, well, windmill, sails, SAILS, barn, hives, HIDDEN, residence } from './country.js';
-import { planHouses, fenceOf } from './townhouses.js';
+import { planHouses, planExtras, fenceOf } from './townhouses.js';
 import { HOUSE_COUNT } from './game/houses.js';
 import { GIVERS } from './game/quests.js';
 
@@ -112,7 +112,7 @@ function manyHalos(list, tex) {
 }
 
 export function buildTown(opts = {}) {
-  const X0 = -21, Z0 = -34, W = 120, D = 82, X1 = X0 + W, Z1 = Z0 + D, group = new THREE.Group(), rand = rng(4242), B = new Bricks(rand);
+  const X0 = -45, Z0 = -58, W = 168, D = 106, X1 = X0 + W, Z1 = Z0 + D, group = new THREE.Group(), rand = rng(4242), B = new Bricks(rand);
   const shade = (lo = 0.86) => { const k = lo + rand() * (1 - lo); return [k, k, k]; };
   const key = (x, z) => x + ',' + z;
 
@@ -213,10 +213,11 @@ export function buildTown(opts = {}) {
   const mouthRoom = (x, z) => field.some((f) => Math.abs(x - f.x - 0.5) < 6.2 && z > f.z + 1 && z < f.z + 11) || (Math.abs(z - hollow.z - 0.5) < 6.2 && x > hollow.x && x < hollow.x + 11);
   const houseOk = (x, z) => land(x, z) && edge(x, z) >= 2 && !farmAt(x, z, 1) && !pathCells.has(key(x, z)) && !laneCells.has(key(x, z)) && !inTavern(x + 0.5, z + 0.5, 1.5) && !yardAt(x + 0.5, z + 0.5, 1)
     && !secretAt(x + 0.5, z + 0.5, 0.8) && !mounds.some((m) => Math.hypot(x + 0.5 - m[0], z + 0.5 - m[1]) < m[2] + 1.5) && !inPlot(x + 0.5, z + 0.5, 1.3) && Math.hypot(x + 0.5 - fire.x, z + 0.5 - fire.z) > 4 && !mouthRoom(x + 0.5, z + 0.5);
+  const GROW = 1.4;                // how far each house pushes the edge of the woods out (the town ends up 1.9 times as wide)
   let zones = [];
   const zoneCell = new Map();           // the cells a zone draws for itself (ground under the house, its lane, its field): zone number
   const stakeZones = () => {
-    zones = planHouses({ rand: rng(8181), hub, out, ok: houseOk, trail: (x, z) => pathCells.has(key(x, z)), count: HOUSE_COUNT, near: NEAR, bounds: { x0: X0 + 3, z0: Z0 + 3, x1: X1 - 8, z1: Z1 - 8 } });
+    zones = planHouses({ rand: rng(8181), hub, out, ok: houseOk, trail: (x, z) => pathCells.has(key(x, z)), count: HOUSE_COUNT, near: NEAR, grow: GROW, bounds: { x0: X0 + 3, z0: Z0 + 3, x1: X1 - 8, z1: Z1 - 8 } });
     for (const Z of zones) {
       const F = Z.field; Z.fenceInfo = fenceOf(Z); Z.fence = Z.fenceInfo.fence; Z.gate = Z.fenceInfo.gate;
       for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++) zoneCell.set(key(Z.px + dx, Z.pz + dz), Z.n);
@@ -229,6 +230,7 @@ export function buildTown(opts = {}) {
   const zoneGap = (Z, x, z) => {
     const y = Z.yard, F = Z.field; let d = Math.min(Math.hypot(Math.max(y.x0 - x, 0, x - (y.x1 + 1)), Math.max(y.z0 - z, 0, z - (y.z1 + 1))), Math.hypot(Math.max(F.x0 - 1 - x, 0, x - (F.x1 + 2)), Math.max(F.z0 - 1 - z, 0, z - (F.z1 + 2))));
     for (const [lx, lz] of Z.lane) d = Math.min(d, Math.hypot(Math.max(lx - x, 0, x - (lx + 1)), Math.max(lz - z, 0, z - (lz + 1))));
+    for (const E of Z.extras) d = Math.min(d, Math.hypot(Math.max(E.x0 - 1 - x, 0, x - (E.x1 + 2)), Math.max(E.z0 - 1 - z, 0, z - (E.z1 + 2))));
     return d;
   };
   const inZone = (x, z, pad = 0) => zones.some((Z) => zoneGap(Z, x, z) < pad + 0.001);      // within pad of any zone's ground, built or not
@@ -248,7 +250,6 @@ export function buildTown(opts = {}) {
     return true;
   };
   CLASSES.forEach(([w0, w1, d0, d1, r0, r1], ci) => {
-    if (ci === (2)) stakeZones();            // the biggest fields are down: now the houses, then the medium and small fields round them
     for (let t = 0; t < 3000; t++) {
       const ang = frand() * 6.2832, dist = r0 + frand() * (r1 - r0);
       let w = w0 + Math.floor(frand() * (w1 - w0 + 1)), d = d0 + Math.floor(frand() * (d1 - d0 + 1)); if (frand() < 0.5) [w, d] = [d, w];
@@ -275,6 +276,13 @@ export function buildTown(opts = {}) {
     f.guard = key(gx, gz); farms.push(f); break;
     }
   });
+  stakeZones();      // the houses: on the ground the island has to spare once every old farm is down, with the extra fields beside them
+  planExtras({ rand: rng(7373), out, ok: (x, z) => houseOk(x, z) && !inZone(x + 0.5, z + 0.5, 0.9), zones, near: NEAR, grow: GROW, bounds: { x0: X0 + 3, z0: Z0 + 3, x1: X1 - 8, z1: Z1 - 8 } });
+  for (const Z of zones) for (const E of Z.extras) {      // fenced like the first, with a gate on the side nearest the house
+    E.fenceInfo = fenceOf({ field: E, lane: [], px: Z.px, pz: Z.pz });
+    for (let z = E.z0; z <= E.z1; z++) for (let x = E.x0; x <= E.x1; x++) zoneCell.set(key(x, z), Z.n);
+    if (E.fenceInfo.gate) zoneCell.set(E.fenceInfo.gate, Z.n);
+  }
   // ponds and hills, scattered through the woods clear of everything else (a hill may sit across a trail, which then cuts through it)
   const prand = rng(977), blobs = [];
   const scatter = (count, small, large, off) => {
@@ -466,7 +474,7 @@ export function buildTown(opts = {}) {
   const hash = (x, z) => { const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return h - Math.floor(h); };
   const fadeFor = (x, z) => {
     let n = HOUSE_COUNT + 1; const Z = zoneOf(x, z, 1.1); if (Z) n = Z.n + 1;
-    const o = out(x, z); if (o > NEAR && hash(x, z) > 0.3) n = Math.min(n, Math.max(1, Math.ceil((o - NEAR) / 1.5)));      // every house pushes the edge of the woods out a little, thinning what is inside it
+    const o = out(x, z); if (o > NEAR && hash(x, z) > 0.07 && !(copse(x, z) > 2.2 && hash(x, z) > 0.4)) n = Math.min(n, Math.max(1, Math.ceil((o - NEAR) / 2.4)));      // every house pushes the edge of the woods out, felling what is inside it but a few single trees and a copse here and there
     return n <= HOUSE_COUNT ? fades[n] : B;
   };
   const tree = (x, z, s, P = B) => {
@@ -506,7 +514,7 @@ export function buildTown(opts = {}) {
   lots.forEach((p, i) => garden(B, grand, p.x, p.z, i, (x, z) => clearOf(x, z, 0.1) && !onPlot(x, z, 0.1) && !pathCells.has(key(Math.floor(x), Math.floor(z))) && !lots.some((q) => q !== p && x > q.x - 0.2 && x < q.x + 3.2 && z > q.z - 0.2 && z < q.z + 2.2)));
   tools(B, grand, [['fork', yard.barn.x + 2.3, yard.barn.z + 1.2], ['bucket', yard.barn.x - 0.4, yard.barn.z + 2.6], ['spade', yard.mill.x - 2.0, yard.mill.z + 0.9], ['bucket', hub[0] - 1.9, hub[1] + 0.9]]);
   let houses = 0;                  // how many residents' houses stand (setHouses)
-  const houseBuilt = (x, z) => zones.some((Z) => Z.n < houses && (x > Z.px - 0.3 && x < Z.px + 3.3 && z > Z.pz - 0.3 && z < Z.pz + 3.3 || (x > Z.field.x0 - 1 && x < Z.field.x1 + 2 && z > Z.field.z0 - 1 && z < Z.field.z1 + 2)));
+  const houseBuilt = (x, z) => zones.some((Z) => Z.n < houses && (x > Z.px - 0.3 && x < Z.px + 3.3 && z > Z.pz - 0.3 && z < Z.pz + 3.3 || [Z.field, ...Z.extras].some((F) => x > F.x0 - 1 && x < F.x1 + 2 && z > F.z0 - 1 && z < F.z1 + 2)));
   const openTo = (x, z) => clearOf(x, z, 0.35) && !houseBuilt(x, z) && !inHouse(x, z, 1.15) && !onPlot(x, z, 0.4) && out(x, z) < NEAR + 1 && !farmAt(x, z, 1) && Math.hypot(x - pot.x, z - pot.z) > 0.9;
   const TEAL = '#2dffc8', VIOLET = '#9a5cff', PINK = '#ff4fa3', CYAN = '#49c8ff';
   const glow = { '#ffd27a': { emissive: new THREE.Color(0xffb050), emissiveIntensity: 3.0 } };
@@ -545,7 +553,7 @@ export function buildTown(opts = {}) {
   const MX = X0 + W / 2, MZ = Z0 + D / 2; sun.position.set(MX - 24, 33, MZ + 34.5); sun.target.position.set(MX, 0, MZ);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.05;
   sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;      // nothing that casts a shadow here moves: draw the shadows once
-  Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 50, bottom: -50, near: 1, far: 170 });
+  Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 62, bottom: -62, near: 1, far: 170 });
   group.add(sun, sun.target, new THREE.HemisphereLight(0x9aa6ff, 0x4a3668, 1.5));
   // Only the fire is a live light (it flickers). Every other lamp is stored in the bricks.
   const lamp = (hex, x, y, z, power, reach) => B.glow(hex, x, y, z, power, reach);
@@ -669,13 +677,25 @@ export function buildTown(opts = {}) {
     // the field: crops in rows, a scarecrow in some, and a fence of posts and rails with a gate
     let gx = (F.x0 + F.x1) >> 1, gz = (F.z0 + F.z1) >> 1; if ((Z.along ? gz : gx) % 2 === 0) { if (Z.along) gz += gz < F.z1 ? 1 : -1; else gx += gx < F.x1 ? 1 : -1; }
     for (const [x, z] of fieldCells) { if (x === gx && z === gz && (Z.crop === 'cabbage' || Z.crop === 'pumpkin' || Z.crop === 'hay')) scarecrow(H, x + 0.5, z + 0.5); else plant(H, rand, Z.crop, x, z, Z.along ? z : x, Z.along); }
-    const has = (x, z) => Z.fence.has(key(x, z));
-    for (const c of Z.fence) {
-      const [x, z] = c.split(',').map(Number), nx = has(x - 1, z) + has(x + 1, z), nz = has(x, z - 1) + has(x, z + 1), end = nx + nz < 2, bend = nx && nz;
+    const drawFence = (fence, hedge) => { const has = (x, z) => fence.has(key(x, z));
+    for (const c of fence) {
+      const [x, z] = c.split(',').map(Number);
+      if (hedge && hedge(x, z)) { H.add('leaves', x + 0.5, 0.45, z + 0.5, 1.0, 0.9, 1.0, { bevel: 0.16, tint: shade(0.75) }); continue; }
+      const nx = has(x - 1, z) + has(x + 1, z), nz = has(x, z - 1) + has(x, z + 1), end = nx + nz < 2, bend = nx && nz;
       if (end || bend || (x + z) % 3 === 0) { const light = shade(0.9).map((v) => v * 1.35); H.add(wood, x + 0.5, end ? 0.62 : 0.55, z + 0.5, 0.2, end ? 1.24 : 1.1, 0.2, { gap: 0, bevel: 0.03, tint: light }); H.add(wood, x + 0.5, end ? 1.28 : 1.14, z + 0.5, 0.28, 0.08, 0.28, { gap: 0, bevel: 0.02, tint: light }); }
       if (!has(x - 1, z) && has(x + 1, z)) { let n = 1; while (has(x + n, z)) n++; for (const y of [0.45, 0.82]) H.add(wood, x + n / 2, y, z + 0.5, n, 0.13, 0.13, { gap: 0, bevel: 0.03, tint: [1.3, 1.3, 1.3] }); }
       if (!has(x, z - 1) && has(x, z + 1)) { let n = 1; while (has(x, z + n)) n++; for (const y of [0.45, 0.82]) H.add(wood, x + 0.5, y, z + n / 2, 0.13, 0.13, n, { gap: 0, bevel: 0.03, tint: [1.3, 1.3, 1.3] }); }
     }
+    };
+    drawFence(Z.fence);
+    // the extra fields
+    Z.extras.forEach((E, i) => {
+      const cells = []; for (let z = E.z0; z <= E.z1; z++) for (let x = E.x0; x <= E.x1; x++) cells.push([x, z]);
+      const g = E.fenceInfo.gate ? E.fenceInfo.gate.split(',').map(Number) : null, crop = CROPS[(Z.n * 3 + 7 + (i + 1) * 5) % CROPS.length], sc = crop === 'hay' ? SOIL.hay : [0.86, 0.66, 0.6];
+      for (const [x, z] of [...cells, ...(g ? [g] : [])]) { tile(G, x, z, 'grass', shade()); tile(H, x, z, 'dirt', tinted(g && x === g[0] && z === g[1] ? pale : sc)); }
+      for (const [x, z] of cells) plant(H, rand, crop, x, z, E.along ? z : x, E.along);
+      drawFence(E.fenceInfo.fence, (x, z) => E.hedge && z === E.z0 - 1 && x > E.x0 - 1 && x < E.x1 + 1);
+    });
     // staked out: the corners of the house and of its field, strung with cord, and a sign
     const stakes = (x0, z0, x1, z1) => { for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) S.add(wood2, px, 0.4, pz, 0.14, 0.8, 0.14, o); for (const [ax, az, w, d] of [[(x0 + x1) / 2, z0, x1 - x0, 0.04], [(x0 + x1) / 2, z1, x1 - x0, 0.04], [x0, (z0 + z1) / 2, 0.04, z1 - z0], [x1, (z0 + z1) / 2, 0.04, z1 - z0]]) S.add('#c9b98a', ax, 0.6, az, w, 0.04, d, o); };
     stakes(Z.px + 0.1, Z.pz + 0.1, Z.px + 2.9, Z.pz + 2.9); stakes(F.x0, F.z0, F.x1 + 1, F.z1 + 1);

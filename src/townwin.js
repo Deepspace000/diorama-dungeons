@@ -417,6 +417,7 @@ class TownHud extends Hud {
     for (const site of sitesNow()) {
       if (place !== 'inside' && (site.area || 1) !== area && site !== view.hover) continue;                // the other island's names wait until you look that way
       if (!(site.id === 'tavern' || site.dungeon || site.id === 'board' || site.id === 'door' || site.id === 'pot' || site.house || (site.building && (s.built || {})[site.building]) || (site.secret && foundIt(site.secret)) || (site.plot && site.building && building()) || site === view.hover || site === view.chosen)) continue;
+      if (site.house && zoom < 0.5 && site !== view.hover && site !== view.chosen) continue;      // too many names when the whole island is in view
       if (site.giver) continue;                              // people have marks of their own, below
       let [sx, sy] = at(site.at.x, site.at.y + (site.id === 'tavern' ? 4.2 : site.plot || site.house || place === 'inside' ? 1.4 : 2.2), site.at.z);
       const listed = 51 + s.heroes.length * 77, pinned = site === view.chosen || site === view.hover;
@@ -434,8 +435,8 @@ class TownHud extends Hud {
     // over anyone with a quest: a yellow mark for one to offer, a green star when it is done and can be handed in
     if (place !== 'inside') for (const f of folk) {
       if (!here(f) || (f.area !== area && f !== view.hover)) continue;
-      const a = askOf(f.giver, s.quests, s.found, now), [fx, fy] = at(f.at.x, 2.3, f.at.z), bob = Math.round(Math.sin(this.time * 4 + f.at.x) * 1.5), under = fx < 190 && fy < 51 + s.heroes.length * 77, mark = a.state === 'offer' ? ['!', questNeeds(a.quest, s.heroes) ? '#8f88aa' : '#ffe36a'] : a.state === 'ready' ? ['★', '#92e56c'] : a.state === 'active' ? ['...', '#9aa0b8'] : null;
-      if (mark && !under) { const w2 = textWidth(mark[0]); c.fillStyle = mark[1]; c.fillRect(fx - 6, fy - 9 + bob, 13, 13); c.fillRect(fx - 1, fy + 4 + bob, 3, 2); c.fillStyle = 'rgba(16,10,32,0.95)'; c.fillRect(fx - 5, fy - 8 + bob, 11, 11); drawText(c, mark[0], Math.round(fx + 1 - w2 / 2), fy - 6 + bob, mark[1]); }
+      const a = askOf(f.giver, s.quests, s.found, now), [fx, fy] = at(f.at.x, 2.3, f.at.z), bob = Math.round(Math.sin(this.time * 4 + f.at.x) * 1.5), under = fx < 190 && fy < 51 + s.heroes.length * 77, mark = a.state === 'offer' ? ['!', questNeeds(a.quest, s.heroes) ? '#8f88aa' : '#ffe36a'] : a.state === 'ready' ? ['★', '#92e56c'] : a.state === 'active' && !GIVERS[f.giver].people ? ['...', '#9aa0b8'] : null;      // a resident shows a mark only with a quest to offer or to hand in
+      if (mark && !under && (zoom >= 0.7 || f === view.hover)) { const w2 = textWidth(mark[0]); c.fillStyle = mark[1]; c.fillRect(fx - 6, fy - 9 + bob, 13, 13); c.fillRect(fx - 1, fy + 4 + bob, 3, 2); c.fillStyle = 'rgba(16,10,32,0.95)'; c.fillRect(fx - 5, fy - 8 + bob, 11, 11); drawText(c, mark[0], Math.round(fx + 1 - w2 / 2), fy - 6 + bob, mark[1]); }
       if (f === view.hover || f === view.chosen) this.tag(f.name, fx, fy - 22, '#fff2a8');
     }
     const potSite = place === 'inside' ? null : sitesNow().find((q) => q.id === 'pot'), pw0 = textWidth(`● ${view.pot}`) + 8; this.potTag = null;
@@ -1085,7 +1086,7 @@ const xpFrom = (level) => { let t = 0; for (let l = 1; l < level; l++) t += Math
 
 // ── the player's hands ──
 window.addEventListener('wheel', (e) => { zoomTo = clamp(zoomTo * Math.exp(-e.deltaY * 0.0011), FARTHEST, 3.2); }, { passive: true });
-const FARTHEST = 0.48;                                       // the whole island at once
+const FARTHEST = 0.34;                                       // the whole island at once
 // two fingers: the spot of town between them stays between them
 const scaleAt = (z) => wholeTown() / z / window.innerHeight;       // how far across the town one screen pixel goes
 function slide(fromX, fromZ, px, py, k) {

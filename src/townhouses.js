@@ -10,6 +10,7 @@
 
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];      // the way a door faces: south, east, north, west (the town looks south-east)
 export const FIELD_SIZES = [[4, 3], [5, 4], [5, 4], [6, 4], [6, 5], [7, 5], [7, 5], [8, 5], [8, 6], [8, 6], [9, 6], [9, 7], [10, 7], [10, 8]];
+export const EXTRA_SIZES = [[4, 3], [5, 3], [5, 4], [6, 4], [7, 5], [8, 5], [6, 6], [9, 6], [4, 7], [10, 6], [7, 7]];      // the sizes of the extra fields that come with each house
 export const YARD = 1;                                // cells of garden round the 3 by 3 plot
 const key = (x, z) => x + ',' + z;
 
@@ -23,6 +24,7 @@ export function planHouses(ctx) {
   const nearTrail = (x, z) => { for (const [dx, dz] of DIRS) if (trail(x + dx, z + dz) || lanes.has(key(x + dx, z + dz))) return true; return false; };
 
   for (let n = 0; n < count; n++) {
+    const tgt = ctx.near + 1 + n * (ctx.grow || 0.75);
     const sizes = FIELD_SIZES.slice(Math.max(0, n - 6), n + 1).reverse();       // the field it would like, then smaller ones if there is no room
     let best = null, tried = 0;
     for (let t = 0; t < 14000 && tried < 100; t++) {
@@ -49,7 +51,7 @@ export function planHouses(ctx) {
       }
       if (!field) continue;
       tried++;
-      const score = out(cx, cz) + lane.length * 0.5 + fd * 0.35 + rand() * 3;
+      const score = Math.abs(out(cx, cz) - tgt) * 1.5 + lane.length * 0.5 + fd * 0.35 + rand() * 3;      // each house a little further out than the last
       if (!best || score < best.score) best = { score, px, pz, dir, field, lane, yard };
     }
     if (!best) break;
@@ -57,7 +59,7 @@ export function planHouses(ctx) {
     for (const [x, z] of [...yard, ...rectCells(field.x0 - 1, field.z0 - 1, field.x1 + 1, field.z1 + 1), ...lane]) taken.add(key(x, z));
     for (const [x, z] of lane) lanes.add(key(x, z));
     const wide = field.x1 - field.x0 >= field.z1 - field.z0;
-    zones.push({ n, px, pz, dir, yard: { x0: px - YARD, z0: pz - YARD, x1: px + 2 + YARD, z1: pz + 2 + YARD }, field, lane, wide, along: rand() < 0.6 ? wide : !wide });
+    zones.push({ n, px, pz, dir, yard: { x0: px - YARD, z0: pz - YARD, x1: px + 2 + YARD, z1: pz + 2 + YARD }, field, lane, wide, along: rand() < 0.6 ? wide : !wide, extras: [] });
   }
   return zones;
 }
@@ -94,4 +96,29 @@ export function fenceOf(zone) {
   }
   if (gate) fence.delete(gate);
   return { fence, gate };
+}
+
+// Farmland beyond each house's first field: as many more fields, of every size, as the island has room for once the old farms are down, fenced like the first,
+// and each belonging to the house whose turn it is to push the woods back that far (so they come with that house). Fills zone.extras.
+// ctx: rand, out, ok(x, z) (free ground, clear of the zones too), zones, near, grow, bounds.
+export function planExtras(ctx) {
+  const { rand, out, ok, zones, bounds } = ctx, grow = ctx.grow || 0.75, count = zones.length, taken = new Set(), want = count * 3;
+  const rectCells = (x0, z0, x1, z1) => { const c = []; for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) c.push([x, z]); return c; };
+  const clear = (cells) => cells.every(([x, z]) => ok(x, z) && !taken.has(key(x, z)));
+  let made = 0; const list = [];
+  for (let round = 0; round < want * 2 && made < want; round++) {
+    let got = null, ex = 0, ez = 0;
+    for (let a = 0, seen = 0; a < 3000 && seen < 25; a++) {
+      if (a % 1000 === 0) { const [w0, d0] = EXTRA_SIZES[Math.max(0, Math.floor(rand() * EXTRA_SIZES.length) - Math.floor(a / 1000))]; [ex, ez] = rand() < 0.5 ? [w0, d0] : [d0, w0]; }
+      const x0 = bounds.x0 + Math.floor(rand() * (bounds.x1 - bounds.x0 - ex)), z0 = bounds.z0 + Math.floor(rand() * (bounds.z1 - bounds.z0 - ez)), o = out(x0 + ex / 2, z0 + ez / 2);
+      if (o < ctx.near + 0.5 || (got && o >= got.o) || !clear(rectCells(x0 - 1, z0 - 1, x0 + ex, z0 + ez))) continue;
+      got = { x0, z0, x1: x0 + ex - 1, z1: z0 + ez - 1, o }; seen++;      // the nearest to the town of the places tried
+    }
+    if (!got) break;
+    for (const [x, z] of rectCells(got.x0 - 1, got.z0 - 1, got.x1 + 1, got.z1 + 1)) taken.add(key(x, z));
+    list.push(got); made++;
+  }
+  list.sort((p, q) => p.o - q.o);      // the nearest to the town come with the first houses, three to a house
+  list.forEach((E, i) => { delete E.o; zones[Math.min(count - 1, Math.floor(i / 3))].extras.push({ ...E, hedge: rand() < 0.4, along: rand() < 0.5 }); });
+  return made;
 }
