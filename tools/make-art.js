@@ -446,6 +446,7 @@ function makeKeeper(id = 'keeper', colours = { j: '#4c4c58', h: '#8a8a96', H: '#
     if (BEARD[look.head]) stamp(f, BEARD[look.head], 9, 12 + dy);
     if (look.moustache) dots(f, [[13, 10, 'h'], [14, 10, 'H'], [15, 10, 'h'], [14, 11, 'h']], 0, dy);
     if (look.hat) stamp(f, HATS[look.hat[0]], 8, dy);
+    if (look.extra) look.extra(f, dy);
     stamp(f, NEAR_ARM, 12, 13 + dy);
     outline(f); return f;
   });
@@ -456,6 +457,9 @@ function makeKeeper(id = 'keeper', colours = { j: '#4c4c58', h: '#8a8a96', H: '#
 // Shapes are typed with a few letters: 1 2 3 the main material from dark to light, 4 5 6 a second
 // one, 7 a bright spot. Each item then names its shape and its colours.
 const GOODS_SHAPE = {
+  net: ['........6666....', '......666.3655..', '.....663.3.3.5..', '.....63.3.3.3.5.', '....66.3.3.3.34.', '....6.3.3.3.3.44', '....63.3.3.3.344', '....663.3.3.3.4.', '.....5.3.3.3.44.', '....654.3.3.44..', '...6545544444...', '..654...444.....', '.654............', '654.............', '.5..............', '4...............'],
+  cage: ['......3333......', '.....3....3.....', '.....2....2.....', '.33333333333333.', '.22222222222222.', '.2..3..3..3...2.', '.2..3..3..3...2.', '.2..3663663...2.', '.2..35535535..2.', '.2..35735735..2.', '.2..35435435..2.', '.2..34434434..2.', '.2..3443443...2.', '.22222222222222.', '.11111111111111.', '................'],
+  pellet: ['................', '................', '............7...', '...........777..', '.....333....7...', '..7.37322.......', '....33222.......', '....22221.......', '.....111........', '...333..333.....', '..3732237322....', '..3322233222....', '..2222122221....', '...111..111.....', '................', '................'],
   sword: ['..............33', '.............323', '............323.', '...........323..', '..........323...', '.........323....', '........323.....', '.......323......', '..4...323.......', '..54.323........', '...5432.........', '....45..........', '...5.54.........', '..45..54........', '.64.............', '.6..............'],
   dagger: ['................', '................', '...........33...', '..........323...', '.........323....', '........323.....', '.......323......', '..4...323.......', '..54.323........', '...5432.........', '....45..........', '...5454.........', '..45..54........', '.64.............', '.6..............', '................'],
   club: ['.........22222..', '........2333322.', '.......223333322', '.......233333322', '.......223332221', '......2233322211', '......223222211.', '.....22222111...', '.....22211......', '....2211........', '...2221.........', '...221..........', '..221...........', '.4454...........', '.454............', '.44.............'],
@@ -562,6 +566,10 @@ const GOODS = {
   bear: ['vial', ['#6a3a1c', '#a8622a', '#d89a50'], ['#8a5c38', '#b98652', '#6f94a8'], '#e6f6ff'], swift: ['vial', ['#1a8a8a', '#2ad6c8', '#9ff4ea'], ['#8a5c38', '#b98652', '#6f94a8'], '#e6f6ff'],
   clear: ['tea', ['#4a8a3a', '#74b85a', '#a8e08a'], ['#e6e2ee', '#c4c0d4', '#9a97ad'], '#d8d4e6'], calm: ['tea', ['#7a4fb0', '#a07adf', '#c8a8f4'], ['#f2dcc0', '#d8b48a', '#a87a50'], '#d8d4e6'],
   pack: ['pack', ['#5a4a20', '#8a7434', '#b89e54'], ['#54341e', '#f2c052', '#f2c052']],
+  // the monster hunter's: a hoop net, a cage with something in it, glowing pellets (new ones go on the end, so the others keep their places)
+  net: ['net', ['#8a7a4a', '#c8b47a', '#f0e4b0'], ['#4a2c18', '#8a5c38', '#c0905c']],
+  cage: ['cage', ['#3a3a4c', '#6a6a80', '#a8a8c0'], ['#2a7a3a', '#5ac85a', '#9af09a'], '#fff7d0'],
+  pellet: ['pellet', ['#7a4a08', '#d89a20', '#ffe090'], undefined, '#fffbe8'],
 };
 function makeGoods() {
   const ids = Object.keys(GOODS), frames = ids.map((id) => {
@@ -930,15 +938,23 @@ const FOLK = {
   folk_stones: [{ j: '#22222e', h: '#3a3a4c', H: '#5a5a70', ...SKIN.brown, u: '#4a4a68', t: '#6a6a90', T: '#9494bc', q: '#2a6a6a', r: '#3aa0a0', R: '#70d8d4', p: '#3a3a54', P: '#565676' }, { head: 'plain', hat: ['hood', ['#34344c', '#565678', '#7c7ca4', '#565678', '#565678']] }],
   folk_painter: [{ j: '#1a1a2a', h: '#2e2e46', H: '#4c4c70', ...SKIN.fair, u: '#c8c4d4', t: '#f0ecf8', T: '#ffffff', q: '#d84a7a', r: '#f07aa0', R: '#ffb0c8', p: '#3a4a8a', P: '#5a70b8' }, { head: 'bob', torso: TORSO_SLIM, apron: ['#58c89c', '#ffb488'], hat: ['beret', ['#7a1f4a', '#b8326a', '#e8609a', '#000000', '#000000']] }],
   folk_captain: [{ j: '#5a5a66', h: '#8a8a98', H: '#c0c0cc', ...SKIN.tan, u: '#7a1f1f', t: '#b83434', T: '#e86454', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#e0dccc', P: '#fbf8ec' }, { head: 'plain', moustache: true, torso: TORSO_BROAD, hat: ['tricorn', ['#14141e', '#24243a', '#3c3c5a', '#d0a020', '#ffd27a']] }],
+  folk_weaver: [{ j: '#4a2210', h: '#7a3c1c', H: '#b0683a', ...SKIN.fair, u: '#4a2a6a', t: '#7a4ab0', T: '#b08ae8', q: '#6a3a8a', r: '#9a66cc', R: '#c8a0f4', p: '#3a2a4a', P: '#5a466e' }, { head: 'bob', torso: TORSO_SLIM, apron: ['#cbbce8', '#f2ecff'], hat: ['bandana', ['#4a2a6a', '#7a4ab0', '#b890e8', '#000000', '#ffd27a']] }],
+  folk_carpenter: [{ j: '#4a3020', h: '#7a5232', H: '#a87c4c', ...SKIN.tan, u: '#2a4a2a', t: '#4a7a3a', T: '#78aa5a', q: '#6a4a24', r: '#9a7040', R: '#c8a068', p: '#3a3226', P: '#5a4e3a' }, { head: 'beard', torso: TORSO_BROAD, leg: LEG_THICK, apron: ['#5a3a1c', '#8a6034'], hat: ['post', ['#3a2a18', '#7a5a34', '#b08a58', '#d8c8a0', '#d8c8a0']] }],
+  folk_teacher: [{ j: '#2a2a3a', h: '#4c4c64', H: '#7a7a98', ...SKIN.pale, u: '#2a4a5a', t: '#4a7a92', T: '#7ab0c8', q: '#2a4a5a', r: '#4a7a92', R: '#7ab0c8', p: '#34344a', P: '#52526e' }, { head: 'bob', torso: TORSO_SLIM, apron: ['#d8e8f0', '#f6fbff'], hat: ['beret', ['#2a3a5a', '#46608c', '#7a9ad0', '#000000', '#000000']] }],
+  folk_lamplighter: [{ j: '#3a3a46', h: '#6a6a7a', H: '#a8a8b8', ...SKIN.brown, u: '#2a2a4a', t: '#44447a', T: '#7a7ab8', q: '#8a5a10', r: '#d09a24', R: '#ffd45a', p: '#2a2a36', P: '#44445a' }, { head: 'plain', moustache: true, hat: ['hood', ['#1c1c36', '#34346a', '#5a5a9a', '#34346a', '#34346a']] }],
   folk_brother: [{ j: '#8a3a1c', h: '#c05a2a', H: '#e88a4a', ...SKIN.pale, u: '#4a6a3a', t: '#6a9454', T: '#94bf7a', q: '#a8a4b8', r: '#d6d2e0', R: '#ffffff', p: '#5a4a3a', P: '#7a6650' }, { head: 'plain', hat: ['beret', ['#a8a4b8', '#d6d2e0', '#ffffff', '#ffffff', '#ffffff']] }],
 };
 for (const [id, [colours, look]] of Object.entries(FOLK)) makeKeeper(id, colours, look);
 makeKeeper('keeper_smith', { j: '#0e0e16', h: '#22222e', H: '#3a3a4c', ...SKIN.brown, u: '#5a5a66', t: '#8a8a96', T: '#b4b4c0', q: '#7a1f14', r: '#c23a22', R: '#ea6a3a', p: '#33302e', P: '#4a4642' }, { head: 'beard', torso: TORSO_BROAD, leg: LEG_THICK, apron: ['#3a2418', '#5a3820'] });
 makeKeeper('keeper_armourer', { j: '#8a8a96', h: '#c9c9d6', H: '#f2f2fa', ...SKIN.fair, u: '#1f3a7a', t: '#2f5ab8', T: '#5a8ae8', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#2a2a3a', P: '#44445a' }, { head: 'bob', apron: ['#6a6a7c', '#9a97ad'] });
 makeKeeper('keeper_trader', { ...SKIN.goblin, u: '#7a1f4a', t: '#b8326a', T: '#e8609a', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#3a2e52', P: '#5a4c86' }, { head: 'goblin', apron: ['#b08a2a', '#e0c050'] });
+makeKeeper('keeper_hunter', { j: '#2a1a10', h: '#4a2c18', H: '#7a4c28', ...SKIN.tan, u: '#2a3c1c', t: '#4a6a2c', T: '#78a448', q: '#4a2c18', r: '#7a4c28', R: '#a8703c', p: '#2a2a2e', P: '#44444c' }, { head: 'beard', torso: TORSO_BROAD, apron: ['#3a2418', '#6a4a2a'], hat: ['hood', ['#5a3010', '#9a5a1c', '#d8923c', '#9a5a1c', '#9a5a1c']], extra: (f, dy) => { for (let k = 0; k < 8; k++) px(f, Math.round(7 + k * 0.7), 7 + k * 1.3 + dy | 0, 'R'); for (let a = 0; a < 16; a++) px(f, Math.round(5 + 3 * Math.cos(a * Math.PI / 8)), Math.round(5 + 3 * Math.sin(a * Math.PI / 8)) + dy, 'R'); dots(f, [[4, 4], [6, 4], [5, 5], [4, 6], [6, 6], [5, 3], [5, 7]].map(([x, y]) => [x, y, '3']), 0, dy); } });
+makeKeeper('keeper_pets', { j: '#4a2a14', h: '#7a4a24', H: '#a86c38', ...SKIN.fair, u: '#2a5a4a', t: '#3f8a6a', T: '#78c4a0', q: '#6a4a24', r: '#9a7040', R: '#c8a068', p: '#3a3226', P: '#5a4e3a' }, { head: 'bob', apron: ['#8a6a3a', '#c8a468'] });
 makeKeeper('keeper_herbs', { j: '#2f5a2a', h: '#4a8a3a', H: '#8aca5a', ...SKIN.tan, u: '#5a3a7a', t: '#7a4fb0', T: '#a07adf', q: '#1f6a48', r: '#2f9a68', R: '#5fd090', p: '#3a3a2a', P: '#5a5a42' }, { head: 'frizz', torso: TORSO_SLIM, apron: ['#3a6a3a', '#5a9a52'] });
 makeGoods();
+require('./pets-art')({ hex, newFrame, outline, saveSheet });      // the battle pets sold at the Pet shop (src/game/pets.js)
 makeAreaOne();
 makeTown();
 require('./art-hills')({ hex, RGB, GLOW, newFrame, px, stamp, outline, saveSheet, gridSheet, line, lump, makeSurface, paintSurface, MOTIFS, CHEST });      // area two
+for (const f of require('fs').readdirSync(require('path').join(__dirname, 'area3-art')).sort()) if (f.endsWith('.js')) require('./area3-art/' + f)({ hex, RGB, GLOW, newFrame, px, stamp, outline, saveSheet, gridSheet, line, lump, makeSurface, paintSurface, MOTIFS, CHEST });      // area three: one file a dungeon
 console.log('Art written to', OUT);

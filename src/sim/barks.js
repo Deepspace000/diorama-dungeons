@@ -134,6 +134,9 @@ export const BARKS = {
     'If I go in first... no. Wait.', 'There is a clever way. There must be.', 'Do not rush me.', 'Step one. What is step one?'],
   muse: ['Hm? Oh. Sorry. Miles away.', 'Look at that. Just look at it.', 'I wonder who first came down here.', 'That rock looks like my aunt.', 'How old is this place, I wonder.', 'Listen. Water, somewhere.',
     'Somebody scratched a name here.', 'The light does lovely things down here.', 'I should draw this. I cannot draw.', 'What was I doing? Ah. Yes.', 'Funny how quiet it gets.', 'I could live here. No. I could not.'],
+  startle: ['What was that?', 'Did something move?', 'Just a shadow. Just a shadow.', 'Who is there?', 'I heard a noise. I did.', 'Wait. Listen.', 'Something is watching me.', 'Was that a drip or a growl?'],
+  chatter: ['Hello, little mushroom.', 'Evening, wall. Good stonework, this.', 'And who are you? A beetle. Hello.', 'Nice moss. Very green.', 'Hello down there! Anyone? No?', 'You look like a friendly rock.', 'Lovely spot. Do you get many visitors?', 'Talk to me, cave. Talk to me.'],
+  sulk: ['Hmph.', 'Stupid dungeon.', 'Nobody asked me if I wanted to come.', 'Fine. FINE.', 'I am not walking any faster.', 'Why is it always me?', 'Grr.', 'Do not talk to me.'],
   drunkMiss: ['Whoops.', 'There are two of you. Hold still.', 'Hic. Missed.', 'The floor moved.', 'That was the other one I meant.', 'Stand still, the pair of you.', 'My sword is heavy tonight.',
     'I never miss. Hic. Often.', 'Who moved the monster?', 'One more drink would fix my aim.'],
   unknown: ['No idea what hurts it.', 'Never fought one of these.', 'What are you weak to, I wonder?', 'I shall have to find out the hard way.', 'New to me, this one.', 'What does it not like? Let us see.',
@@ -183,7 +186,7 @@ const RULES = {
   secretOpen: { urgent: true }, secretLoot: {}, cocoon: { urgent: true }, treasure: { urgent: true },
   levelUp: { urgent: true }, tooHard: { urgent: true, wait: 12 }, retreat: { urgent: true }, noReach: { urgent: true },
   idle: { chance: 0.85, wait: 20 }, fall: { urgent: true }, mateOut: { urgent: true }, together: { urgent: true },
-  drunkMiss: { chance: 0.58, wait: 7 }, think: { chance: 0.58, wait: 17 }, muse: { urgent: true }, formLow: { wait: 999 }, formHigh: { wait: 999 }, unknown: { chance: 0.42 }, learned: { urgent: true },
+  drunkMiss: { chance: 0.58, wait: 7 }, think: { chance: 0.58, wait: 17 }, muse: { urgent: true }, startle: { urgent: true }, chatter: { urgent: true }, sulk: { urgent: true }, formLow: { wait: 999 }, formHigh: { wait: 999 }, unknown: { chance: 0.42 }, learned: { urgent: true },
   equip: { chance: 0.5, wait: 10 }, tryOther: { urgent: true, wait: 6 }, packFull: { urgent: true, wait: 30 }, noRoom: { wait: 36 }, tipped: { wait: 36 }, webCut: { chance: 0.25, wait: 24 },
   potion: { urgent: true }, deeper: { chance: 0.58, wait: 24 }, gather: { chance: 0.42, wait: 30 }, rest: { urgent: true }, spores: { chance: 0.5, wait: 12 },
 };

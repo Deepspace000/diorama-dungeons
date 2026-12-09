@@ -2,6 +2,7 @@
 // their time off. The tavern is there from the start; the rest go up on the staked plots.
 // They are dear on purpose: each is several good runs' worth of gold (docs/progression.md has the chart).
 import { DRUNK } from '../sim/gear.js';
+import { SHOP_COST } from './pets.js';
 
 export const BUILDINGS = {
   tavern:   { name: 'The tavern', cost: 0, blurb: 'Socialise, booze, sleep.' },
@@ -12,11 +13,15 @@ export const BUILDINGS = {
   green:    { name: 'Outdoor area', cost: 1000, level: 1, blurb: 'A quiet corner for drawing and other restful skills, which get better with practice.' },
   library:  { name: 'Library', cost: 2200, level: 5, blurb: 'Reading up on creatures: knowledge without the bruises.' },
   herbs:    { name: 'Herbatorium', cost: 1800, level: 4, blurb: 'Sells healing draughts for less than the bar asks, tonics for the next run, and teas. Brews draughts from glowcaps.' },
+  hunter:   { name: 'Monster hunter', cost: 1600, level: 4, blurb: 'Sells eradication pellets, nets and cages, and buys the monsters your adventurers catch.' },
+  hall:     { name: 'Dungeon Hiring Hall', cost: 40000, level: 8, blurb: 'Hires dungeon folk: dwellers who grow and sell flowers and herbs, designers who make a dungeon beautiful, and painters. Send them to dungeons that have no monsters left.' },
+  creatures: { name: 'Creature Shop', cost: 30000, level: 8, blurb: 'Sells peaceful animals to let loose in a settled dungeon: butterflies, rabbits, cats, dogs, deer and more.' },
+  pets:     { name: 'Pet shop', cost: SHOP_COST, level: 5, blurb: 'Sells battle pets that go down dungeons with an adventurer: up to 3 each. They need feeding on every run.' },
   bank:     { name: 'Counting house', cost: 2500, level: 6, blurb: 'Changes gold into gems. Each gem costs a little more than the one before.' },
   uni:      { name: 'University', cost: 4000, gems: 15, level: 7, blurb: 'Teaches spells. Each adventurer can learn one, and more once the university is built up.' },
   loft:     { name: 'Tavern loft', cost: 2000, level: 3, blurb: 'Two more beds under the roof, so room for two more adventurers.' },
 };
-export const PLOTS = ['park', 'trader', 'smith', 'armourer', 'green', 'library', 'herbs', 'bank', 'uni'];      // one staked plot for each, in this order
+export const PLOTS = ['park', 'trader', 'smith', 'armourer', 'green', 'library', 'herbs', 'hunter', 'hall', 'creatures', 'pets', 'bank', 'uni'];      // one staked plot for each, in this order
 
 // The shops, in the order their names are shown. face: the shopkeeper's sprite.
 export const SHOPS = {
@@ -26,7 +31,15 @@ export const SHOPS = {
   trader:   { name: 'Trader', tab: 'Trader', face: 'keeper_trader', hello: 'Packs and charms. I buy finds, and take old charms in trade.', sold: 'A pleasure.' },
   uni:      { name: 'University', tab: 'University', face: 'keeper_uni', hello: 'A spell works by itself once it is learned. Whoever leads a run casts theirs.', sold: 'Practise on something that bites.' },
   herbs:    { name: 'Herbatorium', tab: 'Herbs', face: 'keeper_herbs', hello: 'Draughts, tonics and teas, all fresh.', sold: 'Drink it all. It tastes awful.' },
+  pets:     { name: 'Pet shop', tab: 'Pets', face: 'keeper_pets', hello: 'Battle pets. Each adventurer can have 3. They eat on every run, and a pet that is badly hurt goes home to rest.', sold: 'Look after it.' },
+  hunter:   { name: 'Monster hunter', tab: 'Hunter', face: 'keeper_hunter', hello: 'Pellets thin a dungeon out. Nets and cages bring monsters home alive. I pay well for those.', sold: 'Good hunting.' },
 };
+// The monster hunter's goods. Pellets lower a dungeon's monsters at once by a share of all that live there (cost: that many
+// monsters at twice the gold an average kill there pays, so they help and do not replace the adventurers). A net and an empty
+// cage turn one beaten monster into one caught: it is taken home in the cage and sold to the hunter for catchTimes the gold a kill
+// pays, and catchPlus more. Nets and cages come in bundles and are carried apart from the pack, up to max of each.
+export const HUNT = { share: 1 / 40, pay: 2, bundle: 3, max: 9, net: 6, cage: 10, catchTimes: 5, catchPlus: 10 };
+export const catchWorth = (gold, pay = 1) => Math.round((gold * HUNT.catchTimes + HUNT.catchPlus) * pay);
 // Building a shop up: what it costs, what has to be brought back for it, and what it then sells. The first
 // entry is the second level. A shop's level is kept in "built": true or 1 is a plain one, 2 and 3 the better ones.
 export const UPGRADES = {
@@ -51,14 +64,13 @@ export const UPGRADES = {
     { name: 'Great hall', cost: 24000, gems: 120, level: 10, gives: 'three spells each' },
   ],
 };
-// The town's level: what it has been allowed to grow into. Each step wants fame (from good runs, more for a
-// first win and for harder settings) and some buildings already standing, not counting the tavern.
+// The town's level: what it has been allowed to grow into. Each step wants fame (from good runs, more for a first
+// win and for harder settings) and a town score (buildings, residents' houses and decorations, see Game.score).
 // A building, and each shop improvement, waits for the town to reach its level.
-export const TOWN_LEVELS = [{ fame: 0, built: 0 }, { fame: 40, built: 1 }, { fame: 100, built: 2 }, { fame: 180, built: 3 }, { fame: 280, built: 4 }, { fame: 400, built: 5 }, { fame: 550, built: 6 }, { fame: 750, built: 8 }, { fame: 1000, built: 9 }, { fame: 1400, built: 10 }];
-export const standing = (built) => Object.keys(BUILDINGS).filter((id) => id !== 'tavern' && (built || {})[id]).length;
-export function townLevel(fame, built) { let n = 1; while (n < TOWN_LEVELS.length && fame >= TOWN_LEVELS[n].fame && standing(built) >= TOWN_LEVELS[n].built) n++; return n; }
-// What stands in the way of building it, or of the next improvement: '' when nothing does
-export function lockedBy(id, built, fame) { const U = upgradeOf(built, id), L = U ? U.level : (BUILDINGS[id] || {}).level || 1; return townLevel(fame, built) >= L ? '' : `Needs town level ${L}`; }
+export const TOWN_LEVELS = [{ fame: 0, score: 0 }, { fame: 40, score: 2 }, { fame: 100, score: 3 }, { fame: 180, score: 4 }, { fame: 280, score: 5 }, { fame: 400, score: 6 }, { fame: 550, score: 7 }, { fame: 750, score: 9 }, { fame: 1000, score: 11 }, { fame: 1400, score: 13 }];
+export function townLevel(fame, score) { let n = 1; while (n < TOWN_LEVELS.length && fame >= TOWN_LEVELS[n].fame && score >= TOWN_LEVELS[n].score) n++; return n; }
+// What stands in the way of building it, or its next improvement, at this town level: '' when nothing does
+export function lockedBy(id, built, level) { const U = upgradeOf(built, id), L = U ? U.level || 1 : (BUILDINGS[id] || {}).level || 1; return level >= L ? '' : `Needs town level ${L}`; }
 // The counting house: a gem for gold, dearer each time
 export const GEM_PRICE = { first: 500, rise: 1.06 };
 export const gemPrice = (bought = 0) => Math.round(GEM_PRICE.first * Math.pow(GEM_PRICE.rise, bought) / 10) * 10;

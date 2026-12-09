@@ -2,6 +2,173 @@
 
 Written 8 December 2026, when work was paused. Read this first when picking the game up again, and keep it current.
 
+
+## IN PROGRESS on branch `work/town-levels`: town levels, the counting house, the university and spells
+
+Paused at the user's request, 9 December 2026. On 10 December the branch was brought up to date with `main` at 0.0.29 (monster hunter, dungeon folk, creature shop, pet shop, residents' houses, the High Crags): the new buildings got town levels too (hunter 4, pet shop 5, hiring hall and creature shop 8), and the town level now comes from fame and the town score (`Game.score`: buildings, residents' houses, decorations in settled dungeons) instead of a count of buildings. This work is on the branch `work/town-levels`, not on `main`; `main` is still releasable (0.0.23 is out; hiring at three times the price is on `main` but not released). Finish the work on the branch, then merge it into `main` and release.
+
+What the user asked for: shops that only open at town levels 4, 5, 6 and on; a university where spells are taught; a higher currency that gold is changed into at a falling rate (gems, which were only counted before); and, last, a way to pick another adventurer on any Kit screen.
+
+### Done on the branch (the rules only; nothing on screen yet)
+- `src/game/buildings.js`: `TOWN_LEVELS` (levels 1 to 10; each wants fame and buildings standing, the tavern not counted), `townLevel`, `standing`, `lockedBy`. Every building has a `level`: smith, armourer and outdoor area 1, park 2, trader and loft 3, herbatorium 4, library 5, counting house 6, university 7. First shop improvements need level 6, second ones level 8. New buildings `bank` (Counting house, 2,500) and `uni` (University, 4,000 and 15 gems), both added to `PLOTS`; `SHOPS.uni` with keeper sprite `keeper_uni` (not drawn yet); `UPGRADES.uni` (Observatory 9,000 + 40 gems; Great hall 24,000 + 120 gems). `GEM_PRICE`/`gemPrice`: 500 gold for the first gem, 6% more for each after.
+- `src/sim/gear.js`: `SPELLS` (light, spark, mend, ward, frost, each with gold and gem price, level needed, power) and `spellPower`.
+- `src/game/state.js`: `shopList`/`shelfOf` take the town's gems and list the spells (one each, more with the university built up); buying spends gems; `giveTo` adds `hero.spells`; spells go into the run's hero snapshot; `act('build')` checks the town level and gems; new `act('exchange', [count])`; `townLevel()`; `shared()` sends `townLevel` and `gemPrice` to the pages.
+- `src/sim/run.js`: `heroPower` adds `spellPower` (identical for anyone without spells).
+- `tools/playthrough.mjs` prints gems, fame and buildings every few hours.
+
+### Still to do, in this order
+1. Checks: `npm test` fails about a dozen checks in `tools/game-test.mjs`, because they build with no fame (one of them then stops the rest with a TypeError). With the town level forced to 10, only two checks fail, both about residents' houses ("every house has its place", "the houses spread outward"): the two new plots take room the houses needed in `src/town.js`. Fix that with step 5. Give those games enough fame (e.g. `g.fame = 5000`) and add checks: a building waits for its town level; the counting house price rises; a spell costs gems, one each until the university is improved; a run with no spells replays exactly as before.
+2. Spells in the dungeon (`src/sim/run.js`, for whoever leads): store `this.spells` from `heroSave.spells`; Light sets `gear.spots` and `gear.keen` 0.75; Spark in `tickHero` while fighting, every `SPELLS.spark.every` seconds, `might x 1.2`, through shells, emits `spell` and `hit`; Ward in `hurtHero`, the first blow a floor of at least 12% of full health is turned aside; Mend in `hurtHero`, once a floor under 40% health, heals 35%; Frost in `spawn` for bosses, atk x 0.75, and a `spell` event when the boss wakes (`wake`). Reset the once-a-floor flags in `enterFloor`. Spells must use no extra random numbers.
+3. Effects in `src/view.js`: a `case 'spell'` with sparks and a floating word for each spell.
+4. Town screens (`src/townwin.js`): town level next to the gold, gems and fame at the top; the pot card says what the next level needs; locked plots say "Needs town level N" and do not light up (`canBuild`); the shop's Build button and the improvement row respect the level and show gem prices (`label` with ◆); the counting house card shows the gem price with "Change for 1 gem" and "for 5" buttons (`exchange:`); the shops' "For:" row already exists.
+5. Pictures: `tools/make-art.js`: `makeKeeper('keeper_uni', ...)` (a scholar in a hood or a pointed hat) and GOODS entries `spell:light`, `spell:spark`, `spell:mend`, `spell:ward`, `spell:frost` from existing shapes in new colours; then `npm run art` and check only those files changed. `src/town.js`: `MODELS.bank` (a stone counting house with a gem sign) and `MODELS.uni` (a tall hall with a dome or tower); check that all nine plots still find a place.
+6. Kit page (`sheet` in `src/townwin.js`): arrows or a row of names to go to the next or previous adventurer (`chosen.heroId`), on every view of the card (kit, time off).
+7. `tools/playthrough.mjs`: build only what the town level allows (today it waits forever on a locked building), change spare gold into gems late on, and buy spells. Check the pace with 1, 3 and 5 adventurers: town level 7 at about 9 to 11 hours alone.
+8. Look at it all on screen with the screenshot rig, update `docs/progression.md`, write the news entry, merge into `main`, release as 0.0.24 with the hiring price change.
+
+## The cover and the title page (0.0.29)
+
+Released as version 0.0.29.
+
+* The cover is a real scene: the fifth floor of the Glass Cathedral with the name built out of gem-coloured blocks. `tools/cover/scene.js`, plan G. Render with `npx electron . --shot=<png> --page=tools/cover/scene.html --width=1260 --height=1000 "--query=v=G&s=1&exposure=0.95" --shot-delay=17000`; the wide one is 1920x1080 with `&vh=48.5&by=0.2`.
+* The title page shows those two pictures (`assets/title/cover.jpg`, `wide.jpg`) on a flat plane, wide one from 1.45 across, with the menu at the left in the game's letters. A tall window has the picture at the top and the menu under it. `src/gemtitle.js` is no longer used.
+* `docs/cover/cover.png`, `cover-630.png` and `banner.png` are the same pictures for itch.io.
+* The dungeon window's top line shows `Monsters n of m` for a dungeon that is not settled: the town's count less this run's kills (`monstersLeft` in `src/dungeon.js`).
+
+## Dungeon folk
+
+Released as version 0.0.28.
+
+Two new town buildings, for settled dungeons. Code: `src/game/folk.js` (rules), `src/folkart.js` (people, animals and flowers drawn at run time), `src/folkwin.js` (the panels), plus edits in state.js, buildings.js, town.js, townwin.js, visit.js, world.js, sprite.js. Tests: the last block of `tools/game-test.mjs`. The Windows app and the itch build were not rebuilt, and the version was not bumped.
+
+- **Dungeon Hiring Hall** (40,000 gold). Six people for hire a day, two of each kind, new ones each day. Dweller 6,000 hire / 150 a day (6 per dungeon): grows and sells flowers and herbs. Painter 8,000 / 200 (3): paints walls, floor and trim, 25% of a part per painter per day. Designer 12,000 / 300 (4): raises beauty by 6 a day each, up to 20 each plus 2 per decor level, to 100; beauty opens 9 flower kinds and brings wild animals. Each person already hired makes the next hire cost 12% more. 20 people at most. Wages come out of the pot every hour, only while the dungeon is settled; if the pot is empty the wages are owed and work stops once more than a day is owed. Monsters back: everyone waits in town, the garden freezes.
+- **Creature Shop** (30,000 gold). 13 kinds, 8 of one kind and 40 in all per dungeon. Ladybug 300, butterfly 400, moth 400, bee 600, firefly 800, rabbit 1,500, hedgehog 2,000, duck 3,000, tortoise 4,000, cat 6,000, dog 8,000, goat 12,000, deer 20,000. Cats, dogs and goats get names. Letting one go gives no gold back.
+- **The cycle** (`MODEL` in folk.js). Flowers grow logistically toward room (12 + 40 per dweller). Animals eat a share of the flowers; their droppings raise growth (saturating), bees and butterflies raise it too. A few animals raise the harvest, a crowd lowers it: the sweet spot is about 4 rabbits for 3 dwellers. Bounded, no runaway; tested over 1000 days with the most animals.
+- **Money.** A dweller alone nets about 180 a day on the first dungeon, so a hire pays back in about a month; a full crew with 94 beauty makes several thousand a day. It is a sink early and slow to pay back, not free income.
+- **Paint.** Stored per dungeon as `{from, to, p}` per part; `paintMult` multiplies the stone's per-vertex tint in `buildWorld` (world.js). Only the Visit view shows it so far (not the run view, dungeon.js).
+- **Old saves.** `fitFolk` fills `game.folk` when it is missing. The two new plots are added at the end of `PLOTS`, so existing plots keep their places.
+- **Testing aids.** Visit demo: `visit.html?demo=1&dungeon=3&dw=3&de=4&pa=2&decor=7&beauty=94&bought=rabbit:2,cat:1&paint=wall:%237a2a3a,floor:%23c8a870&zoom=0.85&floor=0`. Town: `?folk=hall|critters:<dungeon>|garden:<dungeon>` with `tab=`, `pick=`, and `see=hall|creatures` to look at a building. `tools/folk-sheet.html` shows every sprite.
+- **Not done / ideas.** Show paint in runs (dungeon.js). The dungeon card is tall and can run off the top of a small screen (it did already). Paint is subtle on the dark stone; a stronger multiply could help.
+- **news.js draft (not added):** "New: the Dungeon Hiring Hall and the Creature Shop. Hire dwellers, designers and painters for a settled dungeon, and let animals loose in it.", "Dwellers grow flowers and herbs and sell them. Designers make a dungeon more beautiful, which opens new flowers. Painters paint it in the colours you pick."
+## Battle pets
+
+Released as version 0.0.28.
+
+Battle pets from a new Pet shop. Not released: no version bump and no `news.js` entry yet. The rules are in `src/game/pets.js`, the shop and ownership in `src/game/state.js` (`addPet`, `petwith`, `shopList` entries `pet:<kind>`, `send`, `finish`, `advance`), the fighting in `tickGoats` / `buttBy` / `petHit` in `src/sim/run.js`, the sprites in `tools/pets-art.js` (called from `make-art.js`; `tools/pets-sheet.html` draws the contact sheet), the building model `MODELS.pets` in `src/town.js`, the Kit page and shop pictures in `src/townwin.js`.
+
+Decisions made without asking:
+
+- The user asked for the prices to be high ("the player will have lots of money"): the shop costs 45,000 (`SHOP_COST`; the houses run 2,500 to 490,000) and pets run from 3,000 to 400,000.
+- Pets ride on the existing goat code. A run's `rec.goats` holds village goats (numeric id, no `kind`) and pets (id `p1`, `p2`..., a `kind`, and `xp`). Nothing about a goat-only run changed: no extra random numbers are drawn, so old replays stay identical.
+- Up to 3 companions per adventurer (`PET_LIMIT`): pets plus a tame village goat that follows them (`companionsOf`). Old saves: a goat that follows someone keeps doing so and counts as one of the 3. `game.pets` and `game.nextPet` are new and default to nothing.
+- Bought for a particular adventurer (the shop's "For:" row), who needs the kind's level (`need`) and a free place. Taking one off them (Kit page, "Stable" button) puts it in the stable; "Take" puts it on another adventurer who has room. The stable holds at most 3 pets for each adventurer in town in total. No selling and no renaming (names are made from `names` per kind). Letting an adventurer go sends their pets to the stable.
+- Food: each pet that goes costs its `keep` in gold from the pot when the run is sent. A pet that cannot be paid for, or that is hurt (under 60% health), stays at home. Dungeons pay a few hundred to about 2,500 gold a run, so the dear pets' food is a real cost.
+- Like goats they never die. One that falls goes home at 10% health and rests at 10% a minute; it goes out again from 60%.
+- Experience: 1 per run, 2 per win; every 4 is a level, to level 5; each level adds 7% to health and strength.
+- Abilities (`how`): bite; poison (the bite adds a quarter of itself each second for 4 seconds); web (the creature's next attack is delayed 1 second, at most once in 3 seconds for each creature); first (owl, griffin: from further away, the first blow on each creature does double); fire (drake: breathes from where it stands, the target and creatures within 2 of it take 60%); heal (unicorn: heals the leader and companions 5% of their health every 6 seconds when hurt). Goats, boars, bears and beetles hit as "bash" (weak and resist apply); the others have no weak or resist.
+- A pet takes a share of the leader's health and attack (`hp`, `might`), like a goat. It never counts as a party member, so a dungeon is no harder for it.
+- Building: it is the 9th plot (`PLOTS` gets `pets` at the end). Adding a plot changes where the later random things in the town go (houses are laid out after the plots), so the town looks a little different from 0.0.27. The model is a shed with hay, a fenced yard and a trough, under a brown roof.
+
+| Pet | Price | Needs level | Food a run | Health / strength (share of the leader) | What it does |
+|---|---|---|---|---|---|
+| Cat | 3,000 | 1 | 10 | 0.18 / 0.12, every 1.2 s | Quick scratches |
+| Dog | 4,500 | 1 | 14 | 0.25 / 0.17, 1.6 s | Bites; gets in the way of 14% of blows |
+| Goat | 3,500 | 1 | 12 | 0.45 / 0.30, 2.4 s | Butts (same as a village goat) |
+| Fox | 7,000 | 2 | 22 | 0.22 / 0.14, 1.3 s | Fast, little health |
+| Snake | 9,000 | 3 | 28 | 0.18 / 0.12, 1.6 s | Poison |
+| Owl | 12,000 | 4 | 36 | 0.18 / 0.16, 1.5 s | Reaches 4.6, first blow doubled |
+| Spider | 15,000 | 4 | 45 | 0.22 / 0.13, 1.6 s | Webs |
+| Badger | 20,000 | 5 | 60 | 0.43 / 0.22, 1.8 s | Tough |
+| Wolf | 30,000 | 6 | 90 | 0.32 / 0.22, 1.4 s | Fast bites |
+| Boar | 38,000 | 7 | 115 | 0.40 / 0.32, 1.9 s | Charges, knocks creatures back |
+| Giant beetle | 48,000 | 8 | 145 | 0.58 / 0.22, 1.6 s | Most health; takes 20% of blows |
+| Bear | 80,000 | 9 | 240 | 0.45 / 0.45, 2.2 s | Slow heavy blows |
+| Unicorn | 160,000 | 10 | 480 | 0.26 / 0.16, 2.0 s | Heals |
+| Drake | 260,000 | 11 | 780 | 0.32 / 0.36, 2.0 s | Fire from reach 5 |
+| Griffin | 400,000 | 12 | 1,200 | 0.40 / 0.43, 1.8 s | Reaches 5, first blow doubled |
+
+(`src/game/pets.js` is the truth: the health and strength shares in this table are from before the last retune and are now about 0.7 to 0.9 times these for the top tier and 0.8 for the rest.)
+
+Balance results (wins of 40, `node tools/pets-balance.mjs 40`; hero level in brackets):
+
+| Dungeon | none | 1 goat | 1 bear | dog+fox+snake | unicorn+spider+owl | bear+drake+griffin | one more adventurer |
+|---|---|---|---|---|---|---|---|
+| 3 (2) | 14 | 23 | 19 | 30 | 27 | 26 | 24 |
+| 5 (4) | 34 | 35 | 34 | 35 | 40 | 38 | 34 |
+| 8 (6) | 6 | 20 | 15 | 21 | 24 | 27 | 2 |
+| 11 (8) | 25 | 28 | 22 | 32 | 33 | 31 | 28 |
+| 14 (10) | 25 | 32 | 30 | 33 | 39 | 36 | 37 |
+
+Three of the strongest pets (bear, drake, griffin) land near the "one more adventurer" column; a single pet is a modest help. (d8 is an outlier: a second adventurer makes that dungeon much harder.) If it needs adjusting, scale `hp` and `might` in `PETS`. Pets are drawn in a line behind the leader (`size`, `room`, `fly` per kind in `LOOK` in pets.js; the line-up is in view.js), so they do not pile up.
+
+Pictures: `tools/pets-sheet.html` (contact sheet); Kit page: `--page=src/town.html "--query=area=1&mute=1&sheet=<heroId>" --save=<fixture>`; shop: `shop=pets&for=<heroId>`; dungeon: `--solo "--query=dungeon=2&mute=1&nosave&pets=drake,unicorn,spider&ff=60"`. The fixture was made with a small script that makes a `Game`, builds the pets plot, `addPet`s and writes JSON (set `settings.notify = false` to avoid the question at the top).
+
+Not done: pets are not drawn walking about the town; the Pet shop has no visit activity; no rename; the shop building has no hanging sign yet; only the dungeon report mentions pets by name.
+
+Draft for `news.js` (do not add until released):
+
+> You can build a Pet shop. It sells battle pets: cats, dogs, goats, foxes, snakes, owls, spiders, badgers, wolves, boars, giant beetles, bears, unicorns, drakes and griffins. Each adventurer can have up to 3 companions, set on the adventurer's Kit page. Pets fight beside them in the dungeons, never die (a badly hurt one goes home to rest), earn experience, and need feeding on every run. The stronger ones need a higher level.
+
+## Residents' houses
+
+Released as version 0.0.27.
+
+A second money sink for late game gold. Bought one at a time from the pot (`game.houses`, `act('house', [], now)`); old saves have none. The rules are in `src/game/houses.js`, the drawing in `src/townhouses.js` (planning), `src/town.js` (the views) and `src/country.js` (`residence`), the card in `src/townwin.js`.
+
+Decisions made without asking (the user was away):
+
+- 14 houses. Prices rise by about half each time. Each house adds 2 to 5 residents and 1 to the town score. The town starts at 20 people (`BASE_POPULATION`).
+- Where to buy: the "Next house" row at the top of the pot card (with a Show link), the "Next house N, price" tag in the town, and a card on the staked-out ground. Only the next house can be pointed at. A yellow ghost lights the ground when the pot can pay, as for plots.
+- The island is bigger now (second pass): 168 by 106 blocks instead of 120 by 82, grown to the west, east and north; the south edge, the road and the bridge to the Painted Hills, the dungeon mouths and the old farms are where they were. The old island was full (14 farms, roads, ponds), so there was no room for houses and fields. Everything that is placed by chance across the island (trees, ponds, hills) is therefore laid out a little differently than before. The sun's shadow box was widened to match and the zoom-out limit lowered to 0.34 so the whole island still fits.
+- The ground for all 14 houses is planned at once, after the old farms and before ponds and hills, so nothing else is planned onto it. House n is aimed a little further out than house n-1. It is woods until bought. Buying one fells the trees in its zone, and every house also fells the woods out to 2.4 blocks further from the town (all but about 7 percent of single trees and some copses). The woods are drawn into one heap per house and the heap is hidden when that house stands, so the same count always looks the same.
+- Each house also brings up to three extra fenced fields of 4 to 10 blocks (`zone.extras`, planned by `planExtras` in `src/townhouses.js`), on whatever ground is left, nearest the town first, 42 in all; some have a hedge along one side. At 14 houses the island is mostly patchwork farms with copses and woods beyond.
+- Each house is a cottage in the shop style (porch, woodshed, dormer, or bench by turn), turned to face its lane, with a garden, an apple tree, a lamp post, and a fenced field with its own crop and a gate. The first field grows with the house number (4x3 up to 10x8).
+- Residents stand in their own gardens (`folk` in `town.js`) and only show once enough people live in the new houses.
+- Tests: `tools/game-test.mjs`, the last section ("residents' houses"). `buildTown({ plan: true })` returns the layout without drawing it (used by the tests and by `scratchpad/map.mjs`-style ASCII viewers).
+- Testing aid: `?house=N` in the town query glides the camera to house N; `choose=house:N` opens the card of the next house.
+
+| House | Price | People | Total residents | Who moves in |
+|---|---|---|---|---|
+| 1 | 2,500 | 2 | 2 | |
+| 2 | 3,800 | 3 | 5 | Mara, the weaver |
+| 3 | 5,600 | 3 | 8 | |
+| 4 | 8,400 | 3 | 11 | |
+| 5 | 12,500 | 4 | 15 | Fenn, the carpenter |
+| 6 | 19,000 | 4 | 19 | |
+| 7 | 28,000 | 4 | 23 | |
+| 8 | 43,000 | 5 | 28 | |
+| 9 | 64,000 | 5 | 33 | Edith, the schoolteacher |
+| 10 | 96,000 | 5 | 38 | |
+| 11 | 145,000 | 4 | 42 | |
+| 12 | 215,000 | 5 | 47 | Ada, the lamplighter |
+| 13 | 325,000 | 5 | 52 | |
+| 14 | 490,000 | 5 | 57 | |
+
+The eight quests (two each; they use the same system, ASK_AGAIN of 8 hours, and appear in the dialogue lists like the old ones):
+
+| Quest | Giver | Asks | Pays |
+|---|---|---|---|
+| Silk for the loom | Mara | 4 spider silk, Spinner's Deep (level 4) | 700 gold and the silk |
+| The lost bolt of cloth | Mara | 1 bolt of cloth, level 7 | 1,100 gold, 3 gems |
+| Nails for the new roofs | Fenn | 3 bundles of nails, level 9 | 1,800 gold and fire scales |
+| The beam thief | Fenn | beat a stone guard (golem), level 11 | 2,600 gold, 4 gems |
+| Glass for the window | Edith | 3 pieces of coloured glass, level 12 | 6,000 gold, 6 gems |
+| The school tortoise | Edith | rescue a tortoise, level 13 | 8,500 gold, 8 gems |
+| Oil for the lamps | Ada | 4 jars of lamp oil, level 14 | 12,000 gold, 10 gems |
+| The lamp snuffer | Ada | beat a wisp, level 16 | 18,000 gold, 12 gems |
+
+Not sure about / open:
+
+- Pictures (same camera, 0, 4, 8 and 14 houses) were taken with the Electron harness (`--shots` with a save that has `"houses": N`, `--query="zoom=0.36"`). Early houses (1 to 4) change the town only a little; the growth shows most from about 8. Name tags of adventurers still overprint place tags at far zoom (older than this change).
+- The first four houses' prices are guesses to be tuned against how fast late game gold comes in.
+- The Windows app and the itch build were not rebuilt. `news.js` draft (not added yet, to go in the next version's entry as lines): "You can now build houses for new residents, one at a time. Each one adds a garden and a field to the town and brings new people.", "Four of the new residents have jobs to ask of you."
+
+## Fields and woods
+
+Released as version 0.0.25.
+
+The town no longer has a ring of wedge-shaped fields inside an oval of forest. `src/town.js` now stakes out about a dozen separate plots (`farms`, placed with the seeded `frand(5151)`, before ponds, hills and trees): small ones near the houses, big ones that grow into whatever room they find further out, some with a corner left out. Each has a post-and-rail fence with a gate on the side facing the nearest trail (open too where a trail runs through it), its own crop and row direction, and a scarecrow. Hedgerows run off some fences. The trees come in copses (`copse()` noise), with single trees between, a few near the houses, and a thinner fringe at the island rim. `FIELDS` is gone; `NEAR` (14.5) is the radius of the houses. Seen in the real game at `zoom=0.6`; not played through.
+
 ## What this push holds
 
 Everything below is in this repository. It is also on the public play copy (<https://deepspace000.github.io/diorama-dungeons-play/>) since version 0.0.4.
@@ -91,7 +258,77 @@ Layouts and runs in the first five dungeons are exactly as they were.
 
 **Not tried:** the new sounds have not been heard by anyone; speed of the bigger town on a real iPad.
 
-## Not released yet: tiers of gear, quests, a bigger town
+## Dungeon designer
+
+Released as version 0.0.25.
+
+`tools/dungeon-designer.html` is a stand-alone page (no build step) for drawing a dungeon by hand. Open it from disk, or run `npm run serve` and go to <http://localhost:5179/tools/dungeon-designer.html>. It keeps its work in the browser's local storage. It is not linked from the game, and no game rule changed.
+
+**How the user works:** set name, look (one of the existing themes), width, height and floors; paint each floor (it starts as solid rock, so carve with Open space); place Start and Way down, enemies, loot, traps, pits, springs and so on; **Export file** (downloads `<name>.dungeon.json`), **Copy JSON**, or **Import...** to load one back. Undo and redo, rectangle fill, eraser, zoom and pan, and a **Checks** list (no start, no way down, a way down the adventurer cannot walk to, things floating or inside rock, no boss or treasure on the last floor). The walking rules in the checker are a copy of `Nav` in `src/sim/grid.js`; if those change, change `class Nav` in the page too.
+
+**File format** (also written at the top of the page): `{ format: 'diorama-dungeon-design', version: 1, name, theme, level, armour, blurb, jumps, width, height, enemies: [...], floors: [{ rows, start, things }] }`.
+- `rows` is one string per row, **top row first** (as `Grid.toText()` prints). Characters are the game's own: `#` rock, `.` air, `=` half step, `H` ladder, `%` cracked wall, `-` thin platform. x counts from the left and y from the bottom (row 0 is the last string), as in `Grid.get(x, y)`.
+- `start` is `{x, y}`. `things` each have `type`, `x`, `y`: `mob` (`kind`, optional `name`, `hangs`), `exit`, `chest` (`gold`), `gather` (`item`, `amount`), `fountain`, `rest`, `cocoon`, `web`, `treasure` (`gold`, `materials`), `secretChest` (`gold`, `gems`), `trap` (`kind`: spikes, flame, blade, rock, dart), `pit` (`kind`: spikes, water, embers; also `x1`, a run along row `y`), `decor` (`kind`: mushrooms or crystals, `color`, `hanging`).
+- `enemies` lists only **new** creatures, with the same fields as a `MOBS` entry (`r` size, `hp`, `atk`, `speed`, `mind` behaviour, `gold`, `xp`, `flies`, `weak`, `resist`, `boss`, `brood`) plus `id`, `name`, `look` (words for the artist), `basedOn` (the nearest existing creature) and `color` (the designer's placeholder). A `mob` whose `kind` is a key of `MOBS` is pre-made; one whose `kind` is an `enemies` id is new.
+
+**Turning a design into a level:**
+1. Add the dungeon to `DUNGEONS` in `src/levels.js` with the next id, `theme`, `level`, `armour`, `blurb`, and `power`, `pop`, `par`, `walk`, `tough`, `clearXp` set afterwards from `tools/calibrate.mjs` (the design does not carry them). Put the design in a new file (for example `src/designed/<name>.js`) and make `build` return its floors.
+2. Each floor is `{ grid, start, mobs, stops, secret/secrets, traps, decor }` like the output of `makeFloor` or `makeRooms`. Make the grid with `new Grid(width, height)` and set each cell from `rows` (row index `i` is y = height - 1 - i). `start` is `{x, y: height - 1}` over the ladder, or the start cell given. A thing at cell (x, y) is at game position x + 0.5; `y` is the floor height it stands on (flyers and hangers: the cell they hang in).
+3. `stops` are what the adventurer walks to, in the order along the route: `chest`, `gather`, `fountain`, `rest`, `cocoon`, `web`, `exit` and `treasure`, each with `standAt` (the cell next to it on the floor, as the generators set them). Each ground creature also gets a `prowl` stop. `secretChest` becomes the floor's `secret` entry (`wall` = the `%` cells beside it, `chest`, `chestStandAt`, `gold`, `gems`). `trap` and `pit` become `traps` entries as in `src/sim/rooms.js` (`x0`, `x1`, `y`, and for roof traps `roof`, `back`, `ahead`); pits use the dungeon's pit kind. `decor` becomes `decor` entries (see `level1.js` for the fields).
+4. **Pre-made:** every picture, sound and behaviour for the existing creatures, the six block kinds of each theme, chests, springs, cocoons, traps, pits and glowing decor. **New:** each `enemies` entry needs a sprite (`assets/sprites/<id>.png` and `.json`, plus `_glow.png`, via `tools/make-art.js`), a `MOBS` entry, and a name in the dungeon's lists. If its `mind` is an existing behaviour nothing else is needed; a behaviour that is not in the list means new code in `src/sim/run.js`. New `gather` items and `treasure` materials need to exist in the materials the shops and quests understand.
+5. Run `npm test` and `tools/calibrate.mjs`; open the dungeon with `--solo` to see it.
+
+## Area 3, the High Crags (all five dungeons)
+
+Released as version 0.0.26.
+
+The user (going to sleep): "Make a 3rd area of 5 massive dungeons, using different types of stone, glass, and combinations of colours ... chasms crossed with rope bridges, long stairs going up spires ... battlements, atriums, alcoves, labyrinths, fountain areas, cathedrals with stained glass windows, gaudi-style caves, swamps ... high level ... truly beautiful and epic and use a critic."
+
+| Id | Name | Stone and glass | Floors | Power | Boss | tough |
+|---|---|---|---|---|---|---|
+| 12 | The Glass Cathedral | white marble, stained glass | 5 | 18-24 | The Glass Bishop (golem sprite still) | 3.4 |
+| 13 | The Mosaic Grottoes | sandstone, trencadis tiles | 6 | 20-26 | The Tile Wyrm (new sprite) | 4.1 |
+| 14 | The Obsidian Spire | black glass, gold, amber and violet glass | 6 | 22-28 | The Obsidian Gargoyle (new sprite) | 3.5 |
+| 15 | The Verdigris Labyrinth | green copper, wet slate | 7 | 24-31 | The Brazen Minotaur (new sprite) | 3.9 |
+| 16 | The Garnet Citadel | red granite, ruby glass | 8 | 26-34 | The Garnet King (new sprite) | 2.92 |
+
+- Built by five agents in parallel, one module each (`src/area3/d1N.js`, notes in `src/area3/d1N.md`), plus one for the shared scenery (`src/area3/paint3.js`, `props3.js`; notes in `src/area3/polish.md`). How to add or change a dungeon: `src/area3/README.md`.
+- Difficulty ladder, same hero (`node tools/sim-test.mjs N many`, level 5 kit 4): 22, 21, 18, 17, 14 wins in 40. `calibrate.mjs` stops at power 11, so the power numbers are the agents' estimates, not calibrated.
+- The wide view of an area-3 floor keeps a broad sharp band (`dungeon.js`, `lens.render`), or the huge floors are a blur when zoomed right out.
+- Every critic round ended "good but needs work". Open points: wide shots still rock-heavy; the throne hall has no dais; stained glass a little toy-like; tower and Gaudi cave read weakly in d16; the Glass Bishop has no sprite; the new bosses have no lines of their own in the barks.
+
+## Notes from building area 3: foundation and dungeon 12
+
+Area three is the High Crags: a third island past the Painted Hills, with five huge dungeons (12 to 16). This push is the foundation and the first dungeon, 12, The Glass Cathedral (level 4, rated power 18 to 24, five floors). Dungeons 13 to 16 are written by other sessions in parallel: read `src/area3/README.md`, which says exactly which file to make and which one line to add.
+
+**What exists**
+
+* `src/area3/pieces.js`: fourteen rooms (hall, arcade of alcoves, longstair, chasm with rope bridges in three variants, spire, battlements, atrium, cathedral, fountain court, Gaudi cave, swamp, labyrinth, trapped hall, pit). `src/area3/gen3.js` strings them into legs and stacks the legs into floors up to 170 x 125 blocks (the Hills' biggest is about 3,300 blocks; these run 8,000 to 17,000). Floors go up as well as down inside rooms. Rope bridges are rows of `-` cells with at most one block of sag a column, which the hero walks over like any other platform.
+* `src/area3/props3.js` draws it: stained glass windows and a rose window (emissive panes, coloured light baked into the stone round them), rope bridges with planks and hand ropes, columns, balconies, chandeliers, fountains, the dark of a gulf, reeds and water, mosaic-covered Gaudi pillars. World.js calls `plan3` instead of `planHills` when a theme has `area3`; plan3 keeps the Hills' banners, traps and pits.
+* `src/area3/island.js`: the island, five mouths (only the built ones have a door and a name; the others are boarded), a long bridge from the north end of the hills (hills.js now has a `roadnorth` site and a path to it). Town.js, townwin.js (a second "Go to" button on the hills, page 3 in the dungeon list), dressing.js and state.js (`allSettledOnce` still means the first eleven) know about area 3.
+* `src/area3/index.js` lists the modules; `levels.js`, `themes.js` and the island read it. `d12.js` is the pattern. Marble pictures come from `tools/area3-art/d12.js` (make-art.js runs every file in that folder).
+* `tools/area3-test.mjs` is in `npm test`: floors walkable top to exit, nobody in the rock, runs finish and replay, bigger than the Hills, and a hash check that dungeons 1 to 11 still make exactly the floors in `tools/area3-baseline.json` (made from the code before area three; do not regenerate it unless you mean to change an old dungeon).
+* dungeon.js testing aids: `?floor=N` starts the run on floor N, `?cam=x,y` holds the camera there (zoom 0.05 is the whole floor). The camera far plane is 520 in area three, and the wide view is less blurred.
+
+**Decisions made while nobody could be asked**
+
+* Dungeon 12 reuses the Keep Warden golem sprite as its boss ("The Glass Bishop") instead of a new picture; a new boss needs a sheet in `tools/area3-art/`. The rest of its creatures are the existing ones.
+* Level 4, power 18 to 24, tough 3.4, par 1,750 s (a winning run takes about 1,500 s), pop 4,200. `tools/calibrate.mjs` shows 0% at every step for every dungeon from 11 on (its ladder stops at power 11), so the numbers were set from `sim-test` against dungeon 11 instead: about 6 of 8 wins, grades A and B, the same as the Keep.
+* Marble, not new stone shapes: the theme uses the `slabs` bond with a new `marble_*` set of pictures. Colour comes from stained glass light, so the stone itself is white and warm.
+* Only dungeon 12's mouth is open. Slots 13 to 16 have a name and a hint in `index.js` (`SLOTS`) and a spot on the island (`SPOTS` in island.js).
+
+**Critic (two rounds, a Sonnet reviewer looking at the pictures):** verdict both times "good but needs work". Praised: the island, the nave with its stained glass and rose window, the fountain court. Fixed after round one: each room's wall takes its own colour (green swamp, orange mosaic Gaudi cave, dark maze, slate tower), deeper gulfs with a glow far below, bigger rose window, fewer carved signs, a brighter cathedral door, darker rock so the lit rooms glow. Still said: swamp, maze, spire and bridge read weakly at a distance, and the rock mass is large and plain; a prop or two more per room type would help (fireflies and hanging vines in the swamp, a tower silhouette on the spire).
+
+**What is left**
+
+* Dungeons 13 to 16 (stone, rooms, boss, numbers, pictures), with their mouths' own architecture in island.js.
+* A boss sprite for 12; it uses the golem.
+* The wide view of a floor is mostly rock; the tilt-shift looks muddy there. A darker rock mass or a closer start would help.
+* Sprite lighting on the island, walking adventurers over the long bridge (the way list is built; not watched), and the Hills' trees cover part of the new path to the bridge.
+* Gaudi caves have organic pillars, benches and tiles, but their walls are the usual courses of brick; a curved wall treatment in world.js would finish them.
+* Build time of a big floor's baked lighting (a few seconds); if more rooms are added per floor, consider baking by region.
+
+## Tiers of gear, quests, a bigger town
 
 Built on the night of 8 December 2026. Released as version 0.0.6.
 
@@ -210,30 +447,97 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
-## IN PROGRESS on branch `work/town-levels`: town levels, the counting house, the university and spells
+## Decorations inside dungeons
 
-Paused at the user's request, 9 December 2026. This work is on the branch `work/town-levels`, not on `main`; `main` is still releasable (0.0.23 is out; hiring at three times the price is on `main` but not released). Finish the work on the branch, then merge it into `main` and release.
+Released as version 0.0.26.
 
-What the user asked for: shops that only open at town levels 4, 5, 6 and on; a university where spells are taught; a higher currency that gold is changed into at a falling rate (gems, which were only counted before); and, last, a way to pick another adventurer on any Kit screen.
+The user: "Can the decorations go inside the dungeons too?", then "I wanted to see the flowers in the dungeons", "big gardens and flowers everywhere", and "flowers all over a wall, make that a thing, a flower lattice".
 
-### Done on the branch (the rules only; nothing on screen yet)
-- `src/game/buildings.js`: `TOWN_LEVELS` (levels 1 to 10; each wants fame and buildings standing, the tavern not counted), `townLevel`, `standing`, `lockedBy`. Every building has a `level`: smith, armourer and outdoor area 1, park 2, trader and loft 3, herbatorium 4, library 5, counting house 6, university 7. First shop improvements need level 6, second ones level 8. New buildings `bank` (Counting house, 2,500) and `uni` (University, 4,000 and 15 gems), both added to `PLOTS`; `SHOPS.uni` with keeper sprite `keeper_uni` (not drawn yet); `UPGRADES.uni` (Observatory 9,000 + 40 gems; Great hall 24,000 + 120 gems). `GEM_PRICE`/`gemPrice`: 500 gold for the first gem, 6% more for each after.
-- `src/sim/gear.js`: `SPELLS` (light, spark, mend, ward, frost, each with gold and gem price, level needed, power) and `spellPower`.
-- `src/game/state.js`: `shopList`/`shelfOf` take the town's gems and list the spells (one each, more with the university built up); buying spends gems; `giveTo` adds `hero.spells`; spells go into the run's hero snapshot; `act('build')` checks the town level and gems; new `act('exchange', [count])`; `townLevel()`; `shared()` sends `townLevel` and `gemPrice` to the pages.
-- `src/sim/run.js`: `heroPower` adds `spellPower` (identical for anyone without spells).
-- `tools/playthrough.mjs` prints gems, fame and buildings every few hours.
+- Same seven purchases, no new prices or score. `src/inside.js` (`dressInside`) is called at the end of `makeVillage` in `src/village.js` and merges everything into the floor's Bricks, so it is lit by the dungeon's own light. Houses' own baskets and window boxes (decoration 2) are in the house loop of `makeVillage`.
+- Always, once a dungeon is settled (decoration 0): carpets of flowers in colour drifts along every floor (a strip at z 0.38 to 0.95 is left bare for the villagers), vines up walls, down ledges and from ceilings, a few small lights tinted like the drifts, and one flower lattice per floor. Palette is `PALETTE` in `src/dressing.js` (now exported) plus warm accents.
+- 1 gardens: big stone-edged gardens filling the gaps between houses (tall sunflowers, foxgloves, roses, a path, a rose trellis) and vegetable patches. 2 baskets: hanging baskets, fuller window boxes, more lattices. 3 clipped bushes: hedges round the gardens and along the walkways, topiary in pots. 4 benches and lamps: benches and iron street lamps (small warm lights, added to the dungeon's glow). 5 fountain: on the floor with most houses. 6 statue: paintings, tapestries, a statue on a plinth. 7 arch: iron gates at ladders and floor ends, a flowering stone archway.
+- Flower lattices (back wall, z -1.34, flush, never near ladders): diamond wood with roses, square lattice with wisteria chains, iron scroll with ivy and stars, living wall, arched doorway or window, fan trellis. Count per floor is 1 or 2 plus one for every two decorations. `?lat=<0..5>` forces a kind (testing).
+- Rules: nothing stands in front of z 0.3 but flat flowers; ladders and houses are never covered; the dungeon's own plants and crystals are respected (`back` and `front` sets in `dressInside`).
+- Visit view: `src/visit.js` reads `game.decor[dungeon]` (already in the state from `main.js` and `src/webdesk.js`), re-dresses the floor when it changes. Standalone: `visit.html?dungeon=3&houses=5&decor=7`; also `floor=`, `zoom=`, `atx=&aty=&atw=` (look at a place), `lat=`. Flowers only grow while the dungeon is settled.
+- The dungeon card says in plain words what each decoration adds inside (`inside:` in `src/game/decor.js`).
+- Tests: `tools/game-test.mjs` runs `dressInside` over five dungeons (flowers on every floor, each decoration adds pieces, no bad numbers, lamps start at decoration 4).
+- Pictures need a long wait (`--shot-delay=18000`). The page logs `INSIDE ...` lines (runs, bricks, lattice places) to the console.
 
-### Still to do, in this order
-1. Checks: `npm test` fails about a dozen checks in `tools/game-test.mjs`, because they build with no fame. Give those games enough fame (e.g. `g.fame = 5000`) and add checks: a building waits for its town level; the counting house price rises; a spell costs gems, one each until the university is improved; a run with no spells replays exactly as before.
-2. Spells in the dungeon (`src/sim/run.js`, for whoever leads): store `this.spells` from `heroSave.spells`; Light sets `gear.spots` and `gear.keen` 0.75; Spark in `tickHero` while fighting, every `SPELLS.spark.every` seconds, `might x 1.2`, through shells, emits `spell` and `hit`; Ward in `hurtHero`, the first blow a floor of at least 12% of full health is turned aside; Mend in `hurtHero`, once a floor under 40% health, heals 35%; Frost in `spawn` for bosses, atk x 0.75, and a `spell` event when the boss wakes (`wake`). Reset the once-a-floor flags in `enterFloor`. Spells must use no extra random numbers.
-3. Effects in `src/view.js`: a `case 'spell'` with sparks and a floating word for each spell.
-4. Town screens (`src/townwin.js`): town level next to the gold, gems and fame at the top; the pot card says what the next level needs; locked plots say "Needs town level N" and do not light up (`canBuild`); the shop's Build button and the improvement row respect the level and show gem prices (`label` with ◆); the counting house card shows the gem price with "Change for 1 gem" and "for 5" buttons (`exchange:`); the shops' "For:" row already exists.
-5. Pictures: `tools/make-art.js`: `makeKeeper('keeper_uni', ...)` (a scholar in a hood or a pointed hat) and GOODS entries `spell:light`, `spell:spark`, `spell:mend`, `spell:ward`, `spell:frost` from existing shapes in new colours; then `npm run art` and check only those files changed. `src/town.js`: `MODELS.bank` (a stone counting house with a gem sign) and `MODELS.uni` (a tall hall with a dome or tower); check that all nine plots still find a place.
-6. Kit page (`sheet` in `src/townwin.js`): arrows or a row of names to go to the next or previous adventurer (`chosen.heroId`), on every view of the card (kit, time off).
-7. `tools/playthrough.mjs`: build only what the town level allows (today it waits forever on a locked building), change spare gold into gems late on, and buy spells. Check the pace with 1, 3 and 5 adventurers: town level 7 at about 9 to 11 hours alone.
-8. Look at it all on screen with the screenshot rig, update `docs/progression.md`, write the news entry, merge into `main`, release as 0.0.24 with the hiring price change.
+## Decorations for settled dungeons (step 4 of 4, the decorating part)
 
-## Not released yet: dearer adventurers
+Released as version 0.0.25.
+
+The user: "the player spends money adding decorations and flowers to the dungeon, which lifts the town score"; "we want the dungeons to keep their beautiful light".
+
+- Rules in `src/game/decor.js`: seven decorations per dungeon, bought in order from the dungeon card (`act('decorate', [id])`, `game.decor[id] = how many`, saved): flower beds 300 (+1 score), hanging baskets 800 (+1), clipped bushes 2,000 (+2), benches and lamps 4,500 (+2), a fountain 9,000 (+3), a statue 18,000 (+4), a flower arch 36,000 (+5). Price x `DEAR(id)` = 1 + 0.2 per dungeon after the first (Glowcap Hollow x1, Citrine Keep x3), so a full set is 18 score and 70,600 to 211,800 gold; all eleven dungeons about 1.55 million (about 39 days at 40,000 a day). Only a settled dungeon can be decorated.
+- `game.score(now)` = `buildScore()` (buildings) + decorations in dungeons that are settled right now. Overrun: they stay in the save, count for nothing, are hidden with the rest of the dressing, and cannot be added to. Who turns up at the notice board still uses `buildScore()` only (else hiring levels would run away).
+- Pictures in `src/dressing.js` (`settledMark`, moved out of `src/town.js`): always wild flowers, a leafy garland on the lintel, a tall banner pole with bunting on the left, a lantern post on the right; then one thing per decoration. Per-dungeon colours in `PALETTE` (two or three blooms for the ground plus one contrasting accent; edging tinted toward the ground). Layout keeps `|u| < half door + 0.35` clear in front, for gates and walls. Big pieces (fountain, statue) pick the first spot with level ground and nothing over it. `town.setSettled(ids, decor)` rebuilds a dungeon's dressing when its count changes.
+- The woods leave a wide lawn in front of every mouth (`roomFor` in `src/town.js`, `room` in `src/hills.js`): that moves some trees.
+- Card: a "Decorations" block in `card()` in `src/townwin.js` (what is placed, the next one with price and score, a buy button, or how much more gold).
+- Testing: screenshots of the hills need a long wait (`wait:25000`) on a busy machine, or they are still fading in.
+
+## Monsters run out (step 1 of 4)
+
+Released as version 0.0.24.
+
+The user's design: each dungeon has a population; kills lower it; at none it is settled (flowers, homes, later quests, shops and decorations that lift the town score); monsters creep back unless kept out. Steps: (1) population, settling, creep-back [this]; (2) defences built per dungeon: gate, fortifications, lookout tower, traps, guards on a daily wage; (3) monster hunter shop: eradication pellets, nets, cages (caught monsters sell for more); (4) decorations, town score, quests and shops in settled dungeons. The user chose creeping back over rent: earning comes from new dungeons and clearing reinfested ones.
+
+- `pop:` in `src/levels.js`: about 40 trips' worth of kills (Glowcap Hollow 400). 10 and 20 trips' worth stalled `tools/playthrough.mjs` with three adventurers (no Blacksmith for 11+ hours); 40 keeps the old pace.
+- `popOf(game, id, now)`, `CREEP`, `creepHours` in `src/game/state.js`: monsters creep back linearly, a full dungeon in 8 hours per dungeon level (near ones fastest, so the start never stalls for long); settled until a quarter are back (overrun), then open again. `finish` takes `result.kills` off; `canSend` refuses a settled dungeon, which also ends a standing order. Stored as `game.pop[id] = { n, at, settled }`, sent to the town in the state (`main.js`, `src/webdesk.js`).
+- The dungeon card says how many are left, or that it is settled and when it will be overrun. The away notice names dungeons settled while away. `town.setSettled(ids)` dresses a settled mouth (`settledMark` in `src/town.js`).
+- Runs still spawn their full set of monsters; the last trip may kill more than were left (clamped at 0).
+- Harder settings are locked until every dungeon has been settled at least once (`allSettledOnce`, `hardestOpen(clear, game)`; `pop[id].once`). A setting chosen before counts as Normal (`hardNow` in `send`). The user asked for this.
+- Time away now counts for at most 4 hours (`AWAY_CAP`, was 8). The user chose this after seeing one absence earn 60-75% as much as with 8.
+- A finished quest is asked for again only after 8 hours (`ASK_AGAIN`, per quest in `quests.back`); new quests still come at once. The user asked for this.
+- Still open: with 3 adventurers `tools/playthrough.mjs` still makes about 200,000 gold from runs on Normal by hour 20 (Painted Hills pay).
+
+## The monster hunter (step 3 of 4)
+
+Released as version 0.0.24.
+
+Each shop has its own roof colour (`ROOFS` in `src/town.js`, painted plaster for smith, armourer and library), and the armourer, library, Herbatorium and trader are turned a quarter round (`TURN`, `turned`).
+
+A building (1,600 gold, the eighth plot) with its own shop tab, `Hunter`. `HUNT` in `src/game/buildings.js` holds every number.
+
+| Thing | Rule |
+|---|---|
+| Eradication pellets | One per dungeon on the shelf (`pellet:<id>`), also a button on the dungeon card. Takes off 1/40 of the dungeon's full population at once (`pelletOf` in `state.js`: 10 in Glowcap Hollow, 76 in Citrine Keep). Costs that many monsters at twice an average kill's gold there (56 to 1,078). Can settle a dungeon (`once` is set). Not on a settled one. |
+| Nets, cages | Bought three at a time (18 and 30 gold), up to 9 of each per adventurer, carried apart from the pack (`hero.nets`, `hero.cages`; `snap` in `send` records them). |
+| Catches | Worked out in `finish` (`Game.catches`), not in the fight: each net and empty cage turns one beaten non-boss monster into a catch, dearest kind first. `run.js` only gained `result.killed` (kills by kind). Nothing is caught if the leader was carried home; the net and cage are then kept. Catches still lower the population. A net or a cage used is gone. |
+| Selling | A catch is worth 5 times a kill's gold plus 10, times the setting's pay (spider 30, mimic 80). It comes home in the haul (`haul.caught`), is tipped into `game.caught` with the gold, and waits caged at the hut until `sellcaught` (a row in the shop). Up to six cages show beside the hut in town (`town.setCaught`). |
+
+Art: three new goods icons on the end of the atlas (`net`, `cage`, `pellet`) and `keeper_hunter`, made in `tools/make-art.js`. Running `npm run art` rewrites every sprite json with LF endings: keep only the new and changed ones.
+
+The plot loop in `src/town.js` now tries 400 spots, not 80. With 80 only six of the plots were ever staked, so the Herbatorium had none; now all eight are. Houses near the new plots may have moved.
+
+## Villagers in settled dungeons
+
+Released as version 0.0.25.
+
+- Rules in `src/game/villagers.js` (`villagersOf`, `tickVillagers`, `houseCap`, `VILLAGE`): the first family moves in 10 minutes after a dungeon is settled, then one more house every 25 minutes, 2 to 4 people each, at most min(8, 2 + floors) houses; everyone leaves when it is overrun. Stored as `game.villagers[id] = { since }`.
+- The card has a Visit button for a settled dungeon: `src/visit.html` / `src/visit.js` show it with no monsters, the houses (`src/village.js`) and villagers walking about, in the dungeon's own light. Standalone: `src/visit.html?dungeon=3&houses=5`.
+
+## Defences (step 2 of 4)
+
+Released as version 0.0.25.
+
+Bought per dungeon, once it has been settled (`pop[id].once`), from the Defences block of its card (`src/defcard.js`; clicks are `defend:<what>:<dungeon>`, `Game.act('defend', [what, id])`). Rules in `src/game/defences.js`, stored in `game.defs[id]`; `popOf` takes them into account, so the creep stays a straight line between changes (`Game.mind` stores a fresh `{ n, at }` when something is bought, and every `advance`, also for the time the game was closed).
+
+- Prices are base x scale, scale = 1 for the first dungeon up to 5 for the eleventh (`scaleOf`): tower 500, gate 700, fortifications 1,600 (need the gate), each of up to 3 traps 350; guards a daily wage of 100 x scale from the pot, no price to hire.
+- Gate: monsters get in at 60% of the pace. With fortifications 35%. Each trap catches 10% of those getting in and pays 2 x scale gold for each. Guards stop all of them while the pot can pay them; when it runs dry they leave at that moment (`defs[id].left`) and the creep carries on from there. The tower shows the count and the time to overrun on the card (without it the card says nobody is watching), and warns (card line and a red flag and lit beacon on the tower) when it will be overrun within 3 hours.
+- Pictures: `src/defmark.js` (`town.setDefences`): gate, wall and palisade, tower, trap pits, and two guards (`folk_captain` sprite, `mindGuards` in `townwin.js`). To make room the woods are kept back from in front of each mouth (`roomFor` in `town.js`, `room` in `hills.js`), which re-rolls some of the trees there.
+- The tower and the wall sit to the left of the mouth as the default camera sees it, so that the mouth and its glow stay in view.
+- Not decided: guards are charged also while the dungeon is full of monsters again; wages while the game is closed are not capped at 8 hours.
+
+## Repeat keeps going after a loss
+
+Released as version 0.0.24.
+
+A loss (or a retreat) no longer switches Repeat off: the adventurer is patched up, rests until fit (spirits back to steady, `MORALE.steady`), and goes out again, whatever their "if it goes badly" plan says. Repeat ends only when called off, or when they cannot be sent. "Try again for" now also has 8 hours, and rests until fit before going back. Code: `onward` and `finish` in `src/game/state.js`; checks in `tools/game-test.mjs`.
+
+## Dearer adventurers
+
+Released as version 0.0.24.
 
 Hiring costs three times what it did: 180 gold, plus 45 for each better skill, plus 210 for each level above the first. Posters already up keep the price they were put up with. In `tools/playthrough.mjs` (3 adventurers) the second is hired at 0.4 hours and the third at 0.8 (were 0.0 and 0.1).
 
@@ -317,3 +621,18 @@ Sound was muted in the two copies of the game that were open in Claude's browser
 | `npx electron . --shots=_shots/x --save=_shots/save7.json` | A picture of a five-adventurer town (the fixtures in `_shots/` are not in the repository) |
 | `... "--do=go:1:3:5;wait:14000" --js=_shots/dockall.js` | Sends adventurer 1 to dungeon 3 with adventurer 5, then docks every run |
 | `... --solo "--query=dungeon=3&ff=40&mates=5,7&mute=1"` | A stand-alone run with two companions |
+
+## Personalities
+
+Released as version 0.0.25.
+
+- The player picks the first adventurer's personality after their name (`PERSONALITIES` in `src/hud.js`, `picked` in `src/dungeon.js`, `desk.begin(name, voice)`).
+- With "they manage it", a healing draught is drunk below a share of health set by personality (`DRINK_AT` in `src/sim/run.js`: scared 30% down to angry 10%, every one different).
+- Walking by personality (`PACE` in `src/sim/run.js`): optimistic and dark walk 12% faster; angry 14% slower and stops to sulk; depressed 20% slower; scared stops often and briefly; neurotic stops to think; chatty stops to talk to things nearby. New line kinds `startle`, `chatter`, `sulk` in `src/sim/barks.js`. `nextPause` starts at a fixed 9 s so no extra dice are drawn when a run begins (an extra draw changed every run's outcome and broke the party test).
+- The report card shuts by itself after 60 seconds, counting down on its Close button; a click or scroll starts the minute again (`SHUT_AFTER` in `src/dungeon.js`).
+
+## Jewel title screen
+
+Released as version 0.0.27.
+
+The title page (`src/title.js`, `src/title.html`) no longer shows the town. The name is drawn in gemstones (`src/gemtitle.js`: the game's own pixel letters, one cut stone per pixel, fixed seed `SEED`, painted once per window size onto the `#gems` canvas; the twinkling stars and the two gems beside the pointed menu item are drawn every frame on `#glints`). Behind it is the live Glass Cathedral rampart (dungeon 12, floor 5) built with `buildWorld` and the dungeon lens, drifting slowly. Building the whole floor took 5 seconds, so `cutOut()` in title.js builds only a box round the rampart (about 0.3 s; the title is ready in under a second here). `?cam=x,y,h` and `?gemseed=n` are testing aids. Not played on a real iPad.

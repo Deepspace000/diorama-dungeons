@@ -52,7 +52,7 @@ To play it in a browser instead, run `npm run serve` and open <http://localhost:
 | Click a shop, or the innkeeper | The blacksmith, armourer, trader and herbatorium each have their own goods. Pick who you are buying for. An empty plot shows what its shop would sell |
 | **Kit** | The adventurer's sheet: power, morale, pack, weapons, gear, what they know, their plan, and the way to each shop |
 | **Watch** | Reopen the window for a run in progress |
-| **Repeat** | A standing order: after a win, rest a moment and go out again |
+| **Repeat** | A standing order: after a win or a loss, rest until fit and go out again, until called off |
 
 **A dungeon window** shows one run. It can be closed at any time: the run carries on, and carries on while the game itself is closed (up to 8 hours).
 

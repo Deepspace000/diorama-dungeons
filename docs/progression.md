@@ -18,7 +18,7 @@ A working plan for how an adventurer grows and how the world opens up. Times are
 1. **The 30% growth stops at level 8.** Left running, levels would outpace areas (about 8 levels in area 1, 2 in area 2, then 1 per area). From level 8 each level takes a steady 6.3 hours, so every later area is worth about 3 levels.
 2. **Area 2 opens by beating area 1's final dungeon**, a long boss dungeon needing a level 8 adventurer. The numbers put that near 20 hours.
 3. **The 20 hours are one adventurer's dungeon time**, not clock time.
-4. **Standing orders.** A simple "Repeat" switch is built: the adventurer rests 8 seconds at the tavern and goes out again until called off or beaten.
+4. **Standing orders.** A simple "Repeat" switch is built: the adventurer rests at the tavern until fit and goes out again until called off. A loss does not end it.
 
 ## Level table
 

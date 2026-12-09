@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Every picture src/folkart.js can draw: people of each kind, animals, flowers. Open with the Electron harness (see NEXT.md) or any static server. -->
+<html><head><meta charset="utf-8"><title>Dungeon folk sheet</title>
+<script type="importmap">{ "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }</script>
+<style>body{margin:0;background:#2a2238;color:#eee;font:12px sans-serif}canvas{image-rendering:pixelated;margin:2px;background:#3a3050}</style></head>
+<body><div id="out"></div>
+<script type="module">
+import { personCanvas, animalCanvas, flowerCanvas, VARIANTS } from '../src/folkart.js';
+import { makePerson, KINDS, SPECIES, FLOWERS } from '../src/game/folk.js';
+const out = document.getElementById('out'), add = (c, label) => { const w = document.createElement('div'); w.style.cssText = 'display:inline-block;text-align:center;margin:2px'; const z = document.createElement('canvas'); z.width = 64; z.height = 64; const x = z.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, 32, 32, 0, 0, 64, 64); w.append(z, document.createElement('br'), label); out.append(w); };
+const q = new URLSearchParams(location.search);
+for (const kind of Object.keys(KINDS)) { const row = document.createElement('div'); out.append(row); for (let i = 0; i < 12; i++) add(personCanvas(makePerson(kind, i * 13 + 5, i)), kind + i); out.append(document.createElement('br')); }
+for (let v = 0; v < 6; v++) animalCanvas('goat', v); await new Promise((r) => setTimeout(r, 700));      // the goat pictures load first
+for (const k of Object.keys(SPECIES)) for (let v = 0; v < (VARIANTS[k] || 1); v++) add(animalCanvas(k, v), k + (v || ''));
+out.append(document.createElement('br'));
+for (const f of FLOWERS) add(flowerCanvas(f.id), f.id);
+window.__ready = true;
+</script></body></html>

@@ -4,7 +4,7 @@
 //   node tools/sim-test.mjs 3            dungeon 3, one line per seed
 //   node tools/sim-test.mjs 3 7 -v       dungeon 3, seed 7, every event
 //   add: bare (a newcomer with nothing; otherwise they are fully kitted for level 1), weak (hopeless),
-//        nudge (ask for the secret), map (print the floors), level=2 (hero level)
+//        nudge (ask for the secret), map (print the floors), level=2 (hero level), pets=drake,unicorn,spider (battle pets that come along)
 import { DUNGEONS, getLevel } from '../src/levels.js';
 import { DungeonRun, TICK, MOBS } from '../src/sim/run.js';
 
@@ -14,6 +14,7 @@ const ids = nums.length ? [nums[0]] : Object.keys(DUNGEONS).map(Number), seeds =
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const kitted = args.includes('bare') ? {} : { kit: { atk: 2, hp: 2, def: 2 }, weapons: ['sword', 'club', 'spear'], potions: 2, slots: 12, knows: Object.fromEntries(Object.keys(MOBS).map((k) => [k, 9])) };
 const hills = { ...kitted, level: 5, kit: { atk: 4, hp: 4, def: 4 }, potions: 3 };       // the Painted Hills are for seasoned adventurers
+const pets = ((args.find((a) => a.startsWith('pets=')) || 'pets=').slice(5).split(',').filter(Boolean)).map((kind, i) => ({ id: 'p' + (i + 1), name: kind, coat: 'pet_' + kind, kind, health: 1, xp: 0 }));
 let bad = 0;
 
 for (const id of ids) {
@@ -21,7 +22,7 @@ for (const id of ids) {
   if (args.includes('map')) level.floors.forEach((f, i) => console.log(`-- floor ${i + 1}\n${f.grid.toText()}`));
   const rows = [];
   for (const seed of seeds) {
-    const run = new DungeonRun(level, { name: 'Tester', level: heroLevel, xp: 0, ...(level.area && !args.includes('bare') ? hills : kitted) }, seed, { weak });
+    const run = new DungeonRun(level, { name: 'Tester', level: heroLevel, xp: 0, ...(level.area && !args.includes('bare') ? hills : kitted) }, seed, { weak, goats: pets });
     let ticks = 0, said = 0;
     while (!run.finished && ticks < 30 * 3600) {
       run.tick(); ticks++;
