@@ -10,7 +10,7 @@ import { getLevel } from './levels.js';
 import { webDesk } from './webdesk.js';
 import { DungeonRun, TICK, MOBS, heroStats, secretsOf, ratedOf, HARD } from './sim/run.js';
 import { CREATURE, CAST, KNOW_AT } from './sim/gear.js';
-import { moraleChange, LOOKS, runOptions, againWhy } from './game/state.js';
+import { moraleChange, LOOKS, runOptions, againWhy, popOf } from './game/state.js';
 import { conduct } from './game/conduct.js';
 import { useWords } from './game/script.js';
 import { progress, ready, painted } from './loading.js';
@@ -108,6 +108,8 @@ const EXPOSURE = renderer.toneMappingExposure; let look = lookOf(desk ? game.set
 applyLook(renderer, lens, EXPOSURE, look);
 function setLook(next) { look = next; applyLook(renderer, lens, EXPOSURE, look); if (desk) desk.setting('look', look); else { save.look = look; storeSave(); } }
 function slide(cssX) { const k = sliding.slice(5), n = hud.slideAt(sliding, cssX); if (n !== look[k]) setLook({ ...look, [k]: n }); }
+// how many monsters live in this dungeon right now: the count the town keeps, less the ones beaten on this run so far
+function monstersLeft() { if (!game || !game.pop || !run || !run.stats) return null; const p = popOf(game, level.id, Date.now()); return p.settled ? null : { left: Math.max(0, p.left - (run.stats.kills || 0)), max: p.max }; }
 if (desk) desk.onChange((s) => { game = s; useWords(s.settings); if (!sliding) { const l = lookOf(s.settings); if (JSON.stringify(l) !== JSON.stringify(look)) { look = l; applyLook(renderer, lens, EXPOSURE, look); } } });
 
 // camera state: mouse wheel zooms between the whole cross-section and a close view of the adventurer
@@ -410,7 +412,7 @@ function frame(now) {
 
   veil = Math.max(0, veil - dt * 2.2);
   hud.draw(dt, { project, running: !!run && mode !== 'naming' && mode !== 'picking', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
-    floor: run ? run.floorIndex + 1 : 1, floors: level.floors.length, rated: run && level.power ? ratedOf(level, run.hardness, run.many) : level.power, hard: run ? HARD[run.hardness].name : '', quests: run ? run.quests : [], veil, drunk: !!run && mode === 'run' && run.drunk(), mates: run ? run.mates : [], goats: run ? run.goats : [], look: lookOpen && mode === 'run' ? look : null, power: run ? run.power : 0 });
+    floor: run ? run.floorIndex + 1 : 1, floors: level.floors.length, rated: run && level.power ? ratedOf(level, run.hardness, run.many) : level.power, hard: run ? HARD[run.hardness].name : '', quests: run ? run.quests : [], veil, drunk: !!run && mode === 'run' && run.drunk(), mates: run ? run.mates : [], goats: run ? run.goats : [], look: lookOpen && mode === 'run' ? look : null, power: run ? run.power : 0, monsters: monstersLeft() });
   if (hud.hint && hud.hint.floating && hud.hint.typed > (hud.hint.ticked || 0) + 2) { hud.hint.ticked = hud.hint.typed; sfx('talk'); }
   if (hud.bubble && hud.bubble.typed > talked + 2) { talked = hud.bubble.typed; sfx('talk'); } else if (!hud.bubble || hud.bubble.typed < talked) talked = 0;
   placeNameBox();
