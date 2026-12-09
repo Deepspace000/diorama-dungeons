@@ -405,7 +405,7 @@ function frame(now) {
   sparks.update(dt);
   const focusY = placeCamera(t, dt);
   world.update(t, renderer.domElement.height, FOV);
-  lens.render(scene, camera, focusY, lerp(level.area === 3 ? 0.1 : 0.3, 0.17, zoom));
+  lens.render(scene, camera, focusY, lerp(level.area === 3 ? 0.42 : 0.3, 0.17, zoom));
 
   veil = Math.max(0, veil - dt * 2.2);
   hud.draw(dt, { project, running: !!run && mode !== 'naming' && mode !== 'picking', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
