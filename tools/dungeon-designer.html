@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Diorama Dungeons: dungeon designer</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<!--
+DUNGEON DESIGNER for Diorama Dungeons. One file, no build step. Open it from disk or from `npm run serve`
+(http://localhost:5179/tools/dungeon-designer.html). It looks for pictures in ../assets, so keep it in tools/.
+Work is saved in this browser's local storage after every change. Export gives a .json file to send on.
+
+THE FILE FORMAT ("diorama-dungeon-design", version 1)
+{
+  "format": "diorama-dungeon-design", "version": 1,
+  "name": "Mossy Deep", "theme": "burrow",           // theme = a key of THEMES in src/themes.js
+  "level": 1, "armour": 1,                           // level and armour tier as in DUNGEONS in src/levels.js
+  "blurb": "text for the dungeon card", "jumps": true,   // jumps: leaps over gaps allowed on its floors (grid.jumps)
+  "width": 40, "height": 24,                         // every floor has this many columns and rows
+  "enemies": [ { "id": "ash-hound", "name": "Ash hound", "look": "words describing it", "r": 0.45,
+                 "hp": 9, "atk": 2.5, "speed": 1, "mind": "salamander", "gold": 5, "xp": 3, "flies": false,
+                 "weak": "stab", "resist": "", "boss": false, "brood": "", "basedOn": "salamander", "color": "#c0504d" } ],
+                 // NEW creatures only. Fields are the same as an entry of MOBS in src/sim/run.js
+                 // (r = size, mind = behaviour, boss = rank 'boss'). basedOn = the existing creature it resembles (art hint).
+  "floors": [ {                                      // floors in order, the first is entered first, the last is the boss's
+      "rows": ["####", "#..#", ...],                 // one string per row, TOP row first, as Grid.toText() prints it
+                                                     // # rock  . open  = half step  H ladder  % cracked wall  - thin platform
+      "start": { "x": 3, "y": 12 },                  // where the adventurer arrives; or null
+      "things": [ { "type": "mob", "kind": "slime", "x": 5, "y": 3 }, ... ]
+  } ]
+}
+Coordinates: x counts columns from the left, y counts rows from the BOTTOM (row 0 is the last string of "rows").
+That is the same as Grid.get(x, y). A thing sits in the cell (x, y): the game position is x + 0.5, and y is the
+height of the floor it stands on (a bat, spider or cocoon hangs in the cell instead).
+Thing types (each has type, x, y plus):
+  mob        kind (a key of MOBS in src/sim/run.js, or the id of a creature in "enemies"), name (optional, bosses), hangs (a boss that waits on the roof)
+  exit       the way down to the next floor (not on the last floor)
+  chest      gold
+  gather     item, amount                       something to pick up on the way
+  fountain   a healing spring       rest   a place to rest      cocoon   hangs from the roof      web   a curtain of web
+  treasure   gold, materials { "name": count }  the boss's hoard (last floor)
+  secretChest gold, gems                        sits in a hidden room behind cracked wall (%)
+  trap       kind: spikes | flame | blade | rock | dart      (see TRAPS in src/sim/run.js; rock falls from the roof, the others work on the floor)
+  pit        kind: spikes | water | embers, x, x1, y          what lies at the bottom of a gap: runs from x to x1 along row y
+  decor      kind: mushrooms | crystals, color, hanging        glowing plants and crystals (decor in the floor objects)
+-->
+<style>
+:root { color-scheme: dark; --bg: #14102a; --deep: #0d0a1e; --ink: #efe9ff; --soft: #b9b0d8; --line: #3a3160; --paper: #eadfc4; --edge: #c9ba94; --brown: #33241b; --mid: #6b4d30; --hot: #ffab45; --bad: #ff6b5b; --ok: #7fd37a; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+aside, #tabs, header, #status, canvas { user-select: none; -webkit-user-select: none; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 Verdana, "Segoe UI", sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--hot); outline-offset: 1px; }
+header { background: var(--deep); border-bottom: 2px solid var(--line); padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; flex: none; }
+h1 { font: 700 19px/1.2 "Courier New", monospace; color: #ffcb52; margin: 0 8px 0 0; }
+.btn { min-height: 34px; padding: 4px 12px; background: #221b42; border: 2px solid var(--line); border-radius: 3px; }
+.btn:hover:not(:disabled) { border-color: var(--hot); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn.main { background: var(--hot); border-color: var(--hot); color: #231405; font-weight: 700; }
+.btn.small { min-height: 26px; padding: 1px 8px; font-size: 13px; }
+.btn.on { background: #2c2353; border-color: var(--hot); }
+#say { color: var(--soft); flex: 1 1 220px; font-size: 13px; }
+#say.bad { color: var(--bad); }
+.sp { flex: 1; }
+main { flex: 1; display: grid; grid-template-columns: 262px minmax(0, 1fr) 316px; min-height: 0; }
+aside { overflow-y: auto; padding: 10px; min-height: 0; }
+#left { border-right: 2px solid var(--line); background: #100c24; }
+#right { border-left: 2px solid var(--line); background: #100c24; }
+h2 { font: 700 13px/1.2 "Courier New", monospace; color: #ffcb52; text-transform: uppercase; letter-spacing: 0.06em; margin: 14px 0 6px; }
+h2:first-child { margin-top: 0; }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.modes .btn { padding: 2px 4px; font-size: 13px; }
+.pal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.pal button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px 3px; background: #1b1538; border: 2px solid transparent; border-radius: 3px; font-size: 12px; line-height: 1.15; text-align: center; }
+.pal button:hover { border-color: var(--line); }
+.pal button[aria-pressed=true] { background: #2c2353; border-color: var(--hot); }
+.pal canvas { width: 36px; height: 36px; image-rendering: pixelated; border-radius: 2px; }
+.pal .wide { grid-column: 1 / -1; flex-direction: row; justify-content: center; padding: 6px; }
+#sticky { position: sticky; top: -10px; z-index: 3; background: #100c24; padding: 10px 0 8px; margin-top: -10px; border-bottom: 2px solid var(--line); }
+#tipbox { margin-top: 8px; padding: 6px 8px; background: #1b1538; border: 1px solid var(--line); border-radius: 3px; font-size: 12.5px; color: var(--soft); min-height: 3.2em; }
+#center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#tabs { display: flex; gap: 4px; padding: 6px 8px 0; flex: none; flex-wrap: wrap; align-items: flex-end; background: var(--deep); }
+#tabs button { padding: 5px 14px; background: #221b42; border: 2px solid var(--line); border-bottom: 0; border-radius: 4px 4px 0 0; }
+#tabs button[aria-selected=true] { background: #3a2f6a; border-color: var(--hot); font-weight: 700; }
+#tabs .tools { margin-left: auto; display: flex; gap: 4px; padding-bottom: 4px; }
+#stage { position: relative; flex: 1; min-height: 0; background: #0a0818; border-top: 2px solid var(--hot); }
+canvas#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#status { flex: none; padding: 4px 10px; font-size: 12.5px; color: var(--soft); background: var(--deep); border-top: 2px solid var(--line); display: flex; gap: 14px; flex-wrap: wrap; }
+.card { background: var(--paper); color: var(--brown); color-scheme: light; border-radius: 3px; padding: 8px 10px 10px; margin-bottom: 10px; }
+.card h3 { margin: 0 0 6px; font-size: 15px; }
+.card label { display: block; font-size: 12.5px; color: var(--mid); margin: 6px 0 0; }
+.card input, .card select, .card textarea { width: 100%; padding: 4px 6px; background: #fff8e6; border: 2px solid var(--edge); border-radius: 3px; color: var(--brown); }
+.card textarea { resize: vertical; min-height: 52px; }
+.card .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; align-items: end; }
+.card .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: end; }
+.card .chk { display: flex; gap: 6px; align-items: center; color: var(--brown); font-size: 13px; }
+.card .chk input { width: auto; }
+.card .btn { color: var(--brown); background: #fff8e6; border-color: var(--edge); }
+.card .btn:hover:not(:disabled) { border-color: var(--mid); }
+.card .note { font-size: 12.5px; color: #4a3822; margin: 4px 0 0; }
+.issues { list-style: none; margin: 0; padding: 0; }
+.issues li { padding: 4px 6px 4px 8px; margin: 0 0 3px; border-left: 4px solid var(--edge); background: #f5edd8; font-size: 13px; cursor: pointer; }
+.issues li:hover { background: #fff8e6; }
+.issues li.problem { border-left-color: #c0392b; }
+.issues li.warn { border-left-color: #d89a2a; }
+.issues li.info { border-left-color: #6a8a5a; }
+.issues li.good { border-left-color: #4f9a3a; cursor: default; }
+.issues b { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 6px; }
+details.json textarea { min-height: 90px; font: 11px/1.3 Consolas, monospace; }
+.keys { font-size: 12px; color: var(--soft); margin-top: 8px; }
+.keys kbd { background: #2a2250; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font: 11px Consolas, monospace; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; border: 1px solid #0006; margin-right: 4px; }
+.elist { display: grid; grid-template-columns: 1fr; gap: 3px; }
+.elist .btn { text-align: left; }
+@media (max-width: 1000px) { main { grid-template-columns: 220px minmax(0, 1fr) 260px; } }
+</style></head><body>
+<header>
+  <h1>Dungeon designer</h1>
+  <button class="btn" id="bUndo" title="Ctrl+Z">Undo</button>
+  <button class="btn" id="bRedo" title="Ctrl+Y">Redo</button>
+  <span class="sp"></span>
+  <span id="say" role="status">Pick something on the left, then click or drag on the map.</span>
+  <button class="btn" id="bNew">New dungeon</button>
+  <button class="btn" id="bImport">Import...</button>
+  <button class="btn" id="bCopy">Copy JSON</button>
+  <button class="btn main" id="bExport">Export file</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<main>
+  <aside id="left" aria-label="Palette">
+    <div id="sticky"><h2>Tool</h2>
+    <div class="modes" id="modes">
+      <button class="btn" data-mode="pencil" title="B">Pencil</button>
+      <button class="btn" data-mode="rect" title="R">Rectangle</button>
+      <button class="btn" data-mode="erase" title="E">Eraser</button>
+      <button class="btn" data-mode="select" title="S">Inspect</button>
+      <button class="btn" data-mode="pan" title="H or hold Space">Pan</button>
+    </div>
+    <div id="tipbox"></div></div>
+    <div id="palette"></div>
+    <div class="keys"><kbd>B</kbd> pencil <kbd>R</kbd> rectangle <kbd>E</kbd> eraser <kbd>S</kbd> inspect <kbd>H</kbd> pan<br><kbd>[</kbd> <kbd>]</kbd> floor <kbd>+</kbd> <kbd>-</kbd> zoom <kbd>Ctrl+Z</kbd> undo<br>Right button erases. Middle button or Space drags the map. The wheel zooms.</div>
+  </aside>
+  <section id="center">
+    <div id="tabs" role="tablist"></div>
+    <div id="stage"><canvas id="view"></canvas></div>
+    <div id="status"><span id="stPos"></span><span id="stCell"></span><span id="stBrush"></span><span id="stZoom"></span></div>
+  </section>
+  <aside id="right" aria-label="Settings">
+    <div class="card" id="cDungeon">
+      <h3>Dungeon</h3>
+      <label>Name<input id="fName" maxlength="40"></label>
+      <label>Look (stone and lamp colours)<select id="fTheme"></select></label>
+      <div class="row"><label>Width<input id="fW" type="number" min="10" max="150"></label><label>Height<input id="fH" type="number" min="8" max="80"></label><label>Floors<input id="fF" type="number" min="1" max="12"></label></div>
+      <p class="note">Width and height count blocks. Pressing Apply keeps the bottom-left corner in place. Undo brings back anything cut off.</p>
+      <button class="btn small" id="bApply">Apply size</button>
+      <div class="row2"><label>Level<input id="fLevel" type="number" min="1" max="30"></label><label>Boss armour 1-5<input id="fArmour" type="number" min="1" max="5"></label></div>
+      <label class="chk"><input type="checkbox" id="fJumps"> Adventurers may leap across gaps on these floors</label>
+      <label>Description on the dungeon card<textarea id="fBlurb" maxlength="300"></textarea></label>
+      <button class="btn small" id="bClear" style="margin-top:6px">Clear this floor</button>
+    </div>
+    <div class="card" id="cInspect"><h3>Selected cell</h3><div id="inspect"></div></div>
+    <div class="card" id="cEnemy" hidden><h3>Enemy you are defining</h3><div id="enemyForm"></div></div>
+    <div class="card" id="cCheck">
+      <h3>Checks <button class="btn small" id="bCheck" style="float:right">Check again</button></h3>
+      <ul class="issues" id="issues"></ul>
+    </div>
+    <details class="card json"><summary style="cursor:pointer">Show, paste or load JSON</summary>
+      <textarea id="jsonBox" spellcheck="false"></textarea>
+      <button class="btn small" id="bShowJson">Show current</button> <button class="btn small" id="bLoadJson">Load from this box</button>
+    </details>
+  </aside>
+</main>
+<datalist id="materials"><option>glowcap</option><option>crystal shard</option><option>beetle shell</option><option>bat wing</option><option>spider silk</option><option>spore cap</option><option>wasp wing</option><option>frog skin</option><option>crab claw</option><option>fire scale</option><option>lamp glass</option><option>golem brick</option></datalist>
+<script>
+'use strict';
+// Creature numbers (MOBS in src/sim/run.js) and picture frames (assets/sprites/*.json: frameW, frameH, anchorX, baseline, pxPerUnit, count).
+const MOBS = {"slime":{"hp":8,"atk":2,"r":0.45,"xp":1,"gold":2,"weak":"slash","resist":"stab","speed":1.3,"flies":false,"boss":false,"mind":"slime","brood":""},"slimelet":{"hp":3,"atk":1,"r":0.28,"xp":1,"gold":1,"weak":"slash","resist":"stab","speed":1.8,"flies":false,"boss":false,"mind":"slime","brood":""},"bat":{"hp":5,"atk":2,"r":0.35,"xp":1,"gold":3,"weak":"stab","resist":"","speed":1,"flies":true,"boss":false,"mind":"bat","brood":""},"spider":{"hp":7,"atk":3,"r":0.4,"xp":2,"gold":4,"weak":"bash","resist":"","speed":1,"flies":true,"boss":false,"mind":"spider","brood":""},"beetle":{"hp":7,"atk":3,"r":0.42,"xp":2,"gold":3,"weak":"bash","resist":"slash","speed":1,"flies":false,"boss":false,"mind":"beetle","brood":""},"sporeling":{"hp":6,"atk":2,"r":0.36,"xp":2,"gold":2,"weak":"slash","resist":"bash","speed":0.9,"flies":false,"boss":false,"mind":"sporeling","brood":""},"boss":{"hp":45,"atk":3.2,"r":1.1,"xp":6,"gold":20,"weak":"slash","resist":"bash","speed":0.8,"flies":false,"boss":true,"mind":"boss","brood":""},"bossBeetle":{"hp":22,"atk":4,"r":0.95,"xp":6,"gold":20,"weak":"bash","resist":"slash","speed":1.1,"flies":false,"boss":true,"mind":"beetle","brood":""},"bossBat":{"hp":26,"atk":3,"r":0.75,"xp":8,"gold":25,"weak":"stab","resist":"","speed":1,"flies":true,"boss":true,"mind":"bat","brood":"bat"},"bossSpider":{"hp":24,"atk":3,"r":0.8,"xp":9,"gold":30,"weak":"bash","resist":"","speed":1,"flies":true,"boss":true,"mind":"spider","brood":"spider"},"bossSpore":{"hp":46,"atk":2,"r":0.9,"xp":10,"gold":35,"weak":"slash","resist":"bash","speed":0.6,"flies":false,"boss":true,"mind":"sporeling","brood":"sporeling"},"wasp":{"hp":5,"atk":2,"r":0.32,"xp":2,"gold":4,"weak":"slash","resist":"","speed":1,"flies":true,"boss":false,"mind":"wasp","brood":""},"frog":{"hp":8,"atk":2.4,"r":0.42,"xp":3,"gold":4,"weak":"stab","resist":"bash","speed":1,"flies":false,"boss":false,"mind":"frog","brood":""},"crab":{"hp":8,"atk":2.5,"r":0.45,"xp":3,"gold":5,"weak":"bash","resist":"slash","speed":1.2,"flies":false,"boss":false,"mind":"crab","brood":""},"mimic":{"hp":10,"atk":3,"r":0.45,"xp":4,"gold":14,"weak":"bash","resist":"","speed":1.5,"flies":false,"boss":false,"mind":"mimic","brood":""},"salamander":{"hp":8,"atk":2.4,"r":0.45,"xp":4,"gold":6,"weak":"stab","resist":"","speed":0.9,"flies":false,"boss":false,"mind":"salamander","brood":""},"wisp":{"hp":7,"atk":2.2,"r":0.35,"xp":4,"gold":6,"weak":"slash","resist":"bash","speed":1,"flies":true,"boss":false,"mind":"wisp","brood":""},"golem":{"hp":14,"atk":3.2,"r":0.5,"xp":5,"gold":8,"weak":"bash","resist":"stab","speed":0.7,"flies":false,"boss":false,"mind":"golem","brood":""},"bossWasp":{"hp":34,"atk":2.8,"r":0.8,"xp":14,"gold":40,"weak":"slash","resist":"","speed":1,"flies":true,"boss":true,"mind":"wasp","brood":"wasp"},"bossFrog":{"hp":44,"atk":3.2,"r":1.1,"xp":16,"gold":45,"weak":"stab","resist":"bash","speed":1,"flies":false,"boss":true,"mind":"frog","brood":"frog"},"bossCrab":{"hp":40,"atk":3.2,"r":1.1,"xp":18,"gold":50,"weak":"bash","resist":"slash","speed":1,"flies":false,"boss":true,"mind":"crab","brood":"crab"},"bossSalamander":{"hp":44,"atk":3,"r":1.1,"xp":20,"gold":55,"weak":"stab","resist":"","speed":0.7,"flies":false,"boss":true,"mind":"salamander","brood":"salamander"},"bossWisp":{"hp":42,"atk":3,"r":0.8,"xp":22,"gold":60,"weak":"slash","resist":"bash","speed":1,"flies":true,"boss":true,"mind":"wisp","brood":"wisp"},"bossGolem":{"hp":60,"atk":3.6,"r":1.2,"xp":28,"gold":80,"weak":"bash","resist":"stab","speed":0.6,"flies":false,"boss":true,"mind":"golem","brood":""}};
+const SPR = {"bat":[18,11,9,6,16,3],"beetle":[18,12,9,11,16,2],"slime":[18,14,9,12,16,3],"slimelet":[12,8,6,7,16,2],"spider":[16,10,8,5,16,2],"sporeling":[14,14,7,13,16,2],"boss":[52,40,26,39,16,5],"bossBat":[64,34,32,17,16,2],"bossBeetle":[54,34,26,31,16,3],"bossCrab":[76,44,38,43,16,3],"bossFrog":[62,46,28,45,16,4],"bossGolem":[64,58,30,57,16,6],"bossSalamander":[80,42,42,41,16,3],"bossSpider":[52,34,26,17,16,2],"bossSpore":[52,44,26,42,16,3],"bossWasp":[64,46,34,26,16,3],"bossWisp":[44,58,22,26,16,4],"wasp":[18,12,9,7,16,3],"frog":[18,13,9,12,16,4],"crab":[20,12,10,11,16,3],"mimic":[18,18,9,17,16,3],"salamander":[24,11,12,10,16,3],"wisp":[14,16,7,8,16,4],"golem":[32,30,15,29,16,6],"chest":[16,12,8,11,16,2],"cocoon":[10,11,5,1,16,2],"spring":[18,14,9,13,16,1],"dart":[13,5,6,2,16,1],"blade":[30,18,15,0,16,1],"fire":[14,13,7,12,16,3],"ember":[10,10,5,5,16,2],"jet":[22,40,11,39,16,3],"vein":[14,10,7,9,16,2],"glowcap":[16,10,8,9,16,2],"boulder":[20,18,10,17,16,1],"hero":[32,32,13,30,16,16],"sign":[14,11,7,0,16,1],"door":[12,19,6,19,16,1]};
+const THEMES = {
+  glowcap: { name: 'Glowcap Hollow', tex: '', glow: ['violet', 'teal', 'pink', 'magenta', 'cyan'] },
+  burrow: { name: 'Mossback Burrow', tex: 'burrow', glow: ['amber', 'teal', 'gold'] },
+  gallery: { name: 'Dusk Depths', tex: 'gallery', glow: ['violet', 'ice', 'cyan'] },
+  web: { name: "Spinner's Deep", tex: 'web', glow: ['pink', 'magenta', 'violet'] },
+  spore: { name: 'Sporefall', tex: 'spore', glow: ['lime', 'teal', 'gold'] },
+  rose: { name: 'Rosestone Cellars', tex: 'rose', glow: ['rose', 'blush', 'mint'] },
+  peach: { name: 'Peachstone Steps', tex: 'peach', glow: ['peach', 'coral', 'sky'] },
+  cistern: { name: 'Turquoise Cistern', tex: 'cistern', glow: ['aqua', 'teal', 'coral'] },
+  kiln: { name: 'Orange Kilns', tex: 'kiln', glow: ['orange', 'amber', 'cobalt'] },
+  lilac: { name: 'Lilac Vaults', tex: 'lilac', glow: ['lilac', 'plum', 'lemon'] },
+  citrine: { name: 'Citrine Keep', tex: 'citrine', glow: ['citron', 'lime', 'violet'] },
+};
+const COLOURS = { violet: '#8a5cff', teal: '#22e0c8', pink: '#ff7ac0', magenta: '#ff3fa8', cyan: '#3fd8ff', amber: '#ffb040', gold: '#ffd84a', ice: '#a8d8ff', lime: '#a8ff4a', rose: '#ff8aa8', blush: '#ffc8d4', mint: '#8affd0', peach: '#ffb88a', coral: '#ff7a6a', sky: '#7ac8ff', aqua: '#3fe0d0', orange: '#ff8a2a', cobalt: '#3a5cff', lilac: '#c8a8ff', plum: '#a04a9a', lemon: '#fff06a', citron: '#d8e03a' };
+const MINDS = {
+  slime: 'Slides along the floor. Splits into two small slimes when killed.',
+  bat: 'Sleeps hanging from the roof, then flies at the adventurer.',
+  spider: 'Waits on the roof and drops down on a thread.',
+  beetle: 'Slow walker. Lowers its head and charges, then stands dazed.',
+  sporeling: 'Walks close and breathes out a harmful cloud. Leaves a last puff when killed.',
+  boss: 'Large ground boss. Sleeps until the adventurer is near, roars, then fights. Calls small slimes at half health.',
+  wasp: 'Never still. Circles at arm\'s length and darts in again and again.',
+  frog: 'Sits, crouches, then jumps on whoever is in front. Uses a tongue from further away.',
+  crab: 'Pinches, then pulls in behind its shell. Nothing gets through until it opens.',
+  mimic: 'Looks like a chest until the adventurer is close enough to open it.',
+  salamander: 'Keeps its distance and spits fire along the passage. Bites anyone who gets close.',
+  wisp: 'A light that fades in and out. While faint nothing can touch it. It moves round behind.',
+  golem: 'Slow and heavy. The biggest kind throws bricks at anyone standing off.',
+};
+const MOB_NAMES = { slime: 'Slime', slimelet: 'Small slime', bat: 'Bat', spider: 'Spider', beetle: 'Beetle', sporeling: 'Sporeling', boss: 'Shardback boss', bossBeetle: 'Beetle boss', bossBat: 'Bat boss', bossSpider: 'Spider boss', bossSpore: 'Spore boss', wasp: 'Wasp', frog: 'Frog', crab: 'Crab', mimic: 'Mimic', salamander: 'Salamander', wisp: 'Wisp', golem: 'Golem', bossWasp: 'Wasp boss', bossFrog: 'Frog boss', bossCrab: 'Crab boss', bossSalamander: 'Salamander boss', bossWisp: 'Wisp boss', bossGolem: 'Golem boss' };
+const TERRAIN = [['#', 'Rock'], ['.', 'Open space'], ['=', 'Half step'], ['H', 'Ladder'], ['%', 'Cracked wall'], ['-', 'Thin platform']];
+const TERRAIN_TIPS = { '#': 'Solid rock. Everything starts as rock: carve passages with Open space.', '.': 'Open space the adventurer can walk through. The floor under it must be rock, a step or a platform.', '=': 'A half-height step. Walking over it costs nothing; two in a row make stairs.', 'H': 'A ladder. Put it in a column of open space to climb up and down.', '%': 'A cracked wall: it looks like rock until it is broken. Hide a secret chest room behind it.', '-': 'A thin platform: open air with a ledge along the top of the cell to stand on.' };
+// Things that can be placed in a cell. kind: how it is drawn; ground: it should stand on a floor.
+const ITEMS = {
+  start: { label: 'Start', group: 'Entry and exit', tip: 'Where the adventurer arrives on this floor. One per floor. Stand it on a floor or at the top of a ladder.', make: () => ({ t: 'start' }), ground: true },
+  exit: { label: 'Way down', group: 'Entry and exit', tip: 'A ladder or hole to the next floor. Every floor except the last needs one.', make: () => ({ t: 'exit' }), ground: true },
+  'pit:spikes': { label: 'Spike pit', group: 'Hazards', tip: 'Spikes at the bottom of a gap. Paint a row of cells along the bottom of the pit.', make: () => ({ t: 'pit', kind: 'spikes' }) },
+  'pit:water': { label: 'Water pit', group: 'Hazards', tip: 'Water at the bottom of a gap. Harmless, but it slows the way.', make: () => ({ t: 'pit', kind: 'water' }) },
+  'pit:embers': { label: 'Ember pit', group: 'Hazards', tip: 'Hot embers at the bottom of a gap.', make: () => ({ t: 'pit', kind: 'embers' }) },
+  'trap:spikes': { label: 'Floor spikes', group: 'Hazards', tip: 'Spikes that pop up on a timer.', make: () => ({ t: 'trap', kind: 'spikes' }), ground: true },
+  'trap:flame': { label: 'Flame vent', group: 'Hazards', tip: 'Fire that comes up through the floor every few seconds.', make: () => ({ t: 'trap', kind: 'flame' }), ground: true },
+  'trap:blade': { label: 'Swinging blade', group: 'Hazards', tip: 'A blade that swings across the passage on a timer. Place it in the cell under the roof.', make: () => ({ t: 'trap', kind: 'blade' }) },
+  'trap:rock': { label: 'Falling rock', group: 'Hazards', tip: 'A rock that drops from the roof when stepped near. Place it in the cell under the roof.', make: () => ({ t: 'trap', kind: 'rock' }) },
+  'trap:dart': { label: 'Dart plate', group: 'Hazards', tip: 'A pressure plate in the floor that fires darts from the wall.', make: () => ({ t: 'trap', kind: 'dart' }), ground: true },
+  fountain: { label: 'Healing spring', group: 'Features', tip: 'A spring the adventurer stops at to drink and heal.', make: () => ({ t: 'fountain' }), ground: true },
+  rest: { label: 'Rest spot', group: 'Features', tip: 'A place where the adventurer sits down and recovers.', make: () => ({ t: 'rest' }), ground: true },
+  cocoon: { label: 'Cocoon', group: 'Features', tip: 'A cocoon hanging from the roof that the adventurer cuts down. Place it in a cell under the roof.', make: () => ({ t: 'cocoon' }) },
+  web: { label: 'Web', group: 'Features', tip: 'A curtain of web across the way, to be cut through.', make: () => ({ t: 'web' }) },
+  chest: { label: 'Chest', group: 'Loot', tip: 'A chest with gold.', make: () => ({ t: 'chest', gold: 16 }), ground: true },
+  gather: { label: 'Pick-up', group: 'Loot', tip: 'Something to gather on the way, such as glowcap or a crystal shard.', make: () => ({ t: 'gather', item: 'glowcap', amount: 1 }), ground: true },
+  secretChest: { label: 'Secret chest', group: 'Loot', tip: 'A chest in a hidden room. Wall the room off with cracked wall.', make: () => ({ t: 'secretChest', gold: 25, gems: 1 }), ground: true },
+  treasure: { label: 'Boss treasure', group: 'Loot', tip: 'The hoard behind the boss on the last floor.', make: () => ({ t: 'treasure', gold: 60, materials: { 'crystal shard': 2 } }), ground: true },
+  mushrooms: { label: 'Glow mushrooms', group: 'Decor', tip: 'Glowing mushrooms. Each cluster is also a light.', make: (d) => ({ t: 'decor', kind: 'mushrooms', color: d.glow[0], hanging: false }), ground: true },
+  crystals: { label: 'Crystals', group: 'Decor', tip: 'Crystals growing from the floor. Each cluster is also a light.', make: (d) => ({ t: 'decor', kind: 'crystals', color: d.glow[0], hanging: false }), ground: true },
+  crystalsHang: { label: 'Hanging crystals', group: 'Decor', tip: 'Crystals hanging from the roof. Place them in the top cell of a passage.', make: (d) => ({ t: 'decor', kind: 'crystals', color: d.glow[0], hanging: true }) },
+};
+const GROUPS = ['Entry and exit', 'Hazards', 'Features', 'Loot', 'Decor'];
+const HANGERS = new Set(['cocoon', 'blade', 'rock', 'web']);
+
+// ───────── state ─────────
+const KEY = 'dioramaDungeonDesigner.v1';
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let P, cur = 0, sel = null, tool = { mode: 'pencil', item: 'c:.' }, undo = [], redo = [], view = { z: 24, ox: 20, oy: 20 }, editEnemy = null, issues = [];
+const defaults = {};      // last-used settings for each placeable thing
+
+function newFloor(w, h) { return { cells: new Array(w * h).fill('#'), things: new Map() }; }
+function newProject() { const p = { name: 'My dungeon', theme: 'glowcap', level: 1, armour: 1, blurb: '', jumps: true, w: 40, h: 24, enemies: [], floors: [] }; for (let i = 0; i < 2; i++) p.floors.push(newFloor(p.w, p.h)); return p; }
+const F = () => P.floors[cur];
+const kx = (x, y) => x + ',' + y;
+const cellAt = (f, x, y) => (x < 0 || y < 0 || x >= P.w || y >= P.h ? '#' : f.cells[y * P.w + x]);
+const themeOf = () => THEMES[P.theme] || THEMES.glowcap;
+const enemyOf = (kind) => P.enemies.find((e) => e.id === kind);
+const mobInfo = (kind) => MOBS[kind] || enemyOf(kind) || null;
+
+// ───────── saving, loading ─────────
+function toData() {
+  return {
+    format: 'diorama-dungeon-design', version: 1, name: P.name, theme: P.theme, level: P.level, armour: P.armour, blurb: P.blurb, jumps: P.jumps, width: P.w, height: P.h,
+    enemies: P.enemies.map((e) => ({ ...e })),
+    floors: P.floors.map((f) => {
+      const rows = []; for (let y = P.h - 1; y >= 0; y--) rows.push(f.cells.slice(y * P.w, (y + 1) * P.w).join(''));
+      const list = [...f.things.entries()].map(([k, o]) => { const [x, y] = k.split(',').map(Number); return { x, y, o }; }).sort((a, b) => b.y - a.y || a.x - b.x);
+      let start = null; const things = [], used = new Set();
+      for (const { x, y, o } of list) {
+        if (o.t === 'start') { start = { x, y }; continue; }
+        if (o.t === 'pit') {
+          if (used.has(kx(x, y))) continue;
+          let x1 = x; while (f.things.get(kx(x1 + 1, y))?.t === 'pit' && f.things.get(kx(x1 + 1, y)).kind === o.kind) { x1++; used.add(kx(x1, y)); }
+          things.push({ type: 'pit', kind: o.kind, x, x1, y }); continue;
+        }
+        const { t, ...rest } = o; things.push({ type: t, x, y, ...rest });
+      }
+      return { rows, start, things };
+    }),
+  };
+}
+const snap = () => JSON.stringify(toData());
+function fromData(d) {
+  if (!d || d.format !== 'diorama-dungeon-design') throw new Error('This is not a dungeon designer file.');
+  const w = Math.round(d.width), h = Math.round(d.height);
+  if (!(w >= 4 && w <= 400 && h >= 4 && h <= 400) || !Array.isArray(d.floors) || !d.floors.length) throw new Error('The size or the floors in this file are not usable.');
+  const p = { name: String(d.name || 'My dungeon'), theme: THEMES[d.theme] ? d.theme : 'glowcap', level: Number(d.level) || 1, armour: Number(d.armour) || 1, blurb: String(d.blurb || ''), jumps: d.jumps !== false, w, h, enemies: [], floors: [] };
+  for (const e of d.enemies || []) p.enemies.push({ id: String(e.id), name: String(e.name || e.id), look: String(e.look || ''), r: Number(e.r) || 0.45, hp: Number(e.hp) || 8, atk: Number(e.atk) || 2, speed: Number(e.speed) || 1, mind: MINDS[e.mind] ? e.mind : 'slime', gold: Number(e.gold) || 0, xp: Number(e.xp) || 0, flies: !!e.flies, weak: e.weak || '', resist: e.resist || '', boss: !!e.boss, brood: e.brood || '', basedOn: e.basedOn || '', color: /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : '#c0504d' });
+  for (const fd of d.floors) {
+    const f = newFloor(w, h), rows = fd.rows || [];
+    for (let i = 0; i < rows.length && i < h; i++) { const y = h - 1 - i; for (let x = 0; x < w && x < rows[i].length; x++) { const c = rows[i][x]; f.cells[y * w + x] = '#.=H%-'.includes(c) ? c : '#'; } }
+    if (fd.start && fd.start.x >= 0) f.things.set(kx(fd.start.x, fd.start.y), { t: 'start' });
+    for (const th of fd.things || []) {
+      const { type, x, y, x1, ...rest } = th;
+      if (type === 'pit') { for (let i = x; i <= (x1 ?? x); i++) f.things.set(kx(i, y), { t: 'pit', kind: rest.kind }); }
+      else if (type && x >= 0 && x < w && y >= 0 && y < h) f.things.set(kx(x, y), { t: type, ...rest });
+    }
+    p.floors.push(f);
+  }
+  return p;
+}
+function loadData(d, keepUndo) { P = fromData(d); cur = clamp(cur, 0, P.floors.length - 1); sel = null; if (!keepUndo) { undo = []; redo = []; } afterChange(true); }
+function save() { try { localStorage.setItem(KEY, snap()); } catch (e) { /* storage full or blocked: work is still on screen */ } }
+let strokePre = null;
+function begin() { if (strokePre === null) strokePre = snap(); }
+function end() {
+  if (strokePre === null) return;
+  const post = snap();
+  if (post !== strokePre) { undo.push(strokePre); if (undo.length > 100) undo.shift(); redo = []; save(); afterChange(false); }
+  strokePre = null;
+}
+function doUndo() { if (!undo.length) return; redo.push(snap()); P = fromData(JSON.parse(undo.pop())); cur = clamp(cur, 0, P.floors.length - 1); save(); afterChange(true); }
+function doRedo() { if (!redo.length) return; undo.push(snap()); P = fromData(JSON.parse(redo.pop())); cur = clamp(cur, 0, P.floors.length - 1); save(); afterChange(true); }
+function say(t, bad) { const s = $('say'); s.textContent = t; s.className = bad ? 'bad' : ''; }
+
+// ───────── pictures ─────────
+const imgs = {};
+let redrawSoon = 0;
+function img(url) {
+  if (!imgs[url]) { const i = new Image(); i.onload = () => { cancelAnimationFrame(redrawSoon); redrawSoon = requestAnimationFrame(() => { draw(); buildPalette(); }); }; i.src = url; imgs[url] = i; }
+  return imgs[url];
+}
+const ready = (i) => i.complete && i.naturalWidth > 0;
+const spr = (n) => img('../assets/sprites/' + n + '.png');
+const blockTex = (name) => img('../assets/blocks/' + (themeOf().tex || 'rock') + (name === 'rock' && !themeOf().tex ? '' : '_' + name) + '.png');
+
+// ───────── drawing a cell, a thing ─────────
+function drawTile(ctx, c, x, y, px, py, s) {
+  if (c === '#' || c === '%' || c === '=') {
+    const hash = ((x * 73856093) ^ (y * 19349663)) >>> 0, n = hash % 100;
+    const name = c === '%' ? 'cracked' : n < 88 ? 'rock' : 'moss', im = blockTex(name);
+    if (c === '=') { if (ready(im)) ctx.drawImage(im, 0, 32, 64, 32, px, py + s / 2, s, s / 2); else { ctx.fillStyle = '#6a5a8a'; ctx.fillRect(px, py + s / 2, s, s / 2); } ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(px, py + s / 2, s, Math.max(1, s / 14)); }
+    else if (ready(im)) ctx.drawImage(im, px, py, s, s); else { ctx.fillStyle = '#5a4c86'; ctx.fillRect(px, py, s, s); }
+    if (c !== '=') { ctx.fillStyle = 'rgba(12,8,36,0.1)'; ctx.fillRect(px, py, s, s); }
+    if (c === '%') { ctx.strokeStyle = 'rgba(255,220,120,0.9)'; ctx.lineWidth = Math.max(1, s / 12); ctx.beginPath(); ctx.moveTo(px + s * 0.2, py + s * 0.15); ctx.lineTo(px + s * 0.5, py + s * 0.5); ctx.lineTo(px + s * 0.35, py + s * 0.85); ctx.moveTo(px + s * 0.5, py + s * 0.5); ctx.lineTo(px + s * 0.85, py + s * 0.6); ctx.stroke(); }
+  } else if (c === 'H') {
+    ctx.strokeStyle = '#b98a4a'; ctx.lineWidth = Math.max(1.5, s / 9);
+    ctx.beginPath(); ctx.moveTo(px + s * 0.25, py); ctx.lineTo(px + s * 0.25, py + s); ctx.moveTo(px + s * 0.75, py); ctx.lineTo(px + s * 0.75, py + s); ctx.stroke();
+    ctx.lineWidth = Math.max(1, s / 12); ctx.beginPath(); for (const f of [0.2, 0.55, 0.9]) { ctx.moveTo(px + s * 0.25, py + s * f); ctx.lineTo(px + s * 0.75, py + s * f); } ctx.stroke();
+  } else if (c === '-') {
+    const im = img('../assets/blocks/planks.png'); if (ready(im)) ctx.drawImage(im, 0, 0, 64, 20, px, py, s, s * 0.3125); else { ctx.fillStyle = '#9a7a4a'; ctx.fillRect(px, py, s, s * 0.3); }
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(px, py + s * 0.3125, s, Math.max(1, s / 16));
+  }
+}
+// One frame of a picture: 'cell' mode draws at the game's scale, standing on the cell's floor; 'fit' fills a box (for the palette).
+function drawSprite(ctx, name, px, py, s, mode, where) {
+  const sp = SPR[name], im = spr(name); if (!sp || !ready(im)) return;
+  const [fw, fh, ax, base, ppu] = sp;
+  if (mode === 'fit') { const k = Math.min((s - 4) / fw, (s - 4) / fh); ctx.drawImage(im, 0, 0, fw, fh, px + (s - fw * k) / 2, py + (s - fh * k) / 2, fw * k, fh * k); return; }
+  const k = s / ppu; let dy = py + s - (base + 1) * k; if (where === 'hang') dy = py; else if (where === 'mid') dy = py + s / 2 - fh * k / 2;
+  ctx.drawImage(im, 0, 0, fw, fh, px + s / 2 - ax * k, dy, fw * k, fh * k);
+}
+function badge(ctx, px, py, s, text, col, fg) {
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px + s / 2, py + s / 2, s * 0.4, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#000a'; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = fg || '#fff'; ctx.font = `700 ${Math.max(8, s * 0.5)}px Verdana`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, px + s / 2, py + s / 2 + s * 0.03);
+}
+function drawThing(ctx, o, px, py, s, mode) {
+  const fit = mode === 'fit', M = fit ? 'fit' : 'cell';
+  switch (o.t) {
+    case 'start': badge(ctx, px, py, s, 'S', '#3fae4a'); break;
+    case 'exit': badge(ctx, px, py, s, '▼', '#e8872a'); break;
+    case 'pit': {
+      if (fit) { ctx.fillStyle = o.kind === 'water' ? '#2a6ab8' : o.kind === 'embers' ? '#6a2a14' : '#3a3050'; ctx.fillRect(px + 2, py + s * 0.45, s - 4, s * 0.45); }
+      else { ctx.fillStyle = o.kind === 'water' ? 'rgba(60,140,230,0.85)' : o.kind === 'embers' ? 'rgba(120,40,16,0.9)' : 'rgba(40,30,60,0.8)'; ctx.fillRect(px, py + s * 0.35, s, s * 0.65); }
+      if (o.kind === 'spikes') { ctx.fillStyle = '#d8dce8'; for (let i = 0; i < 3; i++) { const bx = px + (fit ? 4 : 0) + (s - (fit ? 8 : 0)) * (i + 0.5) / 3, w = (s - (fit ? 8 : 0)) / 6; ctx.beginPath(); ctx.moveTo(bx - w, py + s * 0.92); ctx.lineTo(bx, py + s * 0.4); ctx.lineTo(bx + w, py + s * 0.92); ctx.fill(); } }
+      else if (o.kind === 'water') { ctx.strokeStyle = '#bfe4ff'; ctx.lineWidth = Math.max(1, s / 14); ctx.beginPath(); ctx.moveTo(px + s * 0.1, py + s * 0.55); ctx.quadraticCurveTo(px + s * 0.3, py + s * 0.4, px + s * 0.5, py + s * 0.55); ctx.quadraticCurveTo(px + s * 0.7, py + s * 0.7, px + s * 0.9, py + s * 0.55); ctx.stroke(); }
+      else { ctx.fillStyle = '#ff9a3a'; for (const [a, b] of [[0.25, 0.7], [0.55, 0.6], [0.75, 0.85], [0.4, 0.88]]) ctx.fillRect(px + s * a, py + s * b - s * 0.08, s * 0.12, s * 0.12); }
+      break;
+    }
+    case 'trap':
+      if (o.kind === 'spikes') { ctx.fillStyle = '#c9cfdc'; for (let i = 0; i < 3; i++) { const bx = px + s * (i + 0.5) / 3, w = s / 8; ctx.beginPath(); ctx.moveTo(bx - w, py + s); ctx.lineTo(bx, py + s * 0.45); ctx.lineTo(bx + w, py + s); ctx.fill(); } }
+      else if (o.kind === 'flame') drawSprite(ctx, 'fire', px, py, s, M);
+      else if (o.kind === 'blade') drawSprite(ctx, 'blade', px, py, s, M, 'hang');
+      else if (o.kind === 'rock') drawSprite(ctx, 'boulder', px, py, s, M, 'hang');
+      else drawSprite(ctx, 'dart', px, py, s, M);
+      break;
+    case 'fountain': drawSprite(ctx, 'spring', px, py, s, M); break;
+    case 'rest': badge(ctx, px, py, s, 'Z', '#5a7ad8'); break;
+    case 'cocoon': drawSprite(ctx, 'cocoon', px, py, s, M, 'hang'); break;
+    case 'web': { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1, s / 16); ctx.beginPath(); const m = 0.08 * s; ctx.moveTo(px + m, py + m); ctx.lineTo(px + s - m, py + s - m); ctx.moveTo(px + s - m, py + m); ctx.lineTo(px + m, py + s - m); ctx.moveTo(px + s / 2, py + m); ctx.lineTo(px + s / 2, py + s - m); ctx.moveTo(px + m, py + s / 2); ctx.lineTo(px + s - m, py + s / 2); ctx.stroke(); ctx.beginPath(); ctx.arc(px + s / 2, py + s / 2, s * 0.22, 0, 7); ctx.stroke(); break; }
+    case 'chest': drawSprite(ctx, 'chest', px, py, s, M); break;
+    case 'secretChest': drawSprite(ctx, 'chest', px, py, s, M); ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = Math.max(1, s / 12); ctx.strokeRect(px + s * 0.1, py + s * 0.25, s * 0.8, s * 0.7); break;
+    case 'gather': drawSprite(ctx, 'glowcap', px, py, s, M); ctx.fillStyle = '#fff'; ctx.fillRect(px + s * 0.78, py + s * 0.12, s * 0.14, s * 0.14); break;
+    case 'treasure': drawSprite(ctx, 'chest', px, py, s, M); badge(ctx, px + s * 0.25, py - s * 0.15, s * 0.5, '$', '#ffd84a', '#3a2a00'); break;
+    case 'decor': {
+      const c = COLOURS[o.color] || '#fff'; if (o.kind === 'mushrooms') drawSprite(ctx, 'glowcap', px, py, s, M); else drawSprite(ctx, 'vein', px, py, s, M, o.hanging ? 'hang' : undefined);
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px + s * 0.5, py + (o.hanging ? s * 0.72 : s * 0.9), Math.max(2, s * 0.13), 0, 7); ctx.fill(); break;
+    }
+    case 'mob': {
+      const info = MOBS[o.kind];
+      if (info) drawSprite(ctx, o.kind, px, py, s, M, info.flies ? 'mid' : undefined);
+      else { const e = enemyOf(o.kind); if (e) drawSwatch(ctx, e, px, py, s, fit); else badge(ctx, px, py, s, '?', '#a33'); }
+      break;
+    }
+  }
+}
+function drawSwatch(ctx, e, px, py, s, fit) {
+  const w = fit ? s - 6 : clamp(e.r * 2.2, 0.6, 3) * s, x = px + s / 2 - w / 2, y = fit ? py + 3 : py + s - w + s * 0.05 - (e.flies ? s * 0.5 : 0);
+  ctx.fillStyle = e.color; ctx.strokeStyle = e.boss ? '#ffd84a' : '#000b'; ctx.lineWidth = e.boss ? 2 : 1.5;
+  const r = w * 0.22; ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + w, r); ctx.arcTo(x + w, y + w, x, y + w, r); ctx.arcTo(x, y + w, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.max(9, w * 0.55)}px Verdana`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText((e.name || '?')[0].toUpperCase(), x + w / 2, y + w / 2 + 1);
+}
+
+// ───────── the map ─────────
+const cv = $('view'), cx = cv.getContext('2d');
+let cw = 0, ch = 0, hover = null, rectStart = null, flash = null;
+function resize() { const r = $('stage').getBoundingClientRect(), d = window.devicePixelRatio || 1; cw = r.width; ch = r.height; cv.width = Math.max(1, Math.round(cw * d)); cv.height = Math.max(1, Math.round(ch * d)); cx.setTransform(d, 0, 0, d, 0, 0); draw(); }
+function toCell(ev) { const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top; return { x: Math.floor((mx - view.ox) / view.z), y: P.h - 1 - Math.floor((my - view.oy) / view.z), mx, my }; }
+const inside = (c) => c.x >= 0 && c.y >= 0 && c.x < P.w && c.y < P.h;
+function fitView() { view.z = clamp(Math.floor(Math.min((cw - 30) / P.w, (ch - 30) / P.h)), 8, 48); view.ox = Math.round((cw - P.w * view.z) / 2); view.oy = Math.round((ch - P.h * view.z) / 2); draw(); }
+function draw() {
+  if (!P || !cw) return;
+  const f = F(), z = view.z;
+  cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
+  cx.fillStyle = '#0a0818'; cx.fillRect(0, 0, cw, ch);
+  const x0 = clamp(Math.floor(-view.ox / z), 0, P.w), x1 = clamp(Math.ceil((cw - view.ox) / z), 0, P.w), r0 = clamp(Math.floor(-view.oy / z), 0, P.h), r1 = clamp(Math.ceil((ch - view.oy) / z), 0, P.h);
+  const gx = view.ox, gy = view.oy;
+  const grad = cx.createLinearGradient(0, gy, 0, gy + P.h * z); grad.addColorStop(0, '#16112e'); grad.addColorStop(1, '#0b0819');
+  cx.fillStyle = grad; cx.fillRect(gx, gy, P.w * z, P.h * z);
+  for (let r = r0; r < r1; r++) for (let x = x0; x < x1; x++) { const y = P.h - 1 - r, c = f.cells[y * P.w + x]; if (c !== '.') drawTile(cx, c, x, y, gx + x * z, gy + r * z, z); }
+  if (z >= 14) { cx.strokeStyle = 'rgba(255,255,255,0.06)'; cx.lineWidth = 1; cx.beginPath(); for (let x = x0; x <= x1; x++) { cx.moveTo(gx + x * z + 0.5, gy + r0 * z); cx.lineTo(gx + x * z + 0.5, gy + r1 * z); } for (let r = r0; r <= r1; r++) { cx.moveTo(gx + x0 * z, gy + r * z + 0.5); cx.lineTo(gx + x1 * z, gy + r * z + 0.5); } cx.stroke(); }
+  const order = [...f.things.entries()].map(([k, o]) => { const [x, y] = k.split(',').map(Number); return { x, y, o }; }).filter((q) => q.x >= x0 - 3 && q.x <= x1 + 3 && q.y >= P.h - r1 - 3 && q.y <= P.h - r0 + 3);
+  const rank = (o) => (o.t === 'pit' ? 0 : o.t === 'decor' ? 1 : o.t === 'mob' ? 3 : 2);
+  order.sort((a, b) => rank(a.o) - rank(b.o) || b.y - a.y);
+  for (const { x, y, o } of order) drawThing(cx, o, gx + x * z, gy + (P.h - 1 - y) * z, z);
+  cx.strokeStyle = '#ffab45'; cx.lineWidth = 2; cx.strokeRect(gx - 1, gy - 1, P.w * z + 2, P.h * z + 2);
+  if (rectStart && hover) { const a = Math.min(rectStart.x, hover.x), b = Math.max(rectStart.x, hover.x), c = Math.min(rectStart.y, hover.y), d = Math.max(rectStart.y, hover.y); cx.fillStyle = 'rgba(255,171,69,0.25)'; cx.strokeStyle = '#ffab45'; cx.lineWidth = 2; cx.fillRect(gx + a * z, gy + (P.h - 1 - d) * z, (b - a + 1) * z, (d - c + 1) * z); cx.strokeRect(gx + a * z, gy + (P.h - 1 - d) * z, (b - a + 1) * z, (d - c + 1) * z); }
+  else if (hover && inside(hover) && (tool.mode === 'pencil' || tool.mode === 'erase' || tool.mode === 'select')) { cx.strokeStyle = '#ffab45'; cx.lineWidth = 2; cx.strokeRect(gx + hover.x * z + 1, gy + (P.h - 1 - hover.y) * z + 1, z - 2, z - 2); }
+  if (sel && sel.floor === cur) { cx.strokeStyle = '#7fd3ff'; cx.setLineDash([4, 3]); cx.lineWidth = 2; cx.strokeRect(gx + sel.x * z + 1, gy + (P.h - 1 - sel.y) * z + 1, z - 2, z - 2); cx.setLineDash([]); }
+  if (flash && flash.floor === cur) { cx.strokeStyle = '#ff6b5b'; cx.lineWidth = 3; cx.beginPath(); cx.arc(gx + (flash.x + 0.5) * z, gy + (P.h - 0.5 - flash.y) * z, z * 0.9, 0, 7); cx.stroke(); }
+  $('stZoom').textContent = 'Zoom ' + Math.round(z / 24 * 100) + '%';
+}
+
+// ───────── painting ─────────
+function applyAt(x, y, item, erase) {
+  if (x < 0 || y < 0 || x >= P.w || y >= P.h) return;
+  const f = F(), k = kx(x, y);
+  if (erase) { if (f.things.has(k)) f.things.delete(k); else f.cells[y * P.w + x] = '#'; return; }
+  if (item.startsWith('c:')) { f.cells[y * P.w + x] = item.slice(2); return; }
+  const o = makeThing(item); if (!o) return;
+  if (o.t === 'start') for (const [q, v] of [...f.things]) if (v.t === 'start') f.things.delete(q);
+  f.things.set(k, o);
+  sel = { floor: cur, x, y };
+}
+function makeThing(item) {
+  let o;
+  if (item.startsWith('mob:')) { o = { t: 'mob', kind: item.slice(4) }; const e = mobInfo(o.kind); }
+  else if (ITEMS[item]) o = ITEMS[item].make(themeOf());
+  else return null;
+  if (defaults[item]) Object.assign(o, JSON.parse(JSON.stringify(defaults[item])));
+  if (o.t === 'mob' && !o.name) delete o.name;
+  return o;
+}
+function line(a, b, fn) { let { x: x0, y: y0 } = a; const dx = Math.abs(b.x - x0), dy = -Math.abs(b.y - y0), sx = x0 < b.x ? 1 : -1, sy = y0 < b.y ? 1 : -1; let e = dx + dy; for (;;) { fn(x0, y0); if (x0 === b.x && y0 === b.y) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
+function applyRect(a, b, item, erase) {
+  const f = F();
+  for (let y = Math.min(a.y, b.y); y <= Math.max(a.y, b.y); y++) for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) {
+    if (erase) { f.things.delete(kx(x, y)); if (x >= 0 && y >= 0 && x < P.w && y < P.h) f.cells[y * P.w + x] = '#'; }
+    else if (item !== 'start') applyAt(x, y, item, false);
+  }
+}
+let drag = null, spaceDown = false;
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('pointerdown', (ev) => {
+  try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* no capture for this pointer */ }
+  const c = toCell(ev);
+  const panning = ev.button === 1 || (ev.button === 0 && (spaceDown || tool.mode === 'pan'));
+  if (panning) { drag = { pan: true, mx: ev.clientX, my: ev.clientY, ox: view.ox, oy: view.oy }; cv.style.cursor = 'grabbing'; return; }
+  if (ev.button !== 0 && ev.button !== 2) return;
+  const erase = ev.button === 2 || tool.mode === 'erase';
+  if (tool.mode === 'select' && ev.button === 0) { if (inside(c)) { sel = { floor: cur, x: c.x, y: c.y }; renderInspector(); draw(); } return; }
+  if (!inside(c)) return;
+  begin();
+  if (tool.mode === 'rect' || (tool.mode === 'erase' && ev.shiftKey)) { rectStart = { x: c.x, y: c.y }; drag = { rect: true, erase }; hover = c; draw(); return; }
+  drag = { erase, last: c }; applyAt(c.x, c.y, tool.item, erase); renderInspector(); draw();
+});
+cv.addEventListener('pointermove', (ev) => {
+  const c = toCell(ev); hover = c;
+  if (drag && ev.buttons === 0) { finish(ev); return; }
+  $('stPos').textContent = inside(c) ? `Column ${c.x}, row ${c.y} (row 0 is the bottom)` : '';
+  $('stCell').textContent = inside(c) ? describeCell(c.x, c.y) : '';
+  if (drag && drag.pan) { view.ox = drag.ox + ev.clientX - drag.mx; view.oy = drag.oy + ev.clientY - drag.my; draw(); return; }
+  if (drag && drag.last) { const cc = { x: clamp(c.x, 0, P.w - 1), y: clamp(c.y, 0, P.h - 1) }; line(drag.last, cc, (x, y) => applyAt(x, y, tool.item, drag.erase)); drag.last = cc; }
+  draw();
+});
+function finish(ev) {
+  if (!drag) return;
+  if (drag.rect && rectStart) { const c = toCell(ev), b = { x: clamp(c.x, 0, P.w - 1), y: clamp(c.y, 0, P.h - 1) }, item = tool.item; applyRect(rectStart, b, item, drag.erase || tool.mode === 'erase'); rectStart = null; }
+  const wasPan = drag.pan; drag = null; cv.style.cursor = tool.mode === 'pan' ? 'grab' : 'crosshair';
+  if (!wasPan) { end(); renderInspector(); } draw();
+}
+for (const t of ['pointerup', 'pointercancel', 'mouseup']) window.addEventListener(t, finish);
+cv.addEventListener('pointerleave', () => { hover = null; draw(); });
+cv.addEventListener('wheel', (ev) => {
+  ev.preventDefault(); const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top, nz = clamp(view.z * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), 6, 80);
+  view.ox = mx - (mx - view.ox) * nz / view.z; view.oy = my - (my - view.oy) * nz / view.z; view.z = nz; draw();
+}, { passive: false });
+function zoomBy(f) { const mx = cw / 2, my = ch / 2, nz = clamp(view.z * f, 6, 80); view.ox = mx - (mx - view.ox) * nz / view.z; view.oy = my - (my - view.oy) * nz / view.z; view.z = nz; draw(); }
+function describeCell(x, y) {
+  const f = F(), c = cellAt(f, x, y), o = f.things.get(kx(x, y)), names = { '#': 'rock', '.': 'open space', '=': 'half step', H: 'ladder', '%': 'cracked wall', '-': 'thin platform' };
+  return names[c] + (o ? ', ' + thingName(o) : '');
+}
+function thingName(o) {
+  if (o.t === 'mob') { const e = enemyOf(o.kind); return (e ? e.name : MOB_NAMES[o.kind] || o.kind) + (o.name ? ' "' + o.name + '"' : ''); }
+  if (o.t === 'pit') return o.kind + ' pit'; if (o.t === 'trap') return o.kind + ' trap'; if (o.t === 'decor') return (o.hanging ? 'hanging ' : '') + o.kind;
+  const found = Object.values(ITEMS).find((i) => i.make(themeOf()).t === o.t); return found ? found.label.toLowerCase() : o.t;
+}
+
+// ───────── palette ─────────
+const icons = [];
+function iconCanvas(drawFn) { const c = document.createElement('canvas'); c.width = 36; c.height = 36; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#231b46'; g.fillRect(0, 0, 36, 36); drawFn(g); return c; }
+function paletteButton(id, label, drawFn, tip) {
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.item = id; b.title = label; b.setAttribute('aria-pressed', String(tool.item === id));
+  b.appendChild(iconCanvas(drawFn)); const sp = document.createElement('span'); sp.textContent = label; b.appendChild(sp);
+  b.onclick = () => pick(id, tip, label); return b;
+}
+function buildPalette() {
+  const root = $('palette'); root.innerHTML = '';
+  const sec = (title, buttons, extra) => { const h = document.createElement('h2'); h.textContent = title; root.appendChild(h); const d = document.createElement('div'); d.className = 'pal'; buttons.forEach((b) => d.appendChild(b)); if (extra) d.appendChild(extra); root.appendChild(d); };
+  sec('Terrain', TERRAIN.map(([c, name]) => paletteButton('c:' + c, name, (g) => { if (c === '.') { g.fillStyle = '#0e0b1e'; g.fillRect(0, 0, 36, 36); g.strokeStyle = '#8a7cc0'; g.lineWidth = 1; g.setLineDash([3, 3]); g.strokeRect(2.5, 2.5, 31, 31); g.setLineDash([]); } else drawTile(g, c, 1, 1, 0, 0, 36); }, TERRAIN_TIPS[c])));
+  for (const gr of GROUPS) sec(gr, Object.entries(ITEMS).filter(([, i]) => i.group === gr).map(([id, i]) => paletteButton(id, i.label, (g) => drawThing(g, i.make(themeOf()), 0, 0, 36, 'fit'), i.tip)));
+  const mobBtn = (kind) => paletteButton('mob:' + kind, MOB_NAMES[kind] || kind, (g) => drawThing(g, { t: 'mob', kind }, 0, 0, 36, 'fit'), mobTip(kind));
+  sec('Creatures', Object.keys(MOBS).filter((k) => !MOBS[k].boss).map(mobBtn));
+  sec('Bosses', Object.keys(MOBS).filter((k) => MOBS[k].boss).map(mobBtn));
+  const mine = P.enemies.map((e) => paletteButton('mob:' + e.id, e.name, (g) => drawSwatch(g, e, 0, 0, 36, true), mobTip(e.id)));
+  const add = document.createElement('button'); add.type = 'button'; add.className = 'wide btn'; add.textContent = '+ Define a new enemy'; add.onclick = newEnemy;
+  sec('Your enemies', mine, add);
+  const edit = document.createElement('div'); edit.className = 'elist'; edit.style.marginTop = '6px';
+  for (const e of P.enemies) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.innerHTML = '<span class="swatch" style="background:' + e.color + '"></span>Edit ' + esc(e.name); b.onclick = () => { editEnemy = e.id; renderEnemy(); }; edit.appendChild(b); }
+  root.appendChild(edit);
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function mobTip(kind) {
+  const d = MOBS[kind] || enemyOf(kind); if (!d) return '';
+  const mind = d.mind, name = (enemyOf(kind) || {}).name || MOB_NAMES[kind] || kind;
+  return `${name}: ${d.boss ? 'boss, ' : ''}health ${d.hp}, attack ${d.atk}, size ${d.r}, gold ${d.gold}. ${d.flies ? 'Flies. ' : ''}${d.weak ? 'Weak to ' + d.weak + '. ' : ''}${d.resist ? 'Resists ' + d.resist + '. ' : ''}${MINDS[mind] || ''}`;
+}
+function tipFor(id) { return id.startsWith('c:') ? TERRAIN_TIPS[id.slice(2)] || '' : id.startsWith('mob:') ? mobTip(id.slice(4)) : ITEMS[id] ? ITEMS[id].tip : ''; }
+function labelFor(id) { return id.startsWith('c:') ? (TERRAIN.find((t) => t[0] === id.slice(2)) || [])[1] || '' : id.startsWith('mob:') ? (enemyOf(id.slice(4)) || {}).name || MOB_NAMES[id.slice(4)] || '' : ITEMS[id] ? ITEMS[id].label : ''; }
+function pick(id, tip, label) {
+  tool.item = id; if (tool.mode === 'pan' || tool.mode === 'select' || tool.mode === 'erase') setMode('pencil');
+  $('tipbox').textContent = tip || label || ''; for (const b of document.querySelectorAll('#palette button[data-item]')) b.setAttribute('aria-pressed', String(b.dataset.item === id));
+  brushText(); say('Placing: ' + (label || id) + '.'); localStorage.setItem(KEY + '.tool', id);
+}
+function brushText() { const names = { pencil: 'Pencil', rect: 'Rectangle', erase: 'Eraser', select: 'Inspect', pan: 'Pan' }; $('stBrush').textContent = 'Tool: ' + names[tool.mode] + (['pencil', 'rect'].includes(tool.mode) ? ', placing: ' + (labelFor(tool.item) || '-') : ''); }
+function setMode(m) { tool.mode = m; brushText(); for (const b of document.querySelectorAll('#modes button')) b.classList.toggle('on', b.dataset.mode === m); cv.style.cursor = m === 'pan' ? 'grab' : 'crosshair'; }
+for (const b of document.querySelectorAll('#modes button')) b.onclick = () => setMode(b.dataset.mode);
+
+// ───────── inspector ─────────
+function renderInspector() {
+  const box = $('inspect'); box.innerHTML = '';
+  if (!sel || sel.floor !== cur || !inside(sel)) { box.innerHTML = '<p class="note"><b>First steps.</b> 1. Set the size above and press Apply size. 2. The map starts as solid rock: pick Open space and drag to carve passages. 3. Place a Start, and a Way down on every floor but the last. 4. Add enemies, loot and traps. 5. Press Export file. To change details of something placed, choose Inspect and click it.</p>'; return; }
+  const f = F(), o = f.things.get(kx(sel.x, sel.y)), c = cellAt(f, sel.x, sel.y);
+  box.innerHTML = `<p class="note">Column ${sel.x}, row ${sel.y}: ${esc(describeCell(sel.x, sel.y))}.</p>`;
+  if (!o) return;
+  const fields = [];
+  const num = (key, label, min, max, step) => fields.push({ key, label, type: 'number', min, max, step });
+  if (o.t === 'chest') num('gold', 'Gold in the chest', 0, 9999);
+  if (o.t === 'secretChest') { num('gold', 'Gold', 0, 9999); num('gems', 'Gems', 0, 20); }
+  if (o.t === 'gather') { fields.push({ key: 'item', label: 'What is picked up', type: 'text', list: 'materials' }); num('amount', 'How many', 1, 20); }
+  if (o.t === 'treasure') { num('gold', 'Gold', 0, 99999); fields.push({ key: 'materials', label: 'Materials (name number, name number)', type: 'materials' }); }
+  if (o.t === 'decor') fields.push({ key: 'color', label: 'Colour of the light', type: 'colour' });
+  if (o.t === 'mob') { const e = mobInfo(o.kind); if (e && e.boss) { fields.push({ key: 'name', label: 'Boss name', type: 'text' }); fields.push({ key: 'hangs', label: 'Waits hanging from the roof', type: 'check' }); } }
+  for (const fd of fields) {
+    const lab = document.createElement('label'); lab.textContent = fd.label; let inp;
+    if (fd.type === 'colour') { inp = document.createElement('select'); inp.innerHTML = Object.keys(COLOURS).map((k) => `<option>${k}</option>`).join(''); inp.value = o.color; }
+    else if (fd.type === 'check') { lab.className = 'chk'; inp = document.createElement('input'); inp.type = 'checkbox'; inp.checked = !!o[fd.key]; lab.textContent = ''; lab.appendChild(inp); lab.appendChild(document.createTextNode(fd.label)); }
+    else { inp = document.createElement('input'); inp.type = fd.type === 'materials' ? 'text' : fd.type; if (fd.list) inp.setAttribute('list', fd.list); if (fd.type === 'number') { inp.min = fd.min; inp.max = fd.max; } inp.value = fd.type === 'materials' ? Object.entries(o.materials || {}).map(([n, v]) => n + ' ' + v).join(', ') : o[fd.key] ?? ''; }
+    inp.onchange = () => {
+      begin();
+      let v = fd.type === 'check' ? inp.checked : fd.type === 'number' ? clamp(Number(inp.value) || 0, fd.min, fd.max) : inp.value;
+      if (fd.type === 'materials') { v = {}; for (const part of inp.value.split(',')) { const m = part.trim().match(/^(.+?)\s+(\d+)$/); if (m) v[m[1].trim()] = Number(m[2]); } }
+      if (fd.type === 'check' && !v) delete o[fd.key]; else if (fd.type === 'text' && fd.key === 'name' && !v) delete o[fd.key]; else o[fd.key] = v;
+      const idKey = o.t === 'decor' ? (o.kind === 'mushrooms' ? 'mushrooms' : o.hanging ? 'crystalsHang' : 'crystals') : ITEMS[o.t] ? o.t : null;
+      if (idKey && o.t !== 'mob') defaults[idKey] = { ...(defaults[idKey] || {}), [fd.key]: o[fd.key] };
+      end(); draw();
+    };
+    if (fd.type === 'check') box.appendChild(lab); else { lab.appendChild(inp); box.appendChild(lab); }
+  }
+  if (!fields.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Nothing to set for this one.'; box.appendChild(p); }
+  const del = document.createElement('button'); del.className = 'btn small'; del.style.marginTop = '8px'; del.textContent = 'Remove it'; del.onclick = () => { begin(); f.things.delete(kx(sel.x, sel.y)); end(); renderInspector(); draw(); }; box.appendChild(del);
+}
+
+// ───────── enemies ─────────
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'enemy';
+function newEnemy() {
+  begin(); let n = P.enemies.length + 1, name = 'New enemy ' + n; while (P.enemies.some((e) => e.id === slug(name))) name = 'New enemy ' + ++n;
+  const e = { id: slug(name), name, look: '', r: 0.45, hp: 8, atk: 2.5, speed: 1, mind: 'slime', gold: 4, xp: 2, flies: false, weak: '', resist: '', boss: false, brood: '', basedOn: '', color: ['#c0504d', '#4d8fc0', '#7bbf4d', '#b04dc0', '#c0a04d', '#4dc0b0'][P.enemies.length % 6] };
+  P.enemies.push(e); editEnemy = e.id; end(); buildPalette(); renderEnemy(); pick('mob:' + e.id, mobTip(e.id), e.name);
+}
+function renderEnemy() {
+  const card = $('cEnemy'), box = $('enemyForm'), e = enemyOf(editEnemy);
+  card.hidden = !e; if (!e) return; box.innerHTML = '';
+  const add = (html) => { const d = document.createElement('div'); d.innerHTML = html; box.appendChild(d); return d; };
+  const optsFrom = (list, cur, blank) => (blank !== undefined ? `<option value="">${blank}</option>` : '') + list.map((v) => `<option value="${v[0]}"${v[0] === cur ? ' selected' : ''}>${esc(v[1])}</option>`).join('');
+  const mindOpts = Object.keys(MINDS).map((k) => [k, k[0].toUpperCase() + k.slice(1) + (k === 'boss' ? ' (large ground boss)' : '')]);
+  const blows = [['slash', 'Slash'], ['bash', 'Bash'], ['stab', 'Stab']];
+  const looks = Object.keys(MOBS).map((k) => [k, MOB_NAMES[k] || k]);
+  add(`<label>Name<input data-f="name" value="${esc(e.name)}" maxlength="30"></label>
+    <label>What it looks like (the picture will be made from this)<textarea data-f="look" maxlength="400">${esc(e.look)}</textarea></label>
+    <label>Looks most like (optional)<select data-f="basedOn">${optsFrom(looks, e.basedOn, 'Nothing in the game')}</select></label>
+    <label>Behaviour<select data-f="mind">${optsFrom(mindOpts, e.mind)}</select></label>
+    <p class="note" id="mindNote">${esc(MINDS[e.mind])}</p>
+    <div class="row"><label>Health<input data-f="hp" type="number" min="1" max="500" step="1" value="${e.hp}"></label><label>Attack<input data-f="atk" type="number" min="0.5" max="20" step="0.1" value="${e.atk}"></label><label>Speed<input data-f="speed" type="number" min="0.3" max="3" step="0.1" value="${e.speed}"></label></div>
+    <div class="row"><label>Size<select data-f="size">${optsFrom([['0.3', 'Small'], ['0.45', 'Medium'], ['0.8', 'Large'], ['1.1', 'Huge']], String(e.r), '')}</select></label><label>Gold<input data-f="gold" type="number" min="0" max="999" value="${e.gold}"></label><label>Experience<input data-f="xp" type="number" min="0" max="99" value="${e.xp}"></label></div>
+    <p class="note">Size 0.3 is as big as a small slime, 0.45 a slime, 1.1 a large boss.</p>
+    <div class="row2"><label>Weak to<select data-f="weak">${optsFrom(blows, e.weak, 'Nothing')}</select></label><label>Resists<select data-f="resist">${optsFrom(blows, e.resist, 'Nothing')}</select></label></div>
+    <label class="chk"><input type="checkbox" data-f="flies" ${e.flies ? 'checked' : ''}> Flies or hangs from the roof</label>
+    <label class="chk"><input type="checkbox" data-f="boss" ${e.boss ? 'checked' : ''}> Is a boss (one per dungeon, on the last floor)</label>
+    <label>Calls these to its side at half health (bosses)<select data-f="brood">${optsFrom([...Object.keys(MOBS).filter((k) => !MOBS[k].boss).map((k) => [k, MOB_NAMES[k] || k]), ...P.enemies.filter((q) => q !== e && !q.boss).map((q) => [q.id, q.name])], e.brood, 'Nothing')}</select></label>
+    <label>Colour in the designer<input data-f="color" type="color" value="${e.color}" style="height:32px;padding:1px"></label>
+    <label>Copy numbers from an existing creature<select id="copyFrom">${optsFrom(looks, '', 'Choose one...')}</select></label>
+    <p style="display:flex;gap:6px;margin:8px 0 0"><button class="btn small" id="eDone">Done</button><button class="btn small" id="eDel">Delete this enemy</button></p>`);
+  for (const inp of box.querySelectorAll('[data-f]')) {
+    const evn = inp.type === 'checkbox' || inp.tagName === 'SELECT' || inp.type === 'color' ? 'change' : 'input';
+    inp.addEventListener(evn, () => {
+      begin(); const k = inp.dataset.f;
+      if (k === 'size') e.r = Number(inp.value);
+      else if (inp.type === 'checkbox') e[k] = inp.checked;
+      else if (inp.type === 'number') e[k] = Number(inp.value) || 0;
+      else e[k] = inp.value;
+      if (k === 'name') { /* the id stays as it was first made so placed enemies keep their link */ }
+      if (k === 'mind') { $('mindNote').textContent = MINDS[e.mind]; }
+      draw(); if (evn === 'change') { end(); buildPalette(); renderEnemy(); } else { clearTimeout(inp._t); inp._t = setTimeout(() => { end(); buildPalette(); }, 400); }
+    });
+  }
+  $('copyFrom').onchange = (ev) => { const b = MOBS[ev.target.value]; if (!b) return; begin(); Object.assign(e, { hp: b.hp, atk: b.atk, r: b.r, gold: b.gold, xp: b.xp, speed: b.speed, mind: b.mind, flies: b.flies, weak: b.weak, resist: b.resist, boss: b.boss, brood: b.brood, basedOn: ev.target.value }); end(); buildPalette(); renderEnemy(); draw(); };
+  $('eDone').onclick = () => { editEnemy = null; renderEnemy(); };
+  $('eDel').onclick = () => { begin(); P.enemies = P.enemies.filter((q) => q !== e); let n = 0; for (const f of P.floors) for (const [k, o] of [...f.things]) if (o.t === 'mob' && o.kind === e.id) { f.things.delete(k); n++; } editEnemy = null; end(); buildPalette(); renderEnemy(); draw(); say(`Deleted ${e.name}${n ? ' and removed ' + n + ' placed' : ''}.`); };
+}
+
+// ───────── checks ─────────
+// A copy of the walking rules in src/sim/grid.js, so that "can the adventurer get there" can be answered on this page.
+class Nav {
+  constructor(w, h, cells, jumps) { this.w = w; this.h = h; this.cells = cells; this.jumps = jumps; this.nodes = new Map(); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const hh = this.standHeight(x, y), l = this.get(x, y) === 'H'; if (hh !== null || l) this.nodes.set(y * w + x, { x, y, h: hh ?? y, floor: hh !== null, ladder: l, key: y * w + x }); } }
+  get(x, y) { if (y >= this.h) return '.'; if (x < 0 || x >= this.w || y < 0) return '#'; return this.cells[y * this.w + x]; }
+  solid(x, y) { const c = this.get(x, y); return c === '#' || c === '%'; }
+  air(x, y) { return !this.solid(x, y); }
+  standHeight(x, y) { if (y >= this.h) return null; const c = this.get(x, y); if (c === '=') return y + 0.5; if (c === '-') return null; if (this.air(x, y) && (this.solid(x, y - 1) || this.get(x, y - 1) === '-')) return y; return null; }
+  node(x, y) { return this.nodes.get(y * this.w + x) || null; }
+  edges(n) {
+    const out = [];
+    if (n.ladder) for (const dy of [1, -1]) { const m = this.node(n.x, n.y + dy); if (m && m.ladder) out.push(m); }
+    for (const dir of [-1, 1]) {
+      const nx = n.x + dir; let hit = null;
+      for (const yy of [n.y, n.y - 1, n.y + 1]) { const m = this.node(nx, yy); if (m && Math.abs(m.h - n.h) <= 0.51) { hit = m; break; } }
+      if (!hit) for (const yy of [n.y + 1, n.y - 1]) { const m = this.node(nx, yy); if (m && m.floor && Math.abs(Math.abs(m.h - n.h) - 1) < 0.01 && this.air(n.x, n.y + 1)) { hit = m; break; } }
+      if (!hit && n.floor && this.air(nx, n.y) && this.get(nx, n.y) !== '=') {
+        for (let yy = n.y - 1; yy >= 0; yy--) { const m = this.node(nx, yy); if (m && m.floor) { if (n.h - m.h > 1 && n.h - m.h <= 5) hit = m; break; } if (this.solid(nx, yy)) break; }
+      }
+      if (hit) out.push(hit);
+      if (this.jumps && n.floor && !(hit && Math.abs(hit.h - n.h) <= 1)) { const j = this.jumpFrom(n, dir); if (j) out.push(j); }
+    }
+    return out;
+  }
+  jumpFrom(n, dir) {
+    for (let d = 1; d <= 4; d++) {
+      const x = n.x + dir * d;
+      if (d > 1) for (const yy of [n.y + 1, n.y, n.y - 1, n.y - 2]) { const m = this.node(x, yy); if (!m || !m.floor || m.h % 1 !== 0 || (yy > n.y && d > 3)) continue; if (yy > n.y && !this.air(n.x, n.y + 2)) continue; if (!this.air(x, yy + 1)) continue; return m; }
+      for (let yy = n.y; yy <= n.y + 2; yy++) if (!this.air(x, yy) || this.get(x, yy) === '-') return null;
+    }
+    return null;
+  }
+  reach(from) { const seen = new Set([from.key]), q = [from]; while (q.length) { const n = q.pop(); for (const m of this.edges(n)) if (!seen.has(m.key)) { seen.add(m.key); q.push(m); } } return seen; }
+}
+function runChecks() {
+  const out = [], add = (level, text, floor, x, y) => out.push({ level, text, floor, x, y });
+  const where = (i) => (P.floors.length > 1 ? 'Floor ' + (i + 1) + ': ' : '');
+  let bosses = 0, treasures = 0, mobs = 0;
+  P.floors.forEach((f, i) => {
+    const last = i === P.floors.length - 1, nav = new Nav(P.w, P.h, f.cells, P.jumps);
+    const things = [...f.things.entries()].map(([k, o]) => { const [x, y] = k.split(',').map(Number); return { x, y, o }; });
+    const starts = things.filter((q) => q.o.t === 'start'), exits = things.filter((q) => q.o.t === 'exit');
+    let reach = null;
+    if (!starts.length) add('problem', where(i) + 'There is no start. Place one where the adventurer arrives.', i);
+    else {
+      const s = starts[0]; let n = nav.node(s.x, s.y), yy = s.y;
+      while (!n && yy > 0 && nav.air(s.x, yy)) { yy--; n = nav.node(s.x, yy); }
+      if (nav.solid(s.x, s.y)) add('problem', where(i) + 'The start is inside rock.', i, s.x, s.y);
+      else if (!n) add('problem', where(i) + 'The start has nothing to stand on. Put it on a floor or a ladder.', i, s.x, s.y);
+      else reach = nav.reach(n);
+    }
+    if (!last && !exits.length) add('problem', where(i) + 'There is no way down. Place a "Way down" to lead to the next floor.', i);
+    if (last && exits.length) add('warn', where(i) + 'The last floor has a way down, but nothing is below it.', i, exits[0].x, exits[0].y);
+    if (exits.length > 1) add('warn', where(i) + 'There is more than one way down. Only the first will be used.', i, exits[1].x, exits[1].y);
+    let boss = 0, treasure = 0, floating = 0, stuck = 0, inRock = 0;
+    for (const { x, y, o } of things) {
+      const key = o.t === 'mob' ? o.kind : null, info = key ? mobInfo(key) : null;
+      if (o.t === 'mob') { mobs++; if (!info) add('problem', where(i) + 'An enemy here is not known: "' + o.kind + '".', i, x, y); if (info && info.boss) { boss++; bosses++; } }
+      if (o.t === 'treasure') { treasure++; treasures++; }
+      const c = cellAt(f, x, y); if ((c === '#' || c === '%') && o.t !== 'pit') { inRock++; add('problem', where(i) + thingName(o) + ' is inside rock.', i, x, y); continue; }
+      const needsFloor = o.t === 'mob' ? info && !info.flies : ITEMS[o.t === 'trap' ? 'trap:' + o.kind : o.t]?.ground;
+      const secret = o.t === 'secretChest';
+      if (needsFloor && o.t !== 'start' && o.t !== 'exit' && !nav.node(x, y)) { floating++; add('warn', where(i) + thingName(o) + ' has no floor under it.', i, x, y); continue; }
+      if (reach && !secret && (needsFloor || o.t === 'exit') && o.t !== 'start' && nav.node(x, y) && !reach.has(nav.node(x, y).key)) { stuck++; add(o.t === 'exit' ? 'problem' : 'warn', where(i) + (o.t === 'exit' ? 'The adventurer cannot walk from the start to the way down.' : thingName(o) + ' cannot be reached from the start.'), i, x, y); }
+    }
+    if (last && !boss) add('warn', where(i) + 'The last floor has no boss.', i);
+    if (last && !treasure) add('warn', where(i) + 'The last floor has no boss treasure.', i);
+    if (boss > 1) add('warn', where(i) + 'There is more than one boss on this floor.', i);
+    if (!last && boss) add('info', where(i) + 'A boss on a floor that is not the last. The dungeon ends at the last floor.', i);
+    if (!things.some((q) => q.o.t === 'mob')) add('info', where(i) + 'There are no enemies on this floor.', i);
+    const cracked = f.cells.includes('%'), secrets = things.some((q) => q.o.t === 'secretChest');
+    if (secrets && !cracked) add('warn', where(i) + 'There is a secret chest but no cracked wall to hide it.', i);
+    if (cracked && !secrets) add('info', where(i) + 'There is a cracked wall but no secret chest behind it.', i);
+    if (!f.cells.includes('.') && !f.cells.includes('H')) add('info', where(i) + 'This floor is solid rock so far.', i);
+  });
+  if (!mobs) add('warn', 'There are no enemies in the whole dungeon.');
+  for (const e of P.enemies) { if (!e.look.trim()) add('info', 'Enemy "' + e.name + '" has no description of how it looks.'); if (e.boss && !P.floors.some((f) => [...f.things.values()].some((o) => o.t === 'mob' && o.kind === e.id))) add('info', 'Boss "' + e.name + '" is defined but not placed.'); }
+  const problems = out.filter((q) => q.level === 'problem').length;
+  return { out, problems };
+}
+function renderIssues() {
+  const { out, problems } = runChecks(), ul = $('issues'); ul.innerHTML = '';
+  issues = out;
+  if (!out.length) { const li = document.createElement('li'); li.className = 'good'; li.textContent = 'No problems found.'; ul.appendChild(li); }
+  for (const q of out) { const li = document.createElement('li'); li.className = q.level; li.innerHTML = '<b>' + { problem: 'Problem', warn: 'Warning', info: 'Note' }[q.level] + '</b>' + esc(q.text); li.onclick = () => { cur = q.floor; if (q.x !== undefined) { sel = { floor: cur, x: q.x, y: q.y }; flash = { floor: cur, x: q.x, y: q.y }; const px = view.ox + (q.x + 0.5) * view.z, py = view.oy + (P.h - 0.5 - q.y) * view.z; if (px < 40 || px > cw - 40 || py < 40 || py > ch - 40) { view.ox += cw / 2 - px; view.oy += ch / 2 - py; } setTimeout(() => { flash = null; draw(); }, 1500); } renderTabs(); renderInspector(); draw(); }; ul.appendChild(li); }
+  $('cCheck').querySelector('h3').firstChild.textContent = problems ? `Checks (${problems} problem${problems > 1 ? 's' : ''}) ` : 'Checks ';
+}
+
+// ───────── page parts ─────────
+function renderTabs() {
+  const t = $('tabs'); t.innerHTML = '';
+  P.floors.forEach((f, i) => { const b = document.createElement('button'); b.type = 'button'; b.role = 'tab'; b.setAttribute('aria-selected', String(i === cur)); b.textContent = 'Floor ' + (i + 1) + (i === P.floors.length - 1 && P.floors.length > 1 ? ' (last)' : ''); b.onclick = () => { cur = i; sel = null; renderTabs(); renderInspector(); draw(); }; t.appendChild(b); });
+  const tools = document.createElement('div'); tools.className = 'tools';
+  for (const [txt, fn, title] of [['−', () => zoomBy(1 / 1.25), 'Zoom out'], ['+', () => zoomBy(1.25), 'Zoom in'], ['Fit', fitView, 'Fit the whole floor in view']]) { const b = document.createElement('button'); b.className = 'btn small'; b.type = 'button'; b.textContent = txt; b.title = title; b.onclick = fn; tools.appendChild(b); }
+  t.appendChild(tools);
+}
+function fillForm() {
+  $('fName').value = P.name; $('fTheme').value = P.theme; $('fW').value = P.w; $('fH').value = P.h; $('fF').value = P.floors.length; $('fLevel').value = P.level; $('fArmour').value = P.armour; $('fJumps').checked = P.jumps; $('fBlurb').value = P.blurb;
+}
+function afterChange(full) {
+  if (full) { fillForm(); buildPalette(); renderTabs(); renderEnemy(); if (!editEnemy || !enemyOf(editEnemy)) { editEnemy = null; $('cEnemy').hidden = true; } }
+  $('bUndo').disabled = !undo.length; $('bRedo').disabled = !redo.length;
+  renderInspector(); clearTimeout(afterChange.t); afterChange.t = setTimeout(renderIssues, full ? 0 : 250); draw();
+}
+$('fTheme').innerHTML = Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${esc(t.name)}</option>`).join('');
+const bindField = (id, fn) => $(id).addEventListener('change', () => { begin(); fn($(id)); end(); afterChange(true); });
+bindField('fName', (i) => { P.name = i.value.trim() || 'My dungeon'; });
+bindField('fTheme', (i) => { P.theme = i.value; });
+bindField('fLevel', (i) => { P.level = clamp(Math.round(Number(i.value)) || 1, 1, 30); });
+bindField('fArmour', (i) => { P.armour = clamp(Math.round(Number(i.value)) || 1, 1, 5); });
+bindField('fJumps', (i) => { P.jumps = i.checked; });
+bindField('fBlurb', (i) => { P.blurb = i.value; });
+$('bApply').onclick = () => {
+  begin(); const w = clamp(Math.round(Number($('fW').value)) || P.w, 10, 150), h = clamp(Math.round(Number($('fH').value)) || P.h, 8, 80), n = clamp(Math.round(Number($('fF').value)) || P.floors.length, 1, 12);
+  for (const f of P.floors) {
+    const cells = new Array(w * h).fill('#'); for (let y = 0; y < Math.min(h, P.h); y++) for (let x = 0; x < Math.min(w, P.w); x++) cells[y * w + x] = f.cells[y * P.w + x];
+    for (const k of [...f.things.keys()]) { const [x, y] = k.split(',').map(Number); if (x >= w || y >= h) f.things.delete(k); }
+    f.cells = cells;
+  }
+  P.w = w; P.h = h; while (P.floors.length < n) P.floors.push(newFloor(w, h)); P.floors.length = n; cur = clamp(cur, 0, n - 1); sel = null;
+  end(); afterChange(true); fitView(); say(`The dungeon is now ${w} wide, ${h} high and ${n} floor${n > 1 ? 's' : ''}.`);
+};
+$('bClear').onclick = () => { begin(); F().cells.fill('#'); F().things.clear(); end(); afterChange(false); say('Floor ' + (cur + 1) + ' cleared. Undo brings it back.'); };
+$('bUndo').onclick = doUndo; $('bRedo').onclick = doRedo; $('bCheck').onclick = renderIssues;
+$('bNew').onclick = () => { if (undo.length || P.floors.some((f) => f.things.size || f.cells.includes('.'))) { if ($('bNew').dataset.sure !== '1') { $('bNew').dataset.sure = '1'; $('bNew').textContent = 'Really? Press again'; setTimeout(() => { $('bNew').dataset.sure = ''; $('bNew').textContent = 'New dungeon'; }, 3000); return; } } $('bNew').dataset.sure = ''; $('bNew').textContent = 'New dungeon'; const before = snap(); P = newProject(); undo.push(before); redo = []; cur = 0; sel = null; editEnemy = null; save(); afterChange(true); fitView(); say('A new empty dungeon. Undo brings the old one back.'); };
+function slugName() { return slug(P.name); }
+$('bExport').onclick = () => { const blob = new Blob([JSON.stringify(toData(), null, 1)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = slugName() + '.dungeon.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); say('Exported ' + a.download + '. Send that file on.'); };
+$('bCopy').onclick = async () => {
+  const text = JSON.stringify(toData(), null, 1);
+  try { await navigator.clipboard.writeText(text); say('Copied the JSON (' + Math.round(text.length / 1024) + ' KB) to the clipboard.'); }
+  catch (e) { const t = $('jsonBox'); t.value = text; t.closest('details').open = true; t.select(); try { document.execCommand('copy'); say('Copied the JSON to the clipboard.'); } catch (e2) { say('Could not copy. The JSON is in the box on the right: select it and copy.', true); } }
+};
+$('bImport').onclick = () => $('file').click();
+$('file').onchange = async (ev) => { const file = ev.target.files[0]; if (!file) return; try { importText(await file.text()); say('Imported ' + file.name + '.'); } catch (e) { say('Could not import: ' + e.message, true); } ev.target.value = ''; };
+function importText(text) { const d = JSON.parse(text), before = snap(); const keepCur = cur; P = fromData(d); undo.push(before); redo = []; cur = 0; sel = null; editEnemy = null; save(); afterChange(true); fitView(); }
+$('bShowJson').onclick = () => { $('jsonBox').value = JSON.stringify(toData(), null, 1); };
+$('bLoadJson').onclick = () => { try { importText($('jsonBox').value); say('Loaded the JSON from the box.'); } catch (e) { say('Could not load: ' + e.message, true); } };
+window.addEventListener('keydown', (ev) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if (ev.key === ' ' && !typing) { spaceDown = true; cv.style.cursor = 'grab'; ev.preventDefault(); }
+  if (typing) return;
+  const k = ev.key.toLowerCase();
+  if ((ev.ctrlKey || ev.metaKey) && k === 'z') { ev.preventDefault(); ev.shiftKey ? doRedo() : doUndo(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && k === 'y') { ev.preventDefault(); doRedo(); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const modes = { b: 'pencil', r: 'rect', e: 'erase', s: 'select', h: 'pan' };
+  if (modes[k]) setMode(modes[k]);
+  else if (k === '[') { cur = Math.max(0, cur - 1); sel = null; renderTabs(); renderInspector(); draw(); }
+  else if (k === ']') { cur = Math.min(P.floors.length - 1, cur + 1); sel = null; renderTabs(); renderInspector(); draw(); }
+  else if (k === '+' || k === '=') zoomBy(1.25); else if (k === '-') zoomBy(1 / 1.25); else if (k === '0') fitView();
+  else if (k.startsWith('arrow')) { const d = 60; if (k === 'arrowleft') view.ox += d; if (k === 'arrowright') view.ox -= d; if (k === 'arrowup') view.oy += d; if (k === 'arrowdown') view.oy -= d; ev.preventDefault(); draw(); }
+});
+window.addEventListener('keyup', (ev) => { if (ev.key === ' ') { spaceDown = false; cv.style.cursor = tool.mode === 'pan' ? 'grab' : 'crosshair'; } });
+window.addEventListener('resize', resize);
+new ResizeObserver(resize).observe($('stage'));
+
+// ───────── start ─────────
+try { const s = localStorage.getItem(KEY); P = s ? fromData(JSON.parse(s)) : newProject(); } catch (e) { P = newProject(); }
+try { const t = localStorage.getItem(KEY + '.tool'); if (t) tool.item = t; } catch (e) { /* no storage */ }
+setMode('pencil'); afterChange(true); resize(); fitView(); renderInspector();
+pick(tool.item, tipFor(tool.item), labelFor(tool.item)); say('Pick something on the left, then click or drag on the map.');
+// A way in for scripts and tests: window.designer.
+window.designer = {
+  get data() { return toData(); }, load: (d) => { importText(typeof d === 'string' ? d : JSON.stringify(d)); }, text: () => JSON.stringify(toData()),
+  paint(x, y, item, erase) { begin(); applyAt(x, y, item, !!erase); end(); draw(); }, rect(x0, y0, x1, y1, item, erase) { begin(); applyRect({ x: x0, y: y0 }, { x: x1, y: y1 }, item, !!erase); end(); draw(); },
+  floor(i) { cur = i; sel = null; renderTabs(); renderInspector(); draw(); }, checks: () => runChecks().out, fit: fitView, zoom: zoomBy, undo: doUndo, redo: doRedo, newEnemy, project: () => P,
+};
+</script></body></html>
