@@ -117,7 +117,9 @@ Released as version 0.0.25.
 4. **Pre-made:** every picture, sound and behaviour for the existing creatures, the six block kinds of each theme, chests, springs, cocoons, traps, pits and glowing decor. **New:** each `enemies` entry needs a sprite (`assets/sprites/<id>.png` and `.json`, plus `_glow.png`, via `tools/make-art.js`), a `MOBS` entry, and a name in the dungeon's lists. If its `mind` is an existing behaviour nothing else is needed; a behaviour that is not in the list means new code in `src/sim/run.js`. New `gather` items and `treasure` materials need to exist in the materials the shops and quests understand.
 5. Run `npm test` and `tools/calibrate.mjs`; open the dungeon with `--solo` to see it.
 
-## Not released yet: area 3, the High Crags (all five dungeons)
+## Area 3, the High Crags (all five dungeons)
+
+Released as version 0.0.26.
 
 The user (going to sleep): "Make a 3rd area of 5 massive dungeons, using different types of stone, glass, and combinations of colours ... chasms crossed with rope bridges, long stairs going up spires ... battlements, atriums, alcoves, labyrinths, fountain areas, cathedrals with stained glass windows, gaudi-style caves, swamps ... high level ... truly beautiful and epic and use a critic."
 
@@ -165,7 +167,7 @@ Area three is the High Crags: a third island past the Painted Hills, with five h
 * Gaudi caves have organic pillars, benches and tiles, but their walls are the usual courses of brick; a curved wall treatment in world.js would finish them.
 * Build time of a big floor's baked lighting (a few seconds); if more rooms are added per floor, consider baking by region.
 
-## Not released yet: tiers of gear, quests, a bigger town
+## Tiers of gear, quests, a bigger town
 
 Built on the night of 8 December 2026. Released as version 0.0.6.
 
@@ -284,7 +286,9 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
-## Not released yet: decorations inside dungeons
+## Decorations inside dungeons
+
+Released as version 0.0.26.
 
 The user: "Can the decorations go inside the dungeons too?", then "I wanted to see the flowers in the dungeons", "big gardens and flowers everywhere", and "flowers all over a wall, make that a thing, a flower lattice".
 
