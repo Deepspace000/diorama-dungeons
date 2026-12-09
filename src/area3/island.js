@@ -14,7 +14,7 @@ const MEADOW = tone('#a8c8a0'), EARTH = tone('#e8dcc8');
 export const SPOTS = {
   12: { x: 39, z: Z0 + 41, rx: 7.2, rz: 4.4, high: 8, theme: 'marble', ground: '#e4e0f0', glow: '#ffd8a0', tint: [1, 1, 1] },
   13: { x: 11, z: Z0 + 28, rx: 5.6, rz: 3.6, high: 5.6, theme: 'peach', ground: '#f0c8a0', glow: '#ff9ac0', tint: [1.05, 0.95, 0.85] },
-  14: { x: 68, z: Z0 + 28, rx: 5.0, rz: 3.4, high: 7.4, theme: 'lilac', ground: '#a898c0', glow: '#c49aff', tint: [0.6, 0.55, 0.72] },
+  14: { x: 68, z: Z0 + 28, rx: 5.0, rz: 3.4, high: 7.4, theme: 'obsidian', ground: '#a898c0', glow: '#ffc050', tint: [0.9, 0.85, 1.0] },
   15: { x: 17, z: Z0 + 46, rx: 5.4, rz: 3.4, high: 6.4, theme: 'cistern', ground: '#90d0c0', glow: '#3af0e0', tint: [0.8, 1.05, 0.95] },
   16: { x: 62, z: Z0 + 46, rx: 5.6, rz: 3.6, high: 7.0, theme: 'rose', ground: '#e0a0a8', glow: '#ff6a7a', tint: [1.1, 0.8, 0.82] },
 };
