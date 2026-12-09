@@ -29,7 +29,7 @@ export function buildHills({ Bricks, through, road, group, halo, flies, sheetOfW
   // ── the ways: over the bridge, up the middle to a crossing, then out to each mouth from the south ──
   const spine = through([gate, [MID, 77.5], hub], 301, 1.6), bridge = [[MID, 49.5], [MID, 52.5], [MID, 55.5], [MID, 58.5], [MID, 61]];
   const mouth = (f) => [[f.x + 0.5, f.z + 6.5], [f.x + 0.5, f.z + 2.6]], join = { 6: 0.55, 7: 0.55 };
-  const ways = {}, trails = [spine];
+  const north = through([hub, [MID, 108.5], [MID, 121.4]], 777, 1.2), ways = {}, trails = [spine, north];           // the way on to the High Crags (src/area3/island.js)
   for (const f of FIELD) {
     const cut = join[f.dungeon] ? Math.round(spine.length * join[f.dungeon]) : spine.length - 1, start = spine[cut];
     const bend = f.dungeon === 8 ? [[18.5, 93.5]] : f.dungeon === 9 ? [[60.5, 93.5]] : f.dungeon > 9 ? [[MID + Math.sign(f.x - MID) * 5, 106.5]] : [];
@@ -189,10 +189,11 @@ export function buildHills({ Bricks, through, road, group, halo, flies, sheetOfW
 
   const kiln = FIELD[3];
   return {
-    ways, lightAt: (...a) => B.lightAt(...a), secrets, folk: { celeste: [hub[0] - 2.2, hub[1] + 2.4], rusk: [MID + 2.4, Z0 + 4.5] }, centre: new THREE.Vector3(X0 + W / 2 + 1.5, 0, Z0 + D / 2 + 2), edge: 54, far: Z0 + D, chimney: new THREE.Vector3(kiln.x + 2.4, stoneAt(kiln.x + 2, kiln.z - 1)[1] + 3.8, kiln.z - 0.6),
+    northWay: [...road, ...bridge, ...spine, ...north.slice(1)], ways, lightAt: (...a) => B.lightAt(...a), secrets, folk: { celeste: [hub[0] - 2.2, hub[1] + 2.4], rusk: [MID + 2.4, Z0 + 4.5] }, centre: new THREE.Vector3(X0 + W / 2 + 1.5, 0, Z0 + D / 2 + 2), edge: 54, far: Z0 + D, chimney: new THREE.Vector3(kiln.x + 2.4, stoneAt(kiln.x + 2, kiln.z - 1)[1] + 3.8, kiln.z - 0.6),
     stroll: [...road, ...bridge.slice(0, 2), [MID + 1.2, 56.4]],
     sites: [
       ...secrets.map((s) => ({ id: 'secret:' + s.id, secret: s.id, area: 2, at: new THREE.Vector3(s.x, 1.2, s.z), reach: 4.4 })),
+      { id: 'roadnorth', name: 'The bridge to the High Crags', area: 2, at: new THREE.Vector3(MID, 0.6, Z0 + D - 2), reach: 1.7 },
       { id: 'roadback', name: 'The road to town', area: 2, at: new THREE.Vector3(MID, 0.6, Z0 + 1.6), reach: 1.7 },
       ...FIELD.map((f) => ({ id: 'cave' + f.dungeon, name: f.name, area: 2, at: new THREE.Vector3(f.x + 0.5, 1.6, f.z + 2.2), reach: 2.4, level: f.level, dungeon: f.dungeon })),
     ],

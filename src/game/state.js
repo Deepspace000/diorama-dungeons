@@ -183,7 +183,7 @@ export const shopsOpen = (built) => Object.keys(SHOPS).filter((id) => built[id])
 export const runOptions = (rec) => ({ repeat: rec.repeat, mates: rec.mates || [], hard: rec.hard || 0, quests: rec.quests || [], goats: rec.goats || [] });
 // The hardest setting a dungeon can be gone into on: one above the hardest it has been beaten on.
 // The harder settings wait until every dungeon has been settled at least once (pass the game to check that).
-export const allSettledOnce = (game) => Object.keys(DUNGEONS).every((id) => ((game && game.pop) || {})[id]?.once);
+export const allSettledOnce = (game) => Object.values(DUNGEONS).filter((d) => (d.area || 1) < 3).map((d) => d.id).every((id) => ((game && game.pop) || {})[id]?.once);
 export const hardestOpen = (clear, game) => (clear && clear.count && (!game || allSettledOnce(game)) ? Math.min(HARD.length - 1, (clear.hard || 0) + 1) : 0);
 export function levelName(id) { return DUNGEONS[id] ? DUNGEONS[id].name : 'somewhere'; }
 // Several returns boiled down to one line per adventurer, for the "while you were away" notice.
