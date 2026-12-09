@@ -2,7 +2,7 @@
 // away, the shop, packs, what adventurers learn, morale, and what they do after a bad run.
 //   node tools/game-test.mjs
 import fs from 'node:fs';
-import { againWhy, startOver, Game, AWAY_CAP, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
+import { againWhy, startOver, Game, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
 import { SKILLS, gearOf, KIT } from '../src/sim/gear.js';
@@ -66,6 +66,11 @@ check('a run finishes while the game is closed', later.advance(sec(1500 + 3600))
 g.advance(sec(1800)); g.send(second.id, 1, sec(1800)); g.advance(sec(1801));
 const longGone = new Game(JSON.parse(JSON.stringify(g)), sec(1801 + AWAY_CAP + 5000));
 check('time away is capped', Math.abs((sec(1801 + AWAY_CAP + 5000) - longGone.runs[0].startedAt) / 1000 - (AWAY_CAP + 1)) < 2);
+{ // a run that ends while the game is closed brings home half its gold
+  const q = new Game(null, T0), w = q.addHero('Moss'); q.send(w.id, 1, T0); const kept = JSON.stringify(q);
+  let open = null; for (let t = T0; t < T0 + 900000 && !open; t += 1000) open = q.advance(t)[0] || null;
+  const shut = new Game(JSON.parse(kept), open.at + 600000), back = shut.advance(open.at + 600000)[0], note = summarise([back])[0];
+  check('a run that ends while the game is closed brings home half the gold', open.gold > 10 && !open.halfPay && back.gold === Math.floor(open.gold * AWAY_PAY) && back.halfPay && note.halfPay && shut.gold === back.gold && !('closed' in JSON.parse(JSON.stringify(shut))), `${open.gold} watched, ${back && back.gold} closed`); }
 
 // ── a save from the first build ──
 const old = new Game({ name: 'Pip', level: 2, xp: 37, gold: 225, gems: 1, materials: { glowcap: 6 }, runs: 2, clears: { 1: { letter: 'A', total: 86, time: 69 } }, nudges: false }, T0);
