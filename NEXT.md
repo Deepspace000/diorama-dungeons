@@ -201,6 +201,10 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 
 `partyBoxes` in `src/hud.js`. In a narrow window the boxes lose the experience numbers so that five still fit. The pack and the boss's bar sit above them.
 
+## Version 0.0.15: light, colour and glow
+
+`src/look.js`. Three sliders, 0 to 10, where 5 is how the dungeons were made to look. Under Settings the town behind the panel shows the change; the **Light** button in a dungeon shows it on the dungeon itself. The town is not affected while playing.
+
 ## What was checked, and what was not
 
 **Checked by the tests** (`npm test`, all passing): gold is not in the pot until the walk is over, also while the game is closed; score and newcomers; each new skill does something; five and no more; letting someone go; a party shares one run, replays identically, shares experience and gold; two get through where one cannot; someone who drops out comes home as if carried; no line of dialogue repeats before its pool is used up.
