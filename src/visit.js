@@ -65,7 +65,11 @@ function allocate(houses) {                      // the first floors fill first;
   for (let f = 0; f < out.length && left > 0; f++) { out[f] = Math.min(PER_FLOOR, spotsByFloor[f].length, left); left -= out[f]; }
   return out;
 }
+const decorOfGame = () => (params.has('decor') ? Number(params.get('decor')) : game && game.decor ? Number(game.decor[levelId] || 0) : 0);
+let decorN = clamp(decorOfGame(), 0, 7);
 let plan = allocate(live.houses), floorNow = params.has('floor') ? clamp(Number(params.get('floor')), 0, level.floors.length - 1) : Math.max(0, plan.findIndex((n) => n > 0));
+const busiestFloor = () => { let best = -1, f = 0; plan.forEach((n, i) => { if (n > best) { best = n; f = i; } }); return best > 0 ? f : -1; };
+const dressed = () => params.has('houses') || !game || popOf(game, levelId, game.now || Date.now()).settled;      // flowers grow only while the dungeon is settled
 const peopleOn = (f) => { let n = 0; for (let h = plan.slice(0, f).reduce((a, b) => a + b, 0), k = 0; k < plan[f]; k++) n += familyOf(levelId, h + k); return n; };
 
 // ── the scenery, one floor at a time ──
@@ -79,8 +83,8 @@ function showFloor(f) {
   for (const v of folk) { people.remove(v.sprite.group, v.shadow); } if (goat) people.remove(goat.sprite.group, goat.shadow);
   folk = []; goat = null;
   const first = plan.slice(0, f).reduce((a, b) => a + b, 0), here = plan[f] > 0 ? spotsByFloor[f] : [];
-  world = buildWorld(Object.create(level.floors[f], { traps: { value: [] }, calm: { value: true } }), { seed: level.id * 100 + f, daylight: f === 0, theme: level.theme, village: here.length ? villageFor(spotsByFloor[f], plan[f], levelId, f, level.theme) : null });
-  village = world.village ? { info: world.village } : null;
+  world = buildWorld(Object.create(level.floors[f], { traps: { value: [] }, calm: { value: true } }), { seed: level.id * 100 + f, daylight: f === 0, theme: level.theme, village: villageFor(here, plan[f], levelId, f, level.theme, { floor: level.floors[f], N: decorN, busy: f === busiestFloor(), dress: dressed() }) });
+  village = world.village && world.village.houses.length ? { info: world.village } : null;
   scene.add(world.group);
   floorNow = f; floorBuilt = f; builtWith = plan.join(',');
   if (village) village.info.houses.forEach((h, i) => {                         // the family of each house
@@ -102,7 +106,9 @@ function showFloor(f) {
   const lead = hs.length ? hs.map((h, i) => ({ h, i, n: hs.filter((o) => near(h, o)).length })).sort((p, q) => q.n - p.n || p.i - q.i)[Math.min(hs.length - 1, Number(params.get('focus') || 0))].h : null;
   const group = lead ? hs.filter((o) => near(lead, o)) : [], lo = group.length ? Math.min(...group.map((o) => o.x - o.w / 2)) : 0, hi = group.length ? Math.max(...group.map((o) => o.x + o.w / 2)) : 0;
   fitW = group.length ? hi - lo : 0;
-  const at = lead ? (lo + hi) / 2 : world.centre.x, atY = lead ? lead.y + 1.3 : world.centre.y;
+  const fo = params.has("atx") ? { x: Number(params.get("atx")), y: Number(params.get("aty")), w: Number(params.get("atw") || 9) } : world.village && world.village.focus;      // atx, aty, atw: look at a place, for pictures
+  if (!lead && fo) fitW = Math.min(fo.w, 9);
+  const at = lead ? (lo + hi) / 2 : fo ? fo.x : world.centre.x, atY = lead ? lead.y + 1.3 : fo ? fo.y + 1.3 : world.centre.y;
   cam.x = at; cam.y = atY; cam.toX = at; cam.toY = atY;
 }
 const cam = { x: 0, y: 0, toX: 0, toY: 0 };
@@ -190,7 +196,7 @@ window.addEventListener('keydown', (e) => {
 });
 function resize() { const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); lens.setSize(); hud.resize(w, h); }
 window.addEventListener('resize', resize); resize();
-if (desk) desk.onChange((s) => { game = s; useWords(s.settings); if (!params.has('houses')) { const was = live.houses; live = counts(); if (live.houses !== was) { plan = allocate(live.houses); showFloor(clamp(floorNow, 0, level.floors.length - 1)); } } });
+if (desk) desk.onChange((s) => { game = s; useWords(s.settings); const dn = clamp(decorOfGame(), 0, 7); if (dn !== decorN) { decorN = dn; showFloor(clamp(floorNow, 0, level.floors.length - 1)); } if (!params.has('houses')) { const was = live.houses; live = counts(); if (live.houses !== was) { plan = allocate(live.houses); showFloor(clamp(floorNow, 0, level.floors.length - 1)); } } });
 if (desk) desk.onChange((s) => { if (!hud.sliding) { const l = lookOf(s.settings); if (JSON.stringify(l) !== JSON.stringify(look)) { look = l; applyLook(renderer, lens, EXPOSURE, look); } } });
 
 progress(90); await painted();

@@ -14,7 +14,7 @@ const hex = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const lift = (t, k) => t.map((c) => c + (1 - c) * k), shade = (t, k) => t.map((c) => c * k), mix = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k);
 
 // bloom: three colours that sit well on the ground; accent: one that stands out; ground: roughly the ground colour, for the bed edging
-const PALETTE = {
+export const PALETTE = {
   1: { bloom: ['#bff8ee', '#7cf0d0', '#ffd6a0'], accent: '#ff8a70', ground: '#3d7d6a' },       // Glowcap Hollow
   2: { bloom: ['#fff0c8', '#ffe27a', '#ffb4c8'], accent: '#5ad0c8', ground: '#4a8a3a' },       // Mossback Burrow
   3: { bloom: ['#e8d8ff', '#ff9ac0', '#fff0c8'], accent: '#ffd23c', ground: '#4a8a3a' },       // Dusk Depths

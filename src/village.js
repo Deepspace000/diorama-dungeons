@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { Bricks } from './town.js';
 import { rng } from './sim/rng.js';
 import { tone } from './country.js';
+import { dressInside } from './inside.js';
 
 // Cool dungeons (teal, violet) get warm roofs and warm walls; warm ones (peach, rose, amber) get cool roofs and pale walls, so a house never melts into its stone
 const COOL = new Set(['cistern', 'lilac', 'glowcap', 'web', 'spore']);
@@ -55,11 +56,12 @@ export function findSpots(floor, dungeonId, floorIndex) {
 }
 
 // Build a village on the given spots (from findSpots). people: how many live in each house, for the number of windows lit.
-export const villageFor = (spots, count, dungeonId, floorIndex, theme) => (taken) => {      // what src/world.js asks for: houses that leave the dungeon's own furnishings alone
+export const villageFor = (spots, count, dungeonId, floorIndex, theme, extra = {}) => (taken) => {      // what src/world.js asks for: houses that leave the dungeon's own furnishings alone
   const free = spots.filter((s) => !taken.some(([tx, ty]) => Math.abs(ty - s.y) < 1.5 && Math.abs(tx + 0.5 - s.x) < 2.4));
-  return makeVillage(free.slice(0, count), dungeonId, floorIndex, theme);
+  return makeVillage(free.slice(0, count), dungeonId, floorIndex, theme, { ...extra, taken });
 };
-export function makeVillage(spots, dungeonId, floorIndex, theme) {
+export function makeVillage(spots, dungeonId, floorIndex, theme, extra = {}) {
+  const N = extra.N || 0;
   const cool = COOL.has(theme), ROOFS = cool ? WARM_ROOFS : COOL_ROOFS, WALLS = cool ? WARM_WALLS : COOL_WALLS;
   const R = rng(dungeonId * 977 + floorIndex * 31 + 11), B = new Bricks(R), glass = [], lights = [], halos = [], info = { houses: [], chimneys: [], runs: [] };
   const put = (m, x, y, z, w, h, d, op) => B.add(m, x, y, z, w, h, d, op);
@@ -95,6 +97,17 @@ export function makeVillage(spots, dungeonId, floorIndex, theme) {
       if (i < 2) { put(WOOD, wx, wy - 0.32, zf + 0.09, 0.6, 0.15, 0.15, flat); for (let k = 0; k < 4; k++) bloom(wx - 0.21 + k * 0.14, wy - 0.24, zf + 0.09, 0.7); }
     });
     lamp('#ffb060', winX, y0 + 0.1 + wh * 0.6, zf + 0.9, 1.4, 4.4, 1.2);
+    if (N >= 2) {                                                              // decoration 2: hanging baskets under the eaves, and fuller window boxes
+      const pal = BLOOM, pick = () => pal[Math.floor(R() * pal.length)];
+      for (const bx of [x0 + 0.2, x0 + w - 0.2]) {
+        put(DARK, bx, top - 0.04, zf + 0.15, 0.06, 0.06, 0.3, o); put(DARK, bx, top - 0.2, zf + 0.3, 0.025, 0.3, 0.025, flat); put(DARK, bx + 0.12, top - 0.2, zf + 0.3, 0.025, 0.3, 0.025, flat); put(DARK, bx - 0.12, top - 0.2, zf + 0.3, 0.025, 0.3, 0.025, flat);
+        put(WOOD, bx, top - 0.42, zf + 0.3, 0.34, 0.14, 0.3, flat); put('leaves_pale', bx, top - 0.3, zf + 0.3, 0.32, 0.1, 0.28, { plain: true, tint: dim(GREEN, R, 0.8) });
+        const c1 = pick(); for (let k = 0; k < 5; k++) put('leaves_pale', bx - 0.12 + (k % 3) * 0.12, top - 0.22 + (k >> 1) * 0.03, zf + 0.22 + (k % 2) * 0.1, 0.13, 0.11, 0.13, { plain: false, bevel: 0.03, gap: 0.005, tint: dim(R() < 0.7 ? c1 : pick(), R, 0.95).map((v) => v * 1.15) });
+        for (const sx of [-0.12, 0, 0.12]) { const len = 0.2 + R() * 0.3; put('leaves_pale', bx + sx, top - 0.5 - len / 2, zf + 0.42, 0.05, len, 0.05, { plain: true, tint: dim(GREEN, R, 0.8) }); put('leaves_pale', bx + sx, top - 0.5 - len, zf + 0.42, 0.1, 0.09, 0.1, { bevel: 0.03, gap: 0.005, tint: c1.map((v) => v * 1.15) }); }
+      }
+      for (const [wx, wy] of windows.slice(0, 2)) for (let k = 0; k < 5; k++) { const len = 0.12 + R() * 0.16, tx2 = wx - 0.24 + k * 0.12; put('leaves_pale', tx2, wy - 0.4 - len / 2, zf + 0.17, 0.05, len, 0.05, { plain: true, tint: dim(GREEN, R, 0.8) }); if (k % 2) put('leaves_pale', tx2, wy - 0.4 - len, zf + 0.17, 0.09, 0.08, 0.09, { bevel: 0.03, gap: 0.005, tint: pick().map((v) => v * 1.15) }); }
+      if (kind === 1) { const [wx, wy] = windows[2]; put(WOOD, wx, wy - 0.32, zf + 0.09, 0.6, 0.15, 0.15, flat); for (let k = 0; k < 4; k++) bloom(wx - 0.21 + k * 0.14, wy - 0.24, zf + 0.09, 0.7); }
+    }
     // a lantern post by the door, and a tub of flowers on the other side of it
     const lx = doorX + (side < 0 ? 0.62 : -0.62) * (kind === 1 ? 0.9 : 1), tx = doorX - (side < 0 ? 0.62 : -0.62) * (kind === 1 ? 0.9 : 1);
     if (lx > s.a + 0.3 && lx < s.b - 0.3) {
@@ -138,5 +151,6 @@ export function makeVillage(spots, dungeonId, floorIndex, theme) {
     }
   }
   for (const r of new Map(spots.map((s) => [s.y * 1000 + s.a, s])).values()) info.runs.push({ y: r.y, a: r.a + 0.4, b: r.b - 0.4 });
+  if (extra.floor && extra.dress !== false) info.focus = dressInside({ put, lamp, glass, light: (col, x, y, z, power, range) => lights.push({ color: col, x, y, z, power, range }), floor: extra.floor, dungeonId, floorIndex, theme, houses: info.houses, taken: extra.taken || [], N, busy: !!extra.busy });
   return { bricks: B, glass, lights, halos, info };
 }

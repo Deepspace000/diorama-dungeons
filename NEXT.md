@@ -236,6 +236,20 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
+## Not released yet: decorations inside dungeons
+
+The user: "Can the decorations go inside the dungeons too?", then "I wanted to see the flowers in the dungeons", "big gardens and flowers everywhere", and "flowers all over a wall, make that a thing, a flower lattice".
+
+- Same seven purchases, no new prices or score. `src/inside.js` (`dressInside`) is called at the end of `makeVillage` in `src/village.js` and merges everything into the floor's Bricks, so it is lit by the dungeon's own light. Houses' own baskets and window boxes (decoration 2) are in the house loop of `makeVillage`.
+- Always, once a dungeon is settled (decoration 0): carpets of flowers in colour drifts along every floor (a strip at z 0.38 to 0.95 is left bare for the villagers), vines up walls, down ledges and from ceilings, a few small lights tinted like the drifts, and one flower lattice per floor. Palette is `PALETTE` in `src/dressing.js` (now exported) plus warm accents.
+- 1 gardens: big stone-edged gardens filling the gaps between houses (tall sunflowers, foxgloves, roses, a path, a rose trellis) and vegetable patches. 2 baskets: hanging baskets, fuller window boxes, more lattices. 3 clipped bushes: hedges round the gardens and along the walkways, topiary in pots. 4 benches and lamps: benches and iron street lamps (small warm lights, added to the dungeon's glow). 5 fountain: on the floor with most houses. 6 statue: paintings, tapestries, a statue on a plinth. 7 arch: iron gates at ladders and floor ends, a flowering stone archway.
+- Flower lattices (back wall, z -1.34, flush, never near ladders): diamond wood with roses, square lattice with wisteria chains, iron scroll with ivy and stars, living wall, arched doorway or window, fan trellis. Count per floor is 1 or 2 plus one for every two decorations. `?lat=<0..5>` forces a kind (testing).
+- Rules: nothing stands in front of z 0.3 but flat flowers; ladders and houses are never covered; the dungeon's own plants and crystals are respected (`back` and `front` sets in `dressInside`).
+- Visit view: `src/visit.js` reads `game.decor[dungeon]` (already in the state from `main.js` and `src/webdesk.js`), re-dresses the floor when it changes. Standalone: `visit.html?dungeon=3&houses=5&decor=7`; also `floor=`, `zoom=`, `atx=&aty=&atw=` (look at a place), `lat=`. Flowers only grow while the dungeon is settled.
+- The dungeon card says in plain words what each decoration adds inside (`inside:` in `src/game/decor.js`).
+- Tests: `tools/game-test.mjs` runs `dressInside` over five dungeons (flowers on every floor, each decoration adds pieces, no bad numbers, lamps start at decoration 4).
+- Pictures need a long wait (`--shot-delay=18000`). The page logs `INSIDE ...` lines (runs, bricks, lattice places) to the console.
+
 ## Decorations for settled dungeons (step 4 of 4, the decorating part)
 
 Released as version 0.0.25.

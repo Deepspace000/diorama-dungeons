@@ -3,6 +3,7 @@
 //   node tools/game-test.mjs
 import fs from 'node:fs';
 import { DECOR, DEAR, decorPrice, decorOf, DECOR_SCORE } from '../src/game/decor.js';
+import { dressInside } from '../src/inside.js';
 import { villagersOf, houseCap, VILLAGE } from '../src/game/villagers.js';
 import { againWhy, startOver, Game, popOf, pelletOf, CREEP, hardestOpen, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS, PLOTS, HUNT } from '../src/game/buildings.js';
@@ -556,6 +557,15 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   const d = new Game(null, T0); d.gold = 10_000_000; d.built = { tavern: true, smithy: true };
   const settle = (id, at) => { d.pop[id] = { n: 0, at, settled: true, once: true }; };
   const base = d.score(T0), days = Object.keys(DUNGEONS).reduce((t, id) => t + DECOR.reduce((a, _, n) => a + decorPrice(id, n), 0), 0) / 40000;
+  check('each decoration says plainly what it adds inside the dungeon', DECOR.every((x) => typeof x.inside === 'string' && x.inside.length > 20 && x.inside.endsWith('.')));
+  {                                                       // the inside of a settled dungeon (src/inside.js): flowers on every floor, more with each decoration, nothing broken
+    const made = (id, fi, N, houses = []) => { let n = 0, bad = 0, lamps = 0; const put = (m, x, y, z, w, h, dd, o) => { n++; if (![x, y, z, w, h, dd].every(Number.isFinite) || (o && o.tint && !o.tint.every(Number.isFinite))) bad++; }; dressInside({ put, lamp: () => lamps++, light: () => {}, glass: [], floor: getLevel(id).floors[fi], dungeonId: id, floorIndex: fi, theme: getLevel(id).theme, houses, taken: [], N, busy: fi === 0 }); return { n, bad, lamps }; };
+    let every = true, grows = true, clean = true;
+    for (const id of [1, 3, 6, 9, 11]) for (let fi = 0; fi < getLevel(id).floors.length; fi++) { const a = made(id, fi, 0), b = made(id, fi, 7); every = every && a.n > 0; grows = grows && b.n > a.n; clean = clean && !a.bad && !b.bad; }
+    check('flowers grow on every floor of a settled dungeon, with no decorations bought', every);
+    check('each decoration adds pieces inside, and none has a broken number', grows && clean);
+    check('street lamps come with the fourth decoration, not before', made(3, 0, 3).lamps === 0 && made(3, 0, 4).lamps > 0);
+  }
   check('a dungeon that is not settled cannot be decorated', !d.act('decorate', [1], T0) && !(d.decor || {})[1]);
   settle(1, T0); settle(11, T0);
   check('there are seven, bought in order, each dearer than the last', DECOR.length === 7 && DECOR.every((x, n) => !n || x.cost > DECOR[n - 1].cost) && DECOR.every((x, n) => decorPrice(1, n) >= x.cost - 25));

@@ -1007,9 +1007,10 @@ class TownHud extends Hud {
       const D = decorOf(s, site.dungeon, pop.settled);
       if (pop.settled) {
         lines.push(['Decorations'], ...wrapText(D.n ? `${D.n} of ${DECOR.length} placed, adding ${D.score} to the town score: ${D.placed.map((d) => d.name.toLowerCase()).join(', ')}.` : 'None yet. Settled dungeons can be dressed with flowers and gardens, and each one adds to the town score.', w - 20));
+        lines.push(...wrapText(`Flowers grow all through a settled dungeon. ${D.placed.length ? 'Inside, the decorations add: ' + D.placed.map((d) => d.inside).join(' ') : 'Each decoration below also dresses the inside, which you can see with Visit.'}`, w - 20));
         if (!D.next) lines.push('Fully decorated. Nothing more to buy here.');
-        else if (s.gold >= D.price) { lines.push(...wrapText(`Next: ${D.next.name}. ${D.next.blurb} Score +${D.next.score}, ${D.price} gold.`, w - 20)); buttons.push([`decorate:${site.dungeon}`, `Buy ${D.next.name.toLowerCase()} (${D.price})`]); }
-        else lines.push(...wrapText(`Next: ${D.next.name}. ${D.next.blurb} Score +${D.next.score}, ${D.price} gold. ${D.price - s.gold} more gold needed.`, w - 20));
+        else if (s.gold >= D.price) { lines.push(...wrapText(`Next: ${D.next.name}. ${D.next.blurb} Inside: ${D.next.inside} Score +${D.next.score}, ${D.price} gold.`, w - 20)); buttons.push([`decorate:${site.dungeon}`, `Buy ${D.next.name.toLowerCase()} (${D.price})`]); }
+        else lines.push(...wrapText(`Next: ${D.next.name}. ${D.next.blurb} Inside: ${D.next.inside} Score +${D.next.score}, ${D.price} gold. ${D.price - s.gold} more gold needed.`, w - 20));
       } else if (D.n) lines.push(...wrapText(`${D.n} decorations are put away while monsters hold the place. They count for nothing until it is settled again.`, w - 20));
       const bare = crew.map(fitted), on = crew.length ? wrapText(`${TIERS[want].name} armour worn: ${crew.map((h, i) => `${h.name} ${bare[i]} of 4`).join(', ')}.`, w - 20) : [], tint = Math.min(...bare) >= 4 ? '#3d7a3a' : Math.max(...bare) > 0 ? '#b8741a' : '#a8322a';
       if (who) after.push(...on.map((t) => [t, tint])); else lines.push(...on);

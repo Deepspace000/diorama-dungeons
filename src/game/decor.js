@@ -5,13 +5,13 @@
 import { DUNGEONS } from '../levels.js';
 
 export const DECOR = [
-  { id: 'beds', name: 'Flower beds', cost: 300, score: 1, blurb: 'Two raised beds of flowers either side of the way in.' },
-  { id: 'baskets', name: 'Hanging baskets', cost: 800, score: 1, blurb: 'Baskets of blooms hung from the doorway.' },
-  { id: 'topiary', name: 'Clipped bushes', cost: 2000, score: 2, blurb: 'Round bushes in stone pots, trimmed by a patient gardener.' },
-  { id: 'benches', name: 'Benches and lamps', cost: 4500, score: 2, blurb: 'Two benches to sit on and lamps to light them.' },
-  { id: 'fountain', name: 'A fountain', cost: 9000, score: 3, blurb: 'A stone fountain on the lawn, always running.' },
-  { id: 'statue', name: 'A statue', cost: 18000, score: 4, blurb: 'A stone statue of a brave adventurer on a plinth.' },
-  { id: 'arch', name: 'A flower arch', cost: 36000, score: 5, blurb: 'A great arch of leaves and blooms over the path, with lanterns.' },
+  { id: 'beds', name: 'Flower beds', cost: 300, score: 1, blurb: 'Two raised beds of flowers either side of the way in.', inside: 'Big gardens between the houses: stone-edged beds of flowers, tall flowers, a path through each, a rose trellis, and vegetable patches.' },
+  { id: 'baskets', name: 'Hanging baskets', cost: 800, score: 1, blurb: 'Baskets of blooms hung from the doorway.', inside: 'Hanging baskets on the houses, fuller window boxes, and more flower lattices on the walls.' },
+  { id: 'topiary', name: 'Clipped bushes', cost: 2000, score: 2, blurb: 'Round bushes in stone pots, trimmed by a patient gardener.', inside: 'Trimmed hedges round the gardens and along the walkways, and round bushes in stone pots.' },
+  { id: 'benches', name: 'Benches and lamps', cost: 4500, score: 2, blurb: 'Two benches to sit on and lamps to light them.', inside: 'Benches and decorative iron street lamps along the walkways. Their warm light is added to the dungeon\'s own glow.' },
+  { id: 'fountain', name: 'A fountain', cost: 9000, score: 3, blurb: 'A stone fountain on the lawn, always running.', inside: 'A stone fountain on the floor with the most houses.' },
+  { id: 'statue', name: 'A statue', cost: 18000, score: 4, blurb: 'A stone statue of a brave adventurer on a plinth.', inside: 'Framed paintings and tapestries on the walls, and a small statue on a plinth.' },
+  { id: 'arch', name: 'A flower arch', cost: 36000, score: 5, blurb: 'A great arch of leaves and blooms over the path, with lanterns.', inside: 'Wrought iron gates at the ladders and floor ends, and a flowering stone archway over the walkway.' },
 ];
 export const DECOR_SCORE = DECOR.reduce((n, d) => n + d.score, 0);
 export const DEAR = (dungeon) => 1 + 0.2 * (Math.max(1, Number(dungeon)) - 1);      // the first dungeon is cheapest; the eleventh costs three times as much
