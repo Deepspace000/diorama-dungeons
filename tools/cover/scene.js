@@ -237,7 +237,7 @@ PLAN.G = () => {
   return {
     W, H, level, seed: LV.id * 100 + 4, theme: LV.theme, daylight: false, start: { x: o + 40, y: 7 }, view: { cx: o + 36.5 + Number(Q.get('bx') || 0), yBottom: 5.2 + Number(Q.get('by') || 0), viewH: Number(Q.get('vh') || 49.5) }, bloom: BLOOM.dusk, fs: 1.6, hs: 3.8, glow: Number(Q.get('lg') || 0.42),
     washes: [0x8a7c78, 0x7a7088, 0x6c6488, 0x646c8c], ambient: 0x2c2834,
-    fountain: { x: o + 53.5, y: 21 }, foe: { id: Q.get('foe') || 'bossGargoyle', x: o + 65.8, y: 7, s: Number(Q.get('fsz') || 1.05) },
+    fountain: { x: o + 53.5, y: 21 }, foe: { id: Q.get('foe') || 'bossGargoyle', x: o + Number(Q.get('fx') || 64.6), y: 7, s: Number(Q.get('fsz') || 0.95) },
     dim: [{ x0: o + 12, y0: 34, x1: o + 60, y1: 51, o: 0.9, c: 0x04030c }],
     raised: [L1, L2], gemSet: sets.map((k) => GEM[k].map((v) => v * Number(Q.get('gk') || 0.56))), stoneTex: 'marble_rock',
     lines: [L1, L2], troughs: [{ x0: L2.x0 - 1.0, x1: L2.x1 + 2.0, y: 33.2 }, { x0: L1.x0 - 1.0, x1: L1.x1 + 2.0, y: 42.2 }], vineBase: [34, 43],
@@ -251,7 +251,7 @@ PLAN.G = () => {
       { c: 0xfff0e0, p: [o + 36.5, 43, 30], i: Number(Q.get('fill') || 40) },                                                  // a little fill, so the faces read
       { c: 0xff5ca8, p: [o + 6, 10, 5], i: 150 }, { c: 0x3ad0c8, p: [o + 28, 9, 5], i: 130 }, { c: 0xffa040, p: [o + 16, 18, 5], i: 150 }, { c: 0x9a6cff, p: [o + 30, 26, 5], i: 110 },      // the hall
       { c: 0x49c8ff, p: [o + 53.5, 25.5, 3.5], i: 90 }, { c: 0xff7ac0, p: [o + 42, 23, 4], i: 90 }, { c: 0xffb050, p: [o + 66, 23, 4], i: 100 },                                              // the fountain court
-      { c: 0x7a6cff, p: [o + 40, 13, 5], i: 90 }, { c: 0xff5a4a, p: [o + 66, 10, 4], i: 120 },                                                                                         // the rampart: moonlight, and red on the foe
+      { c: 0x7a6cff, p: [o + 40, 13, 5], i: 90 }, { c: 0xff5a4a, p: [o + 64.6, 10, 4], i: 120 },                                                                                         // the rampart: moonlight, and red on the foe
     ],
   };
 };

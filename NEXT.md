@@ -2,6 +2,16 @@
 
 Written 8 December 2026, when work was paused. Read this first when picking the game up again, and keep it current.
 
+
+## The cover and the title page (0.0.29)
+
+Released as version 0.0.29.
+
+* The cover is a real scene: the fifth floor of the Glass Cathedral with the name built out of gem-coloured blocks. `tools/cover/scene.js`, plan G. Render with `npx electron . --shot=<png> --page=tools/cover/scene.html --width=1260 --height=1000 "--query=v=G&s=1&exposure=0.95" --shot-delay=17000`; the wide one is 1920x1080 with `&vh=48.5&by=0.2`.
+* The title page shows those two pictures (`assets/title/cover.jpg`, `wide.jpg`) on a flat plane, wide one from 1.45 across, with the menu at the left in the game's letters. A tall window has the picture at the top and the menu under it. `src/gemtitle.js` is no longer used.
+* `docs/cover/cover.png`, `cover-630.png` and `banner.png` are the same pictures for itch.io.
+* The dungeon window's top line shows `Monsters n of m` for a dungeon that is not settled: the town's count less this run's kills (`monstersLeft` in `src/dungeon.js`).
+
 ## Dungeon folk
 
 Released as version 0.0.28.

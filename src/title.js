@@ -2,9 +2,6 @@
 // A placeholder for now. Start game, Continue, Load, Settings, Exit to desktop. The Windows version
 // also has Check for update, and shows a new version coming down at the foot of the page.
 import * as THREE from 'three';
-import { buildWorld } from './world.js';
-import { getLevel } from './levels.js';
-import { GemTitle } from './gemtitle.js';
 import { loadSprites } from './sprite.js';
 import { Lens } from './post.js';
 import { Governor } from './pace.js';
@@ -36,18 +33,22 @@ await loadSprites(['glowcap', 'vein', 'fire', 'chest', 'cocoon', 'spring']);
 progress(68); await painted();
 // the scenery's pictures arrive on their own once it is built; the loading screen stays until they are in
 const pictures = new Promise((go) => { const m = THREE.DefaultLoadingManager; m.onProgress = (url, got, all) => progress(80 + 15 * got / all); m.onLoad = go; setTimeout(go, 15000); });
-// The whole floor is big and slow to build (several seconds), so only a box round the rampart is: it is cut out, shifted to the corner, and what stood outside it is left out.
-const BOX = { x0: 58, y0: 14, x1: 112, y1: 50 };
-function cutOut(floor, { x0, y0, x1, y1 }) {
-  const grid = new floor.grid.constructor(x1 - x0 + 1, y1 - y0 + 1);
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) grid.set(x - x0, y - y0, floor.grid.get(x, y));
-  const inside = (o) => [o.x, o.x0, o.x1].every((v) => v === undefined || (v >= x0 && v <= x1)) && [o.y, o.to].every((v) => v === undefined || (v >= y0 && v <= y1));
-  const move = (o) => { const m = { ...o }; for (const k of ['x', 'x0', 'x1']) if (k in m) m[k] -= x0; for (const k of ['y', 'to', 'top']) if (k in m) m[k] -= y0; return m; };
-  return { ...floor, grid, start: { x: -100, y: 0 }, mobs: [], stops: [], secret: null, secrets: [], traps: [], decor: floor.decor.filter(inside).map(move), feats: floor.feats.filter(inside).map(move) };
+// The picture is the cover (tools/cover/scene.js renders it: the name hewn out of gem-coloured rock in the Glass Cathedral). A wide one for wide
+// windows, a squarer one for the rest; on a tall window it sits at the top with the menu under it.
+const PICS = { wide: { src: '../assets/title/wide.jpg', w: 2403, h: 1354 }, tall: { src: '../assets/title/cover.jpg', w: 1580, h: 1254 } };
+{ const loader = new THREE.TextureLoader(); for (const pc of Object.values(PICS)) { pc.tex = loader.load(pc.src); pc.tex.colorSpace = THREE.SRGBColorSpace; } }
+const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false })); scene.add(plane);
+const flat = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -1, 1);
+let picBottom = 1;                                   // how far down the window the picture reaches, 0 to 1
+function placePicture(t) {
+  const a = window.innerWidth / window.innerHeight, pc = a >= 1.45 ? PICS.wide : PICS.tall, pa = pc.w / pc.h;
+  if (plane.material.map !== pc.tex) { plane.material.map = pc.tex; plane.material.needsUpdate = true; }
+  if (a < 1) { const h = a / pa; plane.scale.set(1, h, 1); plane.position.set(0, 0.5 - h / 2, 0); picBottom = h; return; }      // a tall window: the whole picture across the top
+  const w = Math.max(1, pa / a) * 1.03, h = Math.max(1, a / pa) * 1.03; picBottom = 1;                                          // otherwise it fills the window, drifting a little
+  plane.scale.set(w, h, 1); plane.position.set(Math.sin(t * 0.05) * 0.008, -(h - 1.03) * 0.2 + Math.sin(t * 0.037 + 1) * 0.006, 0);
 }
-const CATHEDRAL = getLevel(12); const world = buildWorld(cutOut(CATHEDRAL.floors[4], BOX), { seed: CATHEDRAL.id * 100 + 4, daylight: false, theme: CATHEDRAL.theme }); scene.add(world.group);
 progress(80); await painted();
-const lens = new Lens(renderer), governor = new Governor(renderer, lens), hud = new Hud(document.getElementById('hud'), { bigger: 0.5 }), gems = new GemTitle(document.getElementById('gems'), document.getElementById('glints'));
+const lens = new Lens(renderer), governor = new Governor(renderer, lens), hud = new Hud(document.getElementById('hud'), { bigger: 0.5 });
 
 let state = await desk.state();
 if (state.settings.muted || params.has('mute')) setMuted(true);
@@ -166,17 +167,18 @@ for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type,
 function draw(dt) {
   const c = hud.ctx, W = hud.canvas.width, H = hud.canvas.height, ink = '#3d2c22', faint = '#8a744e', dark = { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' };
   hud.time += dt; c.clearRect(0, 0, W, H); hud.buttons = []; hud.dialog = null;
-  // the name of the game is stones on a canvas of their own (gemtitle.js); the menu starts under it
   const ms = W >= 380 && H >= 300 ? 2 : 1, step = 9 * ms + 7, z = hud.zoom;
   const items = [['start', 'Start game', true], ['continue', 'Continue', hasGame()], ['load', 'Load', true], ['settings', 'Settings', true], ...(update ? [['update', update.phase === 'ready' ? 'Restart to update' : 'Check for update', !['checking', 'loading'].includes(update.phase)]] : []), ['exit', 'Exit to desktop', true]];
-  const box = gems.paint(window.innerWidth, window.innerHeight, Math.min(window.devicePixelRatio || 1, 2), items.length * step * z);
-  let y = Math.ceil(box.bottom / z); hotAt = null;
+  // the name of the game is in the picture. The menu stands at the left, in the game's own letters, on a soft shadow; on a tall window it goes under the picture
+  const menuH = items.length * step, tall = window.innerWidth < window.innerHeight, left = tall ? null : Math.max(10, Math.round(W * 0.05));
+  let y = tall ? Math.min(H - menuH - 22, Math.round(picBottom * H) + 14) : Math.min(H - menuH - 26, Math.round(H * 0.55)); hotAt = null;
+  if (!tall) { const r = menuH * 0.95; c.save(); c.translate(left + 44 * ms, y + menuH / 2 - 4); c.scale(1.7, 1); const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, 'rgba(6,4,14,0.78)'); g.addColorStop(0.6, 'rgba(6,4,14,0.5)'); g.addColorStop(1, 'rgba(6,4,14,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 6.2832); c.fill(); c.restore(); }
 
   // the menu: the pointed item in gold, with a small gem on each side
   for (const [id, label, on] of items) {
-    const w = textWidth(label, ms), x = Math.round((W - w) / 2), hot = on && !panel && hud.mouse.x >= x - 10 && hud.mouse.x < x + w + 10 && hud.mouse.y >= y - 3 && hud.mouse.y < y + step - 3;
+    const w = textWidth(label, ms), x = left === null ? Math.round((W - w) / 2) : left, hot = on && !panel && hud.mouse.x >= x - 10 && hud.mouse.x < x + w + 10 && hud.mouse.y >= y - 3 && hud.mouse.y < y + step - 3;
     if (hot) { const r = Math.max(5, 3 * ms * z); hotAt = { x1: (x - 5) * z - r - 4, x2: (x + w + 5) * z + r + 4, y: (y + 3.5 * ms) * z, r }; }
-    drawText(c, label, x, y, !on ? '#7c7698' : hot ? '#ffd76a' : '#d6ccf2', ms);
+    drawText(c, label, x, y, !on ? '#8a84a6' : hot ? '#ffd76a' : '#f2ecff', ms);
     if (on && !panel) hud.buttons.push({ id, x: x - 10, y: y - 3, w: w + 20, h: step - 1 });
     y += step;
   }
@@ -230,13 +232,8 @@ let last = performance.now(), t = 0, hotAt = null;
 function frame(now) {
   governor.frame((now - last) / 1000);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-  const viewH = Math.max(RAMPART.h, 9 / camera.aspect), dist = viewH / (2 * Math.tan(rad(FOV / 2)));      // a tall, narrow window sees more height, so it still shows nine blocks across
-  const tx = RAMPART.x - BOX.x0 + Math.sin(t * 0.05) * 2.2, ty = RAMPART.y - BOX.y0 + Math.sin(t * 0.037 + 1) * 0.5 - Math.max(0, 1 - camera.aspect) * 4;                 // a slow drift along the rampart
-  camera.position.set(tx, ty + Math.sin(PITCH) * dist, Math.cos(PITCH) * dist);
-  camera.lookAt(tx, ty, 0); camera.updateMatrixWorld();
-  world.update(t, renderer.domElement.height, FOV);
-  showLight(); lens.render(scene, camera, 0.4, 0.3);
-  draw(dt); gems.frame(t, hotAt);
+  placePicture(t); showLight(); renderer.setRenderTarget(null); renderer.render(scene, flat);
+  draw(dt);
   window.__frames = (window.__frames || 0) + 1;
   if (window.__frames === 2) { ready(); }                  // the first picture is the slow one
   requestAnimationFrame(frame);
