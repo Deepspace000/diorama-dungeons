@@ -1,6 +1,6 @@
 """Puts the itch.io cover together:  python tools/make-cover.py
 The picture is docs/cover/screen.png, a photograph of the real game with five adventurers in four dungeons, left as it was
-and only cropped; the name and the band below are added. python tools/make-cover.py [whole|close] [screen.png] [out.png]
+and only cropped; the name and the band below are added. python tools/make-cover.py [whole|close|banner] [screen.png] [out.png]
 Writes a cover of 1260x1000 and one of 630x500, the size itch.io asks for."""
 import json, os, re, subprocess
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
@@ -56,7 +56,17 @@ def close(screen):
     """Only the part of the screen with the four windows, filling the cover, with the name across the middle."""
     k = screen.width / 1260; part = screen.crop((int(383 * k), int(46 * k), screen.width - int(5 * k), int(716 * k))); base = Image.new('RGBA', (W, H), (10, 6, 30, 255)); base.paste(part.resize((W, H - 54), Image.LANCZOS), (0, 0))
     t = title('DIORAMA DUNGEONS', 12, 18); put(base, t, (W - t.width) // 2, (H - 54) // 2 - t.height // 2 - 4, 20); put(base, GOAT.resize((150, 120), Image.NEAREST), 1076, (H - 54) // 2 - t.height // 2 - 98, 8); band(base); return base
+def banner(screen):
+    """For the top of the itch.io page: the name, and the same four windows side by side. 1920 wide, shown at 960."""
+    bw, bh = 1920, 640; k = screen.width / 1260; town = Image.open(os.path.join(D, 'town.png')).convert('RGB'); town = town.resize((bw, int(town.height * bw / town.width)), Image.LANCZOS); y = int(town.height * 0.22)
+    base = ImageEnhance.Brightness(ImageEnhance.Color(town.crop((0, y, bw, y + bh))).enhance(1.2)).enhance(0.5).filter(ImageFilter.GaussianBlur(2)).convert('RGBA')
+    t = title('DIORAMA DUNGEONS', 17, 22); put(base, t, (bw - t.width) // 2 - 60, 14, 16); put(base, GOAT.resize((210, 168), Image.NEAREST), (bw + t.width) // 2 - 70, 10, 10)
+    w, h = 430, 329; ww = 462; hh = round(h * ww / w)
+    for i in range(4):                                     # each window, cut from the picture along its own edge
+        x0, y0 = 386 + (i % 2) * (w + 8), 48 + (i // 2) * (h + 8); put(base, screen.crop((round(x0 * k), round(y0 * k), round((x0 + w) * k), round((y0 + h) * k))).resize((ww, hh), Image.LANCZOS).convert('RGBA'), 18 + i * (ww + 12), 208, 12)
+    d = ImageDraw.Draw(base); d.rectangle([0, bh - 60, bw, bh], fill=(255, 203, 82, 255)); d.rectangle([0, bh - 60, bw, bh - 56], fill=(255, 242, 190, 255)); e = 'EARLY ACCESS'; text(base, e, (bw - width(e, 5)) // 2, bh - 47, 5, (42, 18, 40, 255)); return base
 if __name__ == '__main__':
     import sys
-    how = {'whole': whole, 'close': close}[sys.argv[1] if len(sys.argv) > 1 else 'close']; out = how(Image.open(sys.argv[2] if len(sys.argv) > 2 else os.path.join(D, 'screen.png')).convert('RGB')).convert('RGB')
+    if sys.argv[1:2] == ['banner']: banner(Image.open(os.path.join(D, 'screen.png')).convert('RGB')).convert('RGB').save(os.path.join(D, 'banner.png')); sys.exit()
+    how = {'whole': whole, 'close': close}[sys.argv[1] if len(sys.argv) > 1 else 'whole']; out = how(Image.open(sys.argv[2] if len(sys.argv) > 2 else os.path.join(D, 'screen.png')).convert('RGB')).convert('RGB')
     out.save(sys.argv[3] if len(sys.argv) > 3 else os.path.join(D, 'cover.png')); out.resize((630, 500), Image.LANCZOS).save((sys.argv[3] if len(sys.argv) > 3 else os.path.join(D, 'cover.png')).replace('.png', '-630.png'))

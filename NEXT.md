@@ -210,6 +210,11 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
+## Version 0.0.19: plots that light up, goats that graze
+
+- `ghosts` and `glowPlots` in `src/townwin.js`. They show while the pot's card, or an empty plot's, is open.
+- A goat's health is kept (`goat.health`) and comes back by grazing: `GRAZE` in `src/game/goats.js`.
+
 ## Version 0.0.18
 
 Goats go "baah" by themselves: `BAAH` in `src/townwin.js`, and in the dungeons in `src/view.js`.

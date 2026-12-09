@@ -177,7 +177,7 @@ Buildings are dear on purpose: each is several good runs' worth of gold. A run o
 | Tavern loft | 750 | Two more beds, so two more adventurers |
 | **Everything** | **4,950** | |
 
-The tavern itself is there from the start: bed (free), a hot meal (8 gold), a drink (6), an evening of talk (free). The innkeeper sells the first step of each kind of kit, the satchel and draughts.
+The tavern itself is there from the start: bed (free), a hot meal (8 gold), a drink (6), an evening of talk (free). The innkeeper sells draughts and the satchel (until 0.0.19 also the first step of each kind of kit, which now needs the blacksmith or armourer).
 
 What the trader pays for finds: glowcap 4, crystal shard 8, beetle shell 10, bat wing 10, spider silk 12, spore cap 12, wasp wing 16, frog skin 18, crab claw 20, fire scale 24, lamp glass 28, golem brick 34.
 

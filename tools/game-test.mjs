@@ -84,7 +84,7 @@ check('low morale weakens, high morale helps', heroPower({ ...kitted, mood: -0.2
 // ── the shop ──
 g = new Game(null, T0); const pim = g.addHero('Pim'); g.gold = 1000;
 const price = (id) => shopList(pim, g.gold, g.built).find((i) => i.id === id);
-check('the innkeeper sells only the first step and no weapons', /blacksmith/.test(shopList({ ...pim, kit: { atk: 1 } }, 999, g.built).find((i) => i.id === 'kit:atk').why) && /blacksmith/.test(price('weapon:club').why) && !g.act('buy', [pim.id, 'weapon:club'], T0) && price('kit:hp').ok);
+{ const can = shopList(pim, 99999, { tavern: true }).filter((i) => i.ok).map((i) => i.id).sort().join(); check('with no shops built, the innkeeper has only draughts and a satchel', can === 'pack,potion' && /blacksmith/.test(price('kit:atk').why) && /armourer/.test(price('kit:hp').why) && !g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'weapon:club'], T0), can); }
 g.built.smith = g.built.armourer = g.built.trader = true;
 check('kit can be bought up to the cap for their level', g.act('buy', [pim.id, 'kit:atk'], T0) && g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'kit:atk'], T0) && pim.kit.atk === 2 && /level 2/.test(price('kit:atk').why), price('kit:atk').why);
 check('buying costs gold', g.gold === 1000 - 30 - 55, `gold ${g.gold}`);
@@ -288,7 +288,7 @@ check('no reward without the gold, or while they are down a dungeon', !g.act('re
 // ── the shops and what they sell ──
 g = new Game(null, T0); h = g.addHero('Osric'); g.gold = 5000; const second3 = g.addHero('Tobin');
 const shelf = (id, who = h) => shelfOf(id, who, g.gold, g.built), ware = (shop, id) => shelf(shop).find((i) => i.id === id), buy = (id, at = T0) => g.act('buy', [h.id, id], at);
-check('every shop has goods on its shelves, every one with a price, a picture and a use', Object.keys(SHOPS).every((id) => shelf(id).length >= 5 && shelf(id).every((i) => i.name && i.gives && i.icon && i.cost > 0)), Object.keys(SHOPS).map((id) => `${id} ${shelf(id).length}`).join(', '));
+check('every shop has goods on its shelves, every one with a price, a picture and a use', Object.keys(SHOPS).every((id) => shelf(id).length >= (id === 'tavern' ? 2 : 5) && shelf(id).every((i) => i.name && i.gives && i.icon && i.cost > 0)), Object.keys(SHOPS).map((id) => `${id} ${shelf(id).length}`).join(', '));
 check('you can look before it is built, but not buy', shelf('smith').every((i) => !i.ok) && !buy('weapon:mace') && !buy('worn:cap') && !buy('tonic:fire') && g.gold === 5000);
 check('the loft is cheaper than it was', BUILDINGS.loft.cost === 750);
 for (const id of ['smith', 'armourer', 'trader', 'herbs']) g.built[id] = true;
@@ -356,6 +356,9 @@ check('charms do what they say', moraleChange({ voice: 'quiet', worn: { charm: '
   check('it goes down with them, and the dungeon is no harder for it', rec.goats.length === 1 && a.many === 1 && a.stats.spawned > 0 && alone.many === a.many && q.send(k.id, 1, T0).goats === undefined);
   check('it fights, and the run replays identically', a.finished && a.result.goats[0].hits > 0 && JSON.stringify(a.result) === JSON.stringify(b.result), `${a.result.goats[0].hits} butts`);
   q.advance(sec(900)); check('and comes home hungry', q.goats[0].fed <= 88 && q.goats[0].fed >= 58, `${q.goats[0].fed}%`);
+  { const g = q.goats[0]; g.fed = 100; g.health = 1; h.health = 1; h.morale = 80; h.haul = null; h.doing = null; const at = q.lastSeen + 1000, r = q.send(h.id, 1, at); q.finish(r, { ...Game.play(r, 900).run.result, goats: [{ id: 1, name: 'Scratch', out: true, hits: 1, health: 0 }] }, at + 60000);
+    check('a goat that is beaten does not die: it goes home hurt', q.goats.length === 6 && g.health > 0 && g.health < 0.2 && g.tame && g.with === h.id); g.fed = 100; h.haul = null; h.doing = null; h.health = 1; h.morale = 80; q.lastSeen = at + 60000;
+    const r2 = q.send(h.id, 1, at + 61000); check('it will not go out again until it has grazed', r2 && !r2.goats); q.runs = []; h.runId = null; q.advance(at + 60000 + 12 * 60000); check('and grazing makes it well', g.health === 1, `${Math.round(g.health * 100)}%`); }
   q.goats[0].fed = 30; h.health = 1; h.morale = 80; h.haul = null; h.doing = null; const r2 = q.send(h.id, 1, sec(1000)); check('too hungry, it stays at home', r2 && !r2.goats);
   let ends = 0, won = [0, 0]; for (const d of [2, 4, 7, 9]) for (let s = 1; s <= 5; s++) for (const g of [0, 1]) { const run = new DungeonRun(getLevel(d), { name: 'A', level: d > 5 ? 6 : 2, kit: { ...STRONG }, slots: 12 }, s * 31, { goats: g ? [{ id: 1, name: 'B', coat: 'goat1' }] : [] }); let n = 0; while (!run.finished && n++ < 30 * 3600) { run.tick(); run.drain(); } if (run.finished) ends++; if (run.result && run.result.kind === 'won') won[g]++; }
   check('runs with goats all come to an end, and they help', ends === 40 && won[1] >= won[0], `won ${won[0]} alone, ${won[1]} with a goat, of 20`);
