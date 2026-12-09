@@ -636,5 +636,85 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   check('no house or field is on a road, a plot, a farm, another house, or off the island', bad.length === 0, bad.slice(0, 3).join('; '));
 }
 
+// ── dungeon folk: the Dungeon Hiring Hall, the Creature Shop, and the garden cycle (src/game/folk.js) ──
+{
+  const FK = await import('../src/game/folk.js'), DAYMS = 86400e3, FAR = T0 + 5000 * DAYMS;
+  const settle = (game, ...ids) => { for (const id of ids) game.pop[id] = { n: 0, at: FAR, settled: true, once: true }; };
+  const crew = (game, id, kind, seed) => { const p = FK.makePerson(kind, seed, game.folk.nextId++); p.at = id; game.folk.hired.push(p); return p; };
+  check('the hall and the creature shop are dear buildings with a plot each', BUILDINGS.hall.cost >= 30000 && BUILDINGS.creatures.cost >= 20000 && PLOTS.includes('hall') && PLOTS.includes('creatures'));
+  let k = new Game(null, T0); k.gold = 2e6; settle(k, 1, 2); k.advance(T0);
+  const offers = k.folk.offers;
+  check('six people for hire each day, two of each kind, each with their own name', offers.length === 6 && ['dweller', 'painter', 'designer'].every((kind) => offers.filter((o) => o.kind === kind).length === 2) && new Set(offers.map((o) => o.name)).size === 6);
+  check('the offers change from one day to the next', (() => { const a = new Game(null, T0 + DAYMS); a.advance(T0 + DAYMS); return a.folk.offers.map((o) => o.name).join() !== offers.map((o) => o.name).join(); })());
+  check('nobody can be hired before the hall is built', !k.act('folkhire', [offers[0].id], T0) && k.folk.hired.length === 0);
+  k.built.hall = true;
+  const first = offers.find((o) => o.kind === 'dweller'), was = k.gold;
+  check('hiring takes the price from the pot and puts the person on the books', k.act('folkhire', [first.id], T0) && was - k.gold === FK.hirePrice('dweller', 0) && k.folk.hired.length === 1 && !k.folk.offers.some((o) => o.id === first.id));
+  check('each hire makes the next cost more, and designers cost more than dwellers', FK.hirePrice('dweller', 1) > FK.hirePrice('dweller', 0) * 1.1 && FK.hirePrice('designer', 0) > FK.hirePrice('dweller', 0));
+  check('hires cost thousands and have a daily wage', Object.values(FK.KINDS).every((q) => q.price >= 5000 && q.wage >= 100));
+  check('somebody hired is not working until sent', k.folk.hired[0].at === null);
+  check('they can be sent to a settled dungeon and back to town', k.act('folksend', [first.id, 1], T0) && k.folk.hired[0].at === 1 && k.act('folksend', [first.id, 0], T0) && k.folk.hired[0].at === null);
+  check('not to a dungeon that still has monsters', !k.act('folksend', [first.id, 3], T0) && k.folk.hired[0].at === null);
+  { const q = new Game(null, T0); q.gold = 1e8; q.built.hall = true; settle(q, 1); q.advance(T0); let hired = 0;
+    for (let i = 0; i < 9; i++) { const o = FK.makePerson('dweller', 700 + i, 900 + i); q.folk.offers.push(o); if (q.act('folkhire', [o.id], T0)) hired++; }
+    const sent = q.folk.hired.filter((p) => q.act('folksend', [p.id, 1], T0)).length; check('a dungeon takes at most ' + FK.KINDS.dweller.cap + ' dwellers', hired === 9 && sent === FK.KINDS.dweller.cap, `hired ${hired} sent ${sent}`); }
+  check('letting somebody go takes them off the books', k.act('folkgo', [first.id], T0) && k.folk.hired.length === 0);
+
+  { const q = new Game(null, T0); q.gold = 1e6; settle(q, 1, 2); crew(q, 1, 'designer', 5); q.advance(T0); q.advance(T0 + DAYMS);
+    const paid = 1e6 - q.gold; check('a designer costs their wage for a day (' + FK.KINDS.designer.wage + ')', Math.abs(paid - FK.KINDS.designer.wage) < 5, 'paid ' + paid);
+    const idle = new Game(null, T0); idle.gold = 1e6; settle(idle, 1); idle.folk.hired.push({ ...FK.makePerson('designer', 5, 78), at: null }); idle.advance(T0); idle.advance(T0 + DAYMS); check('nobody waiting in town is paid', idle.gold === 1e6);
+    const over = new Game(null, T0); over.gold = 1e6; over.pop[1] = { n: 1e6, at: T0, settled: false, once: true }; crew(over, 1, 'dweller', 9); over.advance(T0); over.advance(T0 + DAYMS);
+    check('when the monsters are back the workers wait: no wage, no garden', over.gold === 1e6 && !over.folk.gardens[1]); }
+  { const q = new Game(null, T0); q.gold = 0; settle(q, 1); crew(q, 1, 'designer', 5); q.advance(T0); q.advance(T0 + 3 * DAYMS); check('an empty pot never goes below zero, and the wages are owed', q.gold >= 0 && q.folk.gardens[1].owe > 100, 'owe ' + (q.folk.gardens[1] || {}).owe); }
+
+  { const q = new Game(null, T0); q.gold = 1e6; settle(q, 1); for (let i = 0; i < 3; i++) crew(q, 1, 'dweller', 30 + i); q.advance(T0); const v0 = FK.viewOf(q, 1, T0);
+    for (let d = 1; d <= 20; d++) q.advance(T0 + d * DAYMS); const v1 = FK.viewOf(q, 1, T0 + 20 * DAYMS);
+    check('dwellers grow flowers and the harvest is sold for gold', v1.flowers > v0.flowers * 3 && v1.harvest > 3 && v1.gold > 0 && q.folk.gardens[1].earned > 1000, `flowers ${Math.round(v1.flowers)}, ${Math.round(v1.gold)} gold a day, earned ${Math.round(q.folk.gardens[1].earned)}`);
+    const away = new Game(JSON.parse(JSON.stringify(q)), T0 + 40 * DAYMS), e0 = away.folk.gardens[1].earned; away.advance(T0 + 40 * DAYMS);
+    check('time away counts for at most ' + AWAY_CAP / 3600 + ' hours of gold', away.folk.gardens[1].earned - e0 < (v1.gold / 24) * (AWAY_CAP / 3600) * 1.5 + 5, `earned ${Math.round(away.folk.gardens[1].earned - e0)}`); }
+
+  { const q = new Game(null, T0); q.gold = 1e6; settle(q, 1); crew(q, 1, 'dweller', 1); crew(q, 1, 'dweller', 2); for (let i = 0; i < 4; i++) crew(q, 1, 'designer', 3 + i); q.advance(T0); const a = FK.viewOf(q, 1, T0);
+    for (let d = 1; d <= 30; d++) q.advance(T0 + d * DAYMS); const b = FK.viewOf(q, 1, T0 + 30 * DAYMS);
+    check('designers raise beauty step by step, up to a limit set by their number', b.B > 30 && b.B > a.B && b.B <= FK.beautyCap(4, 0) + 0.01, `beauty ${b.B.toFixed(1)}`);
+    check('more beauty opens more kinds of flower and brings more kinds of animal', b.kinds.length > a.kinds.length && b.kinds.length >= 4 && Object.keys(b.creatures).length >= 3 && FK.FLOWERS.length >= 8, `${b.kinds.length} kinds, ${Object.keys(b.creatures).join(',')}`); }
+
+  { const run = (bought, days, B = 0, D = 3, S = 0) => { const f = FK.freshFolk(); f.critters[1] = bought; const g = FK.freshGarden(0); g.B = B; const rec = []; let sold = 0; for (let h = 0; h < days * 24; h++) { sold += FK.stepGarden(f, 1, g, D, S, 0, 0, true); if (h % 24 === 0) rec.push(g.F); } return { f, g, rec, sold, rate: FK.rates(f, 1, g, D, true) }; };
+    const gold = (n) => run(n ? { rabbit: n } : {}, 300).rate.gold, curve = [0, 1, 2, 4, 6, 8].map((n) => [n, gold(n)]), best = curve.reduce((p, c) => (c[1] > p[1] ? c : p));
+    check('a few animals raise the harvest and a crowd lowers it: there is a best number', best[0] > 0 && best[0] < 8 && best[1] > curve[0][1] * 1.05 && curve[curve.length - 1][1] < best[1], curve.map(([n, v]) => `${n}:${Math.round(v)}`).join(' '));
+    const r = run({ goat: 8, deer: 8, dog: 8, rabbit: 8, duck: 8 }, 1000, 94, 6, 4);
+    check('over 1000 days with a crowd of animals the flowers stay between none and the room for them', r.rec.every((v) => v >= 0 && v <= r.rate.K + 1e-6 && Number.isFinite(v)) && Object.values(r.g.wild).every((v) => v >= 0 && v < 30), `final ${Math.round(r.g.F)} of ${r.rate.K}`);
+    const tail = r.rec.slice(-100), spread = Math.max(...tail) - Math.min(...tail); check('and it settles: no swings in the last 100 days', spread < 0.02 * r.rate.K + 0.5, 'spread ' + spread.toFixed(3));
+    const rich = run({}, 1000, 94, 6, 4); check('the gold from a full crew is bounded and positive', rich.sold > 0 && rich.rate.gold < 60000 && Number.isFinite(rich.sold), `${Math.round(rich.rate.gold)} gold a day`);
+    const one = run({}, 400, 0, 1, 0).rate.gold; check('one dweller alone takes over 25 days to pay back their hire', FK.KINDS.dweller.price / Math.max(0.01, one - FK.KINDS.dweller.wage) > 25, `${Math.round(one)} gold a day against a wage of ${FK.KINDS.dweller.wage}`); }
+
+  { const q = new Game(null, T0); q.gold = 1e6; settle(q, 1); q.advance(T0); check('paint needs a painter', !q.act('paint', [1, 'wall', '#d8343a'], T0)); crew(q, 1, 'painter', 55); q.advance(T0);
+    check('a painter can be told a colour, but not a bad one', q.act('paint', [1, 'wall', '#d8343a'], T0) && q.act('paint', [1, 'floor', '#22a89a'], T0) && !q.act('paint', [1, 'wall', 'red'], T0) && !q.act('paint', [1, 'roof', '#d8343a'], T0));
+    for (let d = 1; d <= 2; d++) q.advance(T0 + d * DAYMS); const half = q.folk.paint[1].wall.p; check('it is painted gradually, a part at a time', half > 0.3 && half < 0.7 && q.folk.paint[1].floor.p === 0, 'wall at ' + half.toFixed(2));
+    for (let d = 3; d <= 12; d++) q.advance(T0 + d * DAYMS); check('and finished after some days', q.folk.paint[1].wall.p === 1 && q.folk.paint[1].floor.p === 1);
+    const m = FK.paintMult(q.folk, 1); check('a painted part has a colour to multiply the stone by; an unpainted part has none', m.wall && m.wall.length === 3 && m.floor && m.trim === null);
+    const back = new Game(JSON.parse(JSON.stringify(q)), T0 + 12 * DAYMS); check('the paint is kept in the save', JSON.stringify(FK.paintMult(back.folk, 1)) === JSON.stringify(m) && back.folk.hired.length === 1);
+    check('a part can be put back to bare stone', q.act('paint', [1, 'wall', 'none'], T0 + 12 * DAYMS) && (() => { for (let d = 13; d <= 24; d++) q.advance(T0 + d * DAYMS); return FK.paintMult(q.folk, 1).wall === null; })()); }
+
+  { const q = new Game(null, T0); q.gold = 1e6; settle(q, 1); q.advance(T0);
+    check('creatures cannot be bought before the shop is built', !q.act('critter', ['rabbit', 1], T0)); q.built.creatures = true;
+    check('the shelf holds the creatures asked for, from hundreds to tens of thousands', FK.SHELF.length >= 13 && ['butterfly', 'moth', 'deer', 'goat', 'cat', 'dog', 'ladybug'].every((x) => FK.SHELF.includes(x)) && FK.SPECIES[FK.SHELF[0]].price >= 200 && FK.SPECIES.deer.price >= 10000);
+    const before = q.gold; check('a creature is paid for from the pot and let loose in that dungeon', q.act('critter', ['rabbit', 1], T0) && before - q.gold === FK.SPECIES.rabbit.price && q.folk.critters[1].rabbit === 1);
+    check('not in a dungeon that still has monsters', !q.act('critter', ['rabbit', 3], T0));
+    q.act('critter', ['cat', 1], T0); q.act('critter', ['cat', 1], T0); q.act('critter', ['dog', 1], T0);
+    const pets = q.folk.pets[1]; check('cats and dogs have names, all different', pets.length === 3 && new Set(pets.map((p) => p.name)).size === 3 && pets.every((p) => p.name));
+    check('bought creatures join the garden cycle', FK.viewOf(q, 1, T0).animals >= 4 && FK.viewOf(q, 1, T0).bought.rabbit === 1);
+    check('a creature can be let go, and its name goes with it', q.act('release', ['cat', 1], T0) && q.folk.critters[1].cat === 1 && q.folk.pets[1].filter((p) => p.kind === 'cat').length === 1 && !q.act('release', ['deer', 1], T0));
+    let n = 0; while (q.act('critter', ['ladybug', 1], T0)) n++; check('only so many of one kind in a dungeon', q.folk.critters[1].ladybug === FK.MOST_EACH, 'bought ' + n);
+    const poor = new Game(null, T0); poor.gold = 100; poor.built.creatures = true; settle(poor, 1); check('not without the gold', !poor.act('critter', ['ladybug', 1], T0));
+    const crowd = new Game(null, T0); crowd.gold = 1e10; crowd.built.creatures = true; settle(crowd, 1); crew(crowd, 1, 'dweller', 4); for (const kind of FK.SHELF) for (let i = 0; i < 8; i++) crowd.act('critter', [kind, 1], T0);
+    check('at most ' + FK.MOST_ALL + ' bought creatures in one dungeon', FK.boughtCount(crowd.folk, 1) === FK.MOST_ALL);
+    crowd.advance(T0); for (let d = 1; d <= 400; d++) crowd.advance(T0 + d * DAYMS); const cv = FK.viewOf(crowd, 1, T0 + 400 * DAYMS); check('a dungeon full of bought creatures stays within bounds', cv.flowers >= 0 && cv.flowers <= cv.K && Number.isFinite(cv.gold) && crowd.gold >= 0, `${Math.round(cv.flowers)} flowers of ${cv.K}, ${Math.round(cv.animals)} animals`); }
+
+  { const old = new Game({ version: 2, gold: 55, built: { tavern: true }, heroes: [], runs: [], clears: {} }, T0); old.advance(T0 + 1000);
+    check('an old save with no dungeon folk loads and carries on', old.folk && old.folk.hired.length === 0 && old.gold === 55 && FK.viewOf(old, 1, T0).people.length === 0);
+    const k2 = new Game(JSON.parse(JSON.stringify(k)), T0); check('offers and gardens come back from a save', JSON.stringify(k2.folk.offers) === JSON.stringify(k.folk.offers));
+    check('the folk are in what is shared with the windows', !!new Game(null, T0).shared().folk); }
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

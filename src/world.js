@@ -94,7 +94,7 @@ function cobwebTex() {
 
 // floor: one floor of a dungeon (src/sim/gen.js or src/level1.js). daylight: the top floor has the sky above its ladder.
 // theme: which kind of dungeon this is (src/themes.js).
-export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme = 'glowcap', village = null } = {}) {
+export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme = 'glowcap', village = null, paint = null } = {}) {
   const level = floor, G = level.grid, W = G.w, H = G.h, group = new THREE.Group(), rand = rng(floorSeed * 1000 + 7);
   const T = THEMES[theme] || THEMES.glowcap, trand = rng(floorSeed * 77 + 5);       // the theme has dice of its own, so adding to it never disturbs the rest
   const space = (x, y) => x >= 0 && x < W && y >= 0 && y < H && G.get(x, y) !== '#';     // a room, a step, a ladder, the secret wall
@@ -186,22 +186,25 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   // ───────── bricks ─────────
   const lit = [0, 0, 0];
   const newBuckets = () => ({ rock: [], moss: [], top: [], lichen: [], cracked: [], carved: [] });
+  let curZc = 1;      // which layer is being laid (paint: the cut face and the carved signs are trim, the tops of blocks floor, the rest walls)
   const pushBrick = (buckets, side, cx, cy, cz, w, h, tint) => {
     const sign = side === 'carved', uo = sign ? 0 : Math.floor(rand() * 64) / 64, vo = sign ? 0 : Math.floor(rand() * 64) / 64;      // a carved block shows exactly one sign
     const shape = bevelBoxTris(w - GAP, h - GAP, 1 - GAP, BEVEL);
     for (const tri of w * h > 2 ? cutTris(shape, 1.6) : shape) {
       const nn = tri.n, ax = Math.abs(nn[0]), ay = Math.abs(nn[1]), az = Math.abs(nn[2]), b = nn[1] > 0.9 && side !== 'cracked' && !sign ? buckets.top : buckets[side];
+      const pm = paint ? paint[b === buckets.top ? 'floor' : sign || curZc === 1 ? 'trim' : 'wall'] : null, tt = pm ? [tint[0] * pm[0], tint[1] * pm[1], tint[2] * pm[2]] : tint;      // a coat of paint from the dungeon folk's painters (game/folk.js)
       for (const p of tri.p) {
         const x = p[0] + cx, y = p[1] + cy, z = p[2] + cz;
         const [u, v] = ax > ay && ax > az ? [z, y] : ay > az ? [x, -z] : [x, y];
         lightAt(x, y, z, nn[0], nn[1], nn[2], lit);
-        b.push(x, y, z, nn[0], nn[1], nn[2], u / TEX_UNITS + uo, v / TEX_UNITS + vo, tint[0], tint[1], tint[2], lit[0], lit[1], lit[2]);
+        b.push(x, y, z, nn[0], nn[1], nn[2], u / TEX_UNITS + uo, v / TEX_UNITS + vo, tt[0], tt[1], tt[2], lit[0], lit[1], lit[2]);
       }
     }
   };
   const stone = newBuckets(), wallBricks = secrets.map(newBuckets), wallOf = (x, y) => wallBricks[Math.max(0, secrets.findIndex((s) => s.wall.some((c) => c[0] === x && c[1] === y)))] || stone;
   const key = (x, y) => x + ',' + y;
   for (const zc of [1, 0, -1, -2]) {
+    curZc = zc;
     const cells = new Set();
     for (let y = -3; y < H; y++) for (let x = -3; x < W + 3; x++) {
       if (space(x, y)) { if (zc === -2) cells.add(key(x, y)); continue; }

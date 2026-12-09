@@ -17,6 +17,7 @@ import { MOBS, HARD } from '../sim/run.js';
 import { QUESTS, QUESTS_AT_ONCE, ASK_AGAIN, PLACES_HIDDEN, askOf, payOf, questsFor } from './quests.js';
 import { DEF, defOf, span, overrunIn, priceOf, wageOf, TRAP, WARN_HOURS } from './defences.js';
 import { tickVillagers } from './villagers.js';
+import { fitFolk, advanceFolk, hireFolk, letGoFolk, sendFolk, buyCritter, releaseCritter, orderPaint, hiredIn } from './folk.js';
 import { HOUSE_COUNT, HOUSE_SCORE, nextHouse, residentsOf, populationOf } from './houses.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, TEAS, UPGRADES, HUNT, catchWorth, findsWorth, describe, levelOf, upgradeOf, lacking, some, spend } from './buildings.js';
 
@@ -203,9 +204,10 @@ export function summarise(done) {
 export class Game {
   constructor(save, now) {
     const s = save && save.version === 2 ? save : Game.fromOldSave(save);
-    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {}, caught: {}, villagers: {}, defs: {}, decor: {}, houses: 0 }, s); this.goats = allGoats(this.goats);
+    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {}, caught: {}, villagers: {}, defs: {}, decor: {}, houses: 0, folk: null }, s); this.goats = allGoats(this.goats);
     this.sims = new Map();                   // run id → the worked-out run so far (not saved)
     for (const h of this.heroes) Game.fit(h, now);
+    this.folk = fitFolk(this.folk);      // older saves have no dungeon folk
     this.houses = Math.max(0, Math.min(HOUSE_COUNT, Number(this.houses) || 0)); this.quests.people = residentsOf(this.houses);      // older saves have no houses
     if (!this.offers) this.offers = [];
     this.fillOffers(now);
@@ -215,6 +217,7 @@ export class Game {
     if (gone > AWAY_CAP) {
       const shift = (gone - AWAY_CAP) * 1000;
       for (const r of this.runs) r.startedAt += shift;
+      for (const g of Object.values(this.folk.gardens)) g.at += shift;      // gardens too: time away counts for at most AWAY_CAP
       for (const h of this.heroes) { h.moraleAt += shift; if (h.doing) h.doing.until += shift; if (h.tryingSince) h.tryingSince += shift; if (h.haul) { h.haul.since += shift; h.haul.until += shift; } }
     }
     this.lastSeen = now;
@@ -300,7 +303,7 @@ export class Game {
   stats(hero) { return heroStats(hero.level, hero.traits, kitOf(hero), moodOf(hero)); }
 
   // What both kinds of window need to see of this, besides what they list for themselves.
-  shared() { return { hard: this.hard, found: this.found, quests: this.quests, goats: this.goats, caught: this.caught, houses: this.houses }; }
+  shared() { return { hard: this.hard, found: this.found, quests: this.quests, goats: this.goats, caught: this.caught, houses: this.houses, folk: this.folk }; }
   population() { return populationOf(this.houses); }
   // ── quests ──
   // quest: accept (who asks), drop (quest id) or handin (quest id, the adventurer who gets what is given to wear)
@@ -337,6 +340,12 @@ export class Game {
       this.offers = []; this.fillOffers(now); this.newFaces = this.buildScore();      // word gets round: new faces at the notice board
       return true;
     }
+    if (what === 'folkhire') return hireFolk(this, Number(args[0]));      // dungeon folk (game/folk.js): hire from the hall, let go, send to a dungeon (0: back to town), buy and let go creatures, order paint
+    if (what === 'folkgo') return letGoFolk(this, Number(args[0]));
+    if (what === 'folksend') return sendFolk(this, Number(args[0]), Number(args[1]), now);
+    if (what === 'critter') return buyCritter(this, String(args[0]), Number(args[1]), now);
+    if (what === 'release') return releaseCritter(this, String(args[0]), Number(args[1]));
+    if (what === 'paint') return hiredIn(this.folk, args[0], 'painter').length > 0 && orderPaint(this.folk, args[0], String(args[1]), String(args[2]));
     if (what === 'house') {      // the next residents' house, bought from the pot (src/game/houses.js)
       const next = nextHouse(this.houses); if (!next || this.gold < next.price) return false;
       this.gold -= next.price; this.houses = next.n; this.quests.people = residentsOf(this.houses);
@@ -546,6 +555,7 @@ export class Game {
     }
     tickVillagers(this, now);          // families move into what is settled, and out of what is overrun
     this.mindAll(now);                 // wages and traps, also for the time the game was closed
+    advanceFolk(this, now);            // gardens, wild animals, wages and paint in settled dungeons (game/folk.js)
     this.lastSeen = now;
     return done;
   }

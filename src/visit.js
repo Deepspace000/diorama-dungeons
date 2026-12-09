@@ -20,6 +20,8 @@ import { Governor } from './pace.js';
 import { Hud, drawText, textWidth } from './hud.js';
 import { sfx, setMuted } from './audio.js';
 import { findSpots, villageFor, PER_FLOOR } from './village.js';
+import { viewOf, paintMult, firstName, SPECIES, FLOWERS, PET_NAMES, demoGame } from './game/folk.js';
+import { personId, animalId, flowerId, FLYERS, VARIANTS } from './folkart.js';
 
 window.addEventListener('error', (e) => console.error('page error:', e.message));
 window.addEventListener('unhandledrejection', (e) => console.error('page error:', e.reason && (e.reason.stack || e.reason)));
@@ -43,6 +45,8 @@ const FOV = 24, PITCH = rad(16);
 const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 3, 160);
 
 let game = desk ? await desk.state() : null;
+const demo = params.has('demo');      // made-up dungeon folk, for pictures (demoGame in src/game/folk.js)
+if (demo) game = { ...(game || {}), ...demoGame(Number(params.get('dungeon') || 1), params), settings: (game && game.settings) || {} };
 if (game) useWords(game.settings);
 const levelId = Number(params.get('dungeon') || 1), level = getLevel(levelId);
 const FOLK = ['folk_farmer', 'folk_miller', 'folk_nan', 'folk_post', 'folk_hermit', 'folk_painter', 'folk_orchard', 'folk_captain', 'folk_bees'];
@@ -60,6 +64,9 @@ applyLook(renderer, lens, EXPOSURE, look);
 const counts = () => (params.has('houses') ? { houses: Number(params.get('houses')), people: 0, cap: 8, next: null } : game ? villagersOf(game, levelId, game.now || Date.now()) : { houses: 0, people: 0, cap: 8, next: null });
 let live = counts();
 const spotsByFloor = level.floors.map((f, i) => findSpots(f, levelId, i));
+// the dungeon folk (src/game/folk.js): who works here, the garden, the animals, the paint. Each dweller has a house of their own, and the painters and designers share a workshop house.
+const folkNow = () => (game && game.folk ? viewOf(game, levelId, game.now || Date.now()) : null);
+const extraHouses = () => { const v = folkNow(); return v && v.settled ? v.D + (v.P + v.S > 0 ? 1 : 0) : 0; };
 function allocate(houses) {                      // the first floors fill first; each takes PER_FLOOR houses
   const out = level.floors.map(() => 0); let left = houses;
   for (let f = 0; f < out.length && left > 0; f++) { out[f] = Math.min(PER_FLOOR, spotsByFloor[f].length, left); left -= out[f]; }
@@ -67,34 +74,100 @@ function allocate(houses) {                      // the first floors fill first;
 }
 const decorOfGame = () => (params.has('decor') ? Number(params.get('decor')) : game && game.decor ? Number(game.decor[levelId] || 0) : 0);
 let decorN = clamp(decorOfGame(), 0, 7);
-let plan = allocate(live.houses), floorNow = params.has('floor') ? clamp(Number(params.get('floor')), 0, level.floors.length - 1) : Math.max(0, plan.findIndex((n) => n > 0));
+let plan = allocate(live.houses + extraHouses()), floorNow = params.has('floor') ? clamp(Number(params.get('floor')), 0, level.floors.length - 1) : Math.max(0, plan.findIndex((n) => n > 0));
 const busiestFloor = () => { let best = -1, f = 0; plan.forEach((n, i) => { if (n > best) { best = n; f = i; } }); return best > 0 ? f : -1; };
 const dressed = () => params.has('houses') || !game || popOf(game, levelId, game.now || Date.now()).settled;      // flowers grow only while the dungeon is settled
-const peopleOn = (f) => { let n = 0; for (let h = plan.slice(0, f).reduce((a, b) => a + b, 0), k = 0; k < plan[f]; k++) n += familyOf(levelId, h + k); return n; };
+const peopleOn = (f) => { let n = 0; for (let h = plan.slice(0, f).reduce((a, b) => a + b, 0), k = 0; k < plan[f]; k++) if (h + k < live.houses) n += familyOf(levelId, h + k); return n; };
 
 // ── the scenery, one floor at a time ──
-let fitW = 0, world = null, village = null, folk = [], goat = null, floorBuilt = -1, builtWith = '';
+let fitW = 0, world = null, village = null, folk = [], beasts = [], bed = [], goat = null, floorBuilt = -1, builtWith = '';
 const blob = softTex('fx/blob.png'), tmp = [0, 0, 0], pool = rng(levelId * 7 + 3);
 const shadowOf = (w, d) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.8, d * 0.8), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, opacity: 0.55 })); m.rotation.x = -Math.PI / 2; return m; };
 const people = new THREE.Group(), SMALL = 0.72; scene.add(people);      // villagers are a little smaller than adventurers, so the houses are roomy
 
+// ── the dungeon folk, their animals and their flowers on this floor ──
+const paintOf = () => (game && game.folk && dressed() ? paintMult(game.folk, levelId) : null);
+const hashOf = (s) => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const nameTags = () => [...folk.filter((v) => v.name), ...beasts.filter((v) => v.name)];
+function addWorkers(first) {
+  const v = folkNow(); if (!v || !v.settled) return;
+  const homes = village.info.houses, dwellers = v.people.filter((p) => p.kind === 'dweller'), others = v.people.filter((p) => p.kind !== 'dweller');
+  const at = (idx) => (idx >= first && idx < first + homes.length ? homes[idx - first] : null);
+  const place = (p, home, k) => {
+    const sprite = new PixelSprite(personId(p), { glow: 1.2 }), shadow = shadowOf(0.9, 0.5);
+    const w = { sprite, shadow, home, name: firstName(p), kind: p.kind, x: clamp(home.x + (k - 1) * 1.1 + (pool() - 0.5) * 0.6, home.a, home.b), y: home.y, z: 0.45 + (k % 3) * 0.15, state: 'wait', t: pool() * 3, tx: 0, speed: 0.34 + pool() * 0.16, walks: true };
+    sprite.group.scale.setScalar(SMALL * 1.12); sprite.face(pool() < 0.5 ? -1 : 1, true); people.add(sprite.group, shadow); folk.push(w);
+  };
+  dwellers.forEach((p, j) => { const home = at(live.houses + j); if (home) place(p, home, 0); });
+  const shop = at(live.houses + dwellers.length); if (shop) others.forEach((p, k) => place(p, shop, k));
+}
+function addBeasts(f) {
+  const v = folkNow(); if (!v || !v.settled) return;
+  const homes = village.info.houses, share = Math.max(0.15, plan[f] / Math.max(1, plan.reduce((a, b) => a + b, 0))), list = [];
+  const pets = { cat: [], dog: [], goat: [] }; for (const p of v.pets) pets[p.kind].push(p.name);
+  for (const [kind, c] of Object.entries(v.creatures)) {
+    const n = Math.round(c.wild) + c.bought; let named = [...(pets[kind] || [])];
+    for (let i = 0; i < n; i++) { const bought = i < c.bought, name = bought && SPECIES[kind].pet ? named.shift() : null; list.push({ kind, name, variant: name ? hashOf(name) % (VARIANTS[kind] || 1) : (i % (VARIANTS[kind] || 1)) }); }
+  }
+  const shown = Math.min(list.length, 46), step = list.length / Math.max(1, shown), mine = Math.max(1, Math.round(shown * share));
+  const chosen = []; for (let i = 0; i < shown; i++) chosen.push(list[Math.floor(i * step)]);
+  const named = chosen.filter((c) => c.name), plain = chosen.filter((c) => !c.name), take = [...named, ...plain.slice(0, Math.max(0, mine - named.length))];
+  take.forEach((c, i) => {
+    const home = homes[(i * 3 + hashOf(c.kind)) % homes.length], flying = FLYERS.has(c.kind), sprite = new PixelSprite(animalId(c.kind, c.variant), { glow: c.kind === 'firefly' ? 2.6 : 1.2 }), small = ['ladybug', 'bee', 'firefly', 'butterfly', 'moth'].includes(c.kind);
+    const sc = small ? 1.25 : ['deer', 'goat', 'dog'].includes(c.kind) ? 0.9 : 1.0, shadow = flying ? null : shadowOf(0.9, 0.4);
+    const b = { sprite, shadow, home, name: c.name, kind: c.kind, flying, x: clamp(home.x + (pool() - 0.5) * 6, home.a, home.b), y: home.y, z: 0.5 + pool() * 0.5, state: 'wait', t: pool() * 3, tx: 0, speed: ({ snail: 0.06, tortoise: 0.1, ladybug: 0.12, frog: 0.3, hedgehog: 0.2, duck: 0.3, deer: 0.45, goat: 0.4, dog: 0.55, cat: 0.4, rabbit: 0.5 })[c.kind] || 0.3, ph: pool() * 6.28, sp: 0.5 + pool() * 0.7, rx: 1.5 + pool() * 3, lift: kindLift(c.kind), cx: clamp(home.x + (pool() - 0.5) * 8, home.a, home.b), last: 0 };
+    sprite.group.scale.setScalar(sc); sprite.face(pool() < 0.5 ? -1 : 1, true); people.add(sprite.group); if (shadow) people.add(shadow);
+    if (c.kind === 'firefly') { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(0.55, 0.75, 0.1) })); b.glowMesh = m; people.add(m); }
+    beasts.push(b);
+  });
+}
+const kindLift = (k) => ({ bird: 2.6, butterfly: 1.5, moth: 1.9, bee: 1.2, firefly: 1.6 })[k] || 0;
+function addFlowers(f) {
+  const v = folkNow(); if (!v || !v.settled || !dressed()) return;
+  const homes = village.info.houses, kinds = v.kinds, n = clamp(Math.round(v.flowers / 3.2), 0, 64); if (!homes.length || !kinds.length) return;
+  for (let i = 0; i < n; i++) {
+    const home = homes[i % homes.length], kind = kinds[(i * 5 + (i >> 2)) % kinds.length].id, sprite = new PixelSprite(flowerId(kind), { glow: kind === 'glowlilies' ? 2.2 : 1.0 });
+    sprite.group.position.set(clamp(home.a + 0.5 + ((i * 0.6180339 + hashOf(kind) * 0.001) % 1) * Math.max(1, home.b - home.a - 1), home.a, home.b), home.y, 0.1 + (i % 3) * 0.09); sprite.group.scale.setScalar(0.62 + (i % 4) * 0.07);
+    sprite.setLight(world.spriteLight(sprite.group.position.x, home.y + 0.5, tmp)); people.add(sprite.group); bed.push({ sprite, t: i * 0.7 });
+  }
+}
+function beastFrame(dt, t) {
+  for (const b of beasts) {
+    const spr = b.sprite;
+    if (b.flying) {
+      const k = t * b.sp + b.ph, x = b.cx + Math.sin(k) * b.rx, y = b.home.y + b.lift + Math.sin(k * 1.7) * 0.45, z = 0.5 + 0.35 * Math.sin(k * 0.8 + 1);
+      spr.face(x - b.x); b.x = x; spr.play('fly'); spr.update(dt); spr.group.position.set(x, y, z);
+      if (b.glowMesh) { b.glowMesh.position.set(x - 0.15, y + 0.02, z + 0.05); b.glowMesh.scale.setScalar(0.7 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.2 + b.ph))); }
+    } else {
+      const h = b.home; b.t -= dt;
+      if (b.state === 'wait' && b.t <= 0) { b.tx = clamp(h.x + (pool() - 0.5) * Math.min(h.b - h.a, 9), h.a, h.b); b.state = 'walk'; b.z = clamp(0.4 + pool() * 0.55, 0.38, 0.95); }
+      else if (b.state === 'walk') { const d = b.tx - b.x, step = b.speed * dt; if (Math.abs(d) <= step) { b.x = b.tx; b.state = 'wait'; b.t = 2 + pool() * 6; } else { b.x += Math.sign(d) * step; spr.face(d); } }
+      spr.play(b.state === 'walk' ? 'walk' : 'idle'); spr.update(dt);
+      const hop = b.state === 'walk' && ['rabbit', 'frog'].includes(b.kind) ? Math.abs(Math.sin(t * 8 + b.ph)) * 0.18 : 0;
+      spr.group.position.set(b.x, b.y + hop, b.z); if (b.shadow) b.shadow.position.set(b.x, b.y + 0.03, b.z);
+    }
+    spr.setLight(world.spriteLight(b.x, b.y + 0.7, tmp));
+  }
+  for (const f of bed) { f.sprite.play('idle'); f.sprite.update(dt); }
+}
 function showFloor(f) {
   if (world) world.dispose();
-  for (const v of folk) { people.remove(v.sprite.group, v.shadow); } if (goat) people.remove(goat.sprite.group, goat.shadow);
-  folk = []; goat = null;
+  for (const v of [...folk, ...beasts, ...bed]) { people.remove(v.sprite.group); if (v.shadow) people.remove(v.shadow); if (v.glowMesh) people.remove(v.glowMesh); } if (goat) people.remove(goat.sprite.group, goat.shadow);
+  folk = []; beasts = []; bed = []; goat = null;
   const first = plan.slice(0, f).reduce((a, b) => a + b, 0), here = plan[f] > 0 ? spotsByFloor[f] : [];
-  world = buildWorld(Object.create(level.floors[f], { traps: { value: [] }, calm: { value: true } }), { seed: level.id * 100 + f, daylight: f === 0, theme: level.theme, village: villageFor(here, plan[f], levelId, f, level.theme, { floor: level.floors[f], N: decorN, busy: f === busiestFloor(), dress: dressed() }) });
+  world = buildWorld(Object.create(level.floors[f], { traps: { value: [] }, calm: { value: true } }), { seed: level.id * 100 + f, daylight: f === 0, theme: level.theme, paint: paintOf(), village: villageFor(here, plan[f], levelId, f, level.theme, { floor: level.floors[f], N: decorN, busy: f === busiestFloor(), dress: dressed() }) });
   village = world.village && world.village.houses.length ? { info: world.village } : null;
   scene.add(world.group);
   floorNow = f; floorBuilt = f; builtWith = plan.join(',');
   if (village) village.info.houses.forEach((h, i) => {                         // the family of each house
-    const sizeOf = familyOf(levelId, first + i);
+    const sizeOf = first + i < live.houses ? familyOf(levelId, first + i) : 0;      // the houses after the families' are the dwellers' own
     for (let k = 0; k < sizeOf; k++) {
       const id = k === 0 || pool() < 0.75 ? FOLK[Math.floor(pool() * FOLK.length)] : LOOKS[Math.floor(pool() * LOOKS.length)], sprite = new PixelSprite(id, { glow: 1.4 }), shadow = shadowOf(0.9, 0.5);
       const v = { sprite, shadow, home: h, x: h.x + (k - (sizeOf - 1) / 2) * 1.3 + (pool() - 0.5) * 0.4, y: h.y, z: 0.4 + (k % 3) * 0.2 + pool() * 0.1, state: 'wait', t: pool() * 4, tx: 0, speed: 0.38 + pool() * 0.2, walks: id.startsWith('hero') };
       v.x = clamp(v.x, h.a, h.b); sprite.group.scale.setScalar(SMALL); sprite.face(pool() < 0.5 ? -1 : 1, true); people.add(sprite.group, shadow); folk.push(v);
     }
   });
+  if (village) { addWorkers(first); addBeasts(f); addFlowers(f); }
   relax();
   if (village && village.info.houses.length >= 2) {                                // and a goat, if the village is big enough to keep one
     const h = village.info.houses[0], sprite = new PixelSprite(levelId % 2 ? 'goat1' : 'goat3', { glow: 0 }), shadow = shadowOf(1.0, 0.5);
@@ -196,10 +269,13 @@ window.addEventListener('keydown', (e) => {
 });
 function resize() { const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); lens.setSize(); hud.resize(w, h); }
 window.addEventListener('resize', resize); resize();
-if (desk) desk.onChange((s) => { game = s; useWords(s.settings); const dn = clamp(decorOfGame(), 0, 7); if (dn !== decorN) { decorN = dn; showFloor(clamp(floorNow, 0, level.floors.length - 1)); } if (!params.has('houses')) { const was = live.houses; live = counts(); if (live.houses !== was) { plan = allocate(live.houses); showFloor(clamp(floorNow, 0, level.floors.length - 1)); } } });
+let builtFolk = '';
+const folkKey = () => { const v = folkNow(); if (!v) return ''; const q = (n) => Math.round(n * 4) / 4; return JSON.stringify([v.settled, v.people.map((p) => p.id), Object.entries(v.creatures).map(([k, c]) => [k, Math.round(c.wild), c.bought]), Math.round(v.flowers / 4), v.kinds.length, v.pets.map((p) => p.name), game.folk ? Object.entries(game.folk.paint[levelId] || {}).map(([k, e]) => [k, e.to, q(e.p * 4)]) : 0]); };
+if (desk) desk.onChange((s) => { if (!demo) game = s; useWords(s.settings); const fk = folkKey(); if (fk !== builtFolk && !params.has('houses') && floorBuilt >= 0) { builtFolk = fk; plan = allocate(live.houses + extraHouses()); showFloor(clamp(floorNow, 0, level.floors.length - 1)); } const dn = clamp(decorOfGame(), 0, 7); if (dn !== decorN) { decorN = dn; showFloor(clamp(floorNow, 0, level.floors.length - 1)); } if (!params.has('houses')) { const was = live.houses; live = counts(); if (live.houses !== was) { plan = allocate(live.houses + extraHouses()); showFloor(clamp(floorNow, 0, level.floors.length - 1)); } } });
 if (desk) desk.onChange((s) => { if (!hud.sliding) { const l = lookOf(s.settings); if (JSON.stringify(l) !== JSON.stringify(look)) { look = l; applyLook(renderer, lens, EXPOSURE, look); } } });
 
 progress(90); await painted();
+builtFolk = folkKey();
 showFloor(floorNow);
 window.__world = () => world; window.__village = () => village; window.__hud = hud; window.__floor = showFloor;      // testing aids
 
@@ -207,11 +283,15 @@ window.__world = () => world; window.__village = () => village; window.__hud = h
 const INK = '#3d2c22', SOFT = '#7a6a52';
 function drawHud(dt) {
   hud.time += dt; const c = hud.ctx, W = hud.canvas.width, H = hud.canvas.height; c.clearRect(0, 0, W, H); hud.buttons = [];
+  const gv = folkNow(), gardenLines = gv && gv.settled && (gv.D || gv.S || gv.P || gv.animals > 0.5 || Object.keys(gv.bought).length) ? [`${Math.round(gv.flowers)} flowers of ${gv.kinds.length} kinds, ${Math.round(gv.animals)} animals.`, `Cut each day: ${Math.round(gv.harvest)} flowers, ${Math.round(gv.gold)} gold. Wages ${gv.wages}.`] : [];
   const title = level.name, houses = live.houses, folks = (() => { let n = 0; for (let h = 0; h < houses; h++) n += familyOf(levelId, h); return n; })();
   const lines = houses ? [`${houses} ${houses === 1 ? 'house' : 'houses'}, ${folks} ${folks === 1 ? 'person lives' : 'people live'} here.`, floorLine()].filter(Boolean) : [game && !params.has('houses') && !popOf(game, levelId, game.now || Date.now()).settled ? 'The monsters came back, and everyone has left.' : live.next != null ? `Nobody has moved in yet. The first family comes in about ${Math.max(1, Math.ceil(live.next))} minutes.` : 'Nobody lives here.'];
+  if (gv && gv.settled && (gv.D || gv.S || gv.P) && lines[0] === 'Nobody lives here.') lines[0] = `Working here: ${gv.D} dwellers, ${gv.S} designers, ${gv.P} painters.`;
+  lines.push(...gardenLines);
   const w = Math.max(textWidth(title, 2), ...lines.map((q) => textWidth(q))) + 22, h = 28 + 11 * lines.length + 8;
   hud.panel(8, 8, w, h); drawText(c, title, 18, 16, INK, 2, false); lines.forEach((q, i) => drawText(c, q, 18, 36 + i * 11, i ? SOFT : INK, 1, false));
   hud.button('close', 'Close', W - textWidth('Close') - 16, 8);
+  const placed = []; for (const v of nameTags()) { if (v.state === 'in') continue; const [sx, sy] = project(v.x, v.y + (v.flying || v.kind === 'deer' ? 1.5 : 1.25), v.z), z = hud.zoom || 1, nm = v.name, tw = textWidth(nm); const tx = Math.round(sx / z - tw / 2); let ty = Math.round(sy / z); for (let k = 0; k < 6 && placed.some((q) => Math.abs(q[1] - ty) < 9 && tx < q[0] + q[2] && q[0] < tx + tw); k++) ty += 9; placed.push([tx, ty, tw]); drawText(c, nm, tx, ty, v.kind === 'dweller' ? '#c8f0a0' : v.kind === 'painter' ? '#ffc0e0' : v.kind === 'designer' ? '#b8e4ff' : '#fff2c8', 1, true); }
   if (level.floors.length > 1) {
     const labels = level.floors.map((_, i) => String(i + 1)), bw = labels.map((l) => textWidth(l) + 10), total = bw.reduce((a, b) => a + b + 3, -3);
     let x = Math.round((W - total) / 2); const y = H - 22; drawText(c, 'Floor', x - textWidth('Floor') - 8, y + 3, '#d6ccf2');
@@ -225,7 +305,7 @@ let last = performance.now(), t = 0, smoke = 0;
 function frame(now) {
   governor.frame((now - last) / 1000);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-  peopleFrame(dt, t);
+  peopleFrame(dt, t); beastFrame(dt, t);
   smoke -= dt;
   if (smoke <= 0 && village) { smoke = 0.35; const k = village.info.chimneys[Math.floor(Math.random() * village.info.chimneys.length)]; if (k) sparks.burst(k.x, k.y, k.z, [0.16, 0.15, 0.18], { count: 1, speed: 0.12, up: 0.6, gravity: -0.3, life: 2.2, spread: 0.1, size: 1.1 }); }
   sparks.update(dt);

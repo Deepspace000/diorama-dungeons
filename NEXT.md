@@ -2,6 +2,20 @@
 
 Written 8 December 2026, when work was paused. Read this first when picking the game up again, and keep it current.
 
+## Not released yet: dungeon folk
+
+Two new town buildings, for settled dungeons. Code: `src/game/folk.js` (rules), `src/folkart.js` (people, animals and flowers drawn at run time), `src/folkwin.js` (the panels), plus edits in state.js, buildings.js, town.js, townwin.js, visit.js, world.js, sprite.js. Tests: the last block of `tools/game-test.mjs`. The Windows app and the itch build were not rebuilt, and the version was not bumped.
+
+- **Dungeon Hiring Hall** (40,000 gold). Six people for hire a day, two of each kind, new ones each day. Dweller 6,000 hire / 150 a day (6 per dungeon): grows and sells flowers and herbs. Painter 8,000 / 200 (3): paints walls, floor and trim, 25% of a part per painter per day. Designer 12,000 / 300 (4): raises beauty by 6 a day each, up to 20 each plus 2 per decor level, to 100; beauty opens 9 flower kinds and brings wild animals. Each person already hired makes the next hire cost 12% more. 20 people at most. Wages come out of the pot every hour, only while the dungeon is settled; if the pot is empty the wages are owed and work stops once more than a day is owed. Monsters back: everyone waits in town, the garden freezes.
+- **Creature Shop** (30,000 gold). 13 kinds, 8 of one kind and 40 in all per dungeon. Ladybug 300, butterfly 400, moth 400, bee 600, firefly 800, rabbit 1,500, hedgehog 2,000, duck 3,000, tortoise 4,000, cat 6,000, dog 8,000, goat 12,000, deer 20,000. Cats, dogs and goats get names. Letting one go gives no gold back.
+- **The cycle** (`MODEL` in folk.js). Flowers grow logistically toward room (12 + 40 per dweller). Animals eat a share of the flowers; their droppings raise growth (saturating), bees and butterflies raise it too. A few animals raise the harvest, a crowd lowers it: the sweet spot is about 4 rabbits for 3 dwellers. Bounded, no runaway; tested over 1000 days with the most animals.
+- **Money.** A dweller alone nets about 180 a day on the first dungeon, so a hire pays back in about a month; a full crew with 94 beauty makes several thousand a day. It is a sink early and slow to pay back, not free income.
+- **Paint.** Stored per dungeon as `{from, to, p}` per part; `paintMult` multiplies the stone's per-vertex tint in `buildWorld` (world.js). Only the Visit view shows it so far (not the run view, dungeon.js).
+- **Old saves.** `fitFolk` fills `game.folk` when it is missing. The two new plots are added at the end of `PLOTS`, so existing plots keep their places.
+- **Testing aids.** Visit demo: `visit.html?demo=1&dungeon=3&dw=3&de=4&pa=2&decor=7&beauty=94&bought=rabbit:2,cat:1&paint=wall:%237a2a3a,floor:%23c8a870&zoom=0.85&floor=0`. Town: `?folk=hall|critters:<dungeon>|garden:<dungeon>` with `tab=`, `pick=`, and `see=hall|creatures` to look at a building. `tools/folk-sheet.html` shows every sprite.
+- **Not done / ideas.** Show paint in runs (dungeon.js). The dungeon card is tall and can run off the top of a small screen (it did already). Paint is subtle on the dark stone; a stronger multiply could help.
+- **news.js draft (not added):** "New: the Dungeon Hiring Hall and the Creature Shop. Hire dwellers, designers and painters for a settled dungeon, and let animals loose in it.", "Dwellers grow flowers and herbs and sell them. Designers make a dungeon more beautiful, which opens new flowers. Painters paint it in the colours you pick."
+
 ## Residents' houses
 
 Released as version 0.0.27.

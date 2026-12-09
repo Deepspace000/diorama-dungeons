@@ -13,9 +13,11 @@ export const BUILDINGS = {
   library:  { name: 'Library', cost: 2200, blurb: 'Reading up on creatures: knowledge without the bruises.' },
   herbs:    { name: 'Herbatorium', cost: 1800, blurb: 'Sells healing draughts for less than the bar asks, tonics for the next run, and teas. Brews draughts from glowcaps.' },
   hunter:   { name: 'Monster hunter', cost: 1600, blurb: 'Sells eradication pellets, nets and cages, and buys the monsters your adventurers catch.' },
+  hall:     { name: 'Dungeon Hiring Hall', cost: 40000, blurb: 'Hires dungeon folk: dwellers who grow and sell flowers and herbs, designers who make a dungeon beautiful, and painters. Send them to dungeons that have no monsters left.' },
+  creatures: { name: 'Creature Shop', cost: 30000, blurb: 'Sells peaceful animals to let loose in a settled dungeon: butterflies, rabbits, cats, dogs, deer and more.' },
   loft:     { name: 'Tavern loft', cost: 2000, blurb: 'Two more beds under the roof, so room for two more adventurers.' },
 };
-export const PLOTS = ['park', 'trader', 'smith', 'armourer', 'green', 'library', 'herbs', 'hunter'];      // one staked plot for each, in this order
+export const PLOTS = ['park', 'trader', 'smith', 'armourer', 'green', 'library', 'herbs', 'hunter', 'hall', 'creatures'];      // one staked plot for each, in this order
 
 // The shops, in the order their names are shown. face: the shopkeeper's sprite.
 export const SHOPS = {

@@ -620,6 +620,23 @@ export function buildTown(opts = {}) {
       P.add('planks', x - 0.5, 0.36, z + 1.1, 0.72, 0.72, 0.72, { bevel: 0.07 }); for (const y of [0.16, 0.58]) P.add('#3a3a46', x - 0.5, y, z + 1.1, 0.76, 0.06, 0.76, o);
       for (const [dx, dz, dy] of [[-0.15, -0.12, 0.8], [0.12, -0.08, 0.82], [0, 0.14, 0.82], [-0.18, 0.1, 0.8], [0.18, 0.15, 0.8], [0.02, -0.02, 0.92]]) P.add(PELLET, x - 0.5 + dx, dy, z + 1.1 + dz, 0.2, 0.18, 0.2, { gap: 0, bevel: 0.07 });
       P.add('planks', x - 0.35, 0.18, z + 1.85, 0.5, 0.36, 0.42, { bevel: 0.05 }); P.add(PELLET, x - 0.35, 0.44, z + 1.85, 0.16, 0.14, 0.16, { gap: 0, bevel: 0.06 }); },
+    // the Dungeon Hiring Hall: a long cream hall under a mossy green roof, window boxes in every colour, two banners, paint pots and a cart of flowers outside
+    hall(P, x, z) { walls(P, x, z, 3, 2, 2, 'plaster', [1, 0.94, 0.78]); roof(P, x, z, 3, 2, 2, [0.28, 0.6, 0.34]);
+      for (const cx of [x, x + 1.5, x + 3]) P.add(beam, cx, 1.0, z + 2.03, 0.16, 2.0, 0.16, o); P.add(beam, x + 1.5, 1.95, z + 2.03, 3.1, 0.14, 0.14, o); P.add(beam, x + 1.5, 0.08, z + 2.03, 3.1, 0.14, 0.14, o);
+      P.add(wood2, x + 1.5, 0.55, z + 2.05, 0.7, 1.1, 0.06, o); P.add('#ffd27a', x + 1.5, 0.95, z + 2.1, 0.5, 0.22, 0.04, flat);
+      for (const dx of [0.65, 2.35]) { P.add('#ffd27a', x + dx, 1.25, z + 2.04, 0.5, 0.5, 0.06, flat); P.add(wood2, x + dx, 0.88, z + 2.14, 0.66, 0.16, 0.2, o); ['#ff5a8a', '#ffd23a', '#9a6aff', '#46c8e8', '#ff8a2a'].forEach((c, k) => P.add(c, x + dx - 0.26 + k * 0.13, 1.02 + (k % 2) * 0.05, z + 2.14, 0.1, 0.16, 0.1, flat)); }
+      for (const [dx, c] of [[0.1, '#e8453c'], [2.9, '#3b7be0']]) { P.add(c, x + dx, 1.5, z + 2.08, 0.34, 0.8, 0.05, flat); P.add('#ffd23a', x + dx, 1.05, z + 2.1, 0.34, 0.08, 0.05, flat); }
+      P.add(wood2, x + 1.5, 2.35, z + 2.1, 0.9, 0.34, 0.06, o); P.add('#ff5a8a', x + 1.3, 2.35, z + 2.15, 0.14, 0.14, 0.04, flat); P.add('#46c8e8', x + 1.55, 2.35, z + 2.15, 0.14, 0.14, 0.04, flat); P.add('#ffd23a', x + 1.8, 2.35, z + 2.15, 0.14, 0.14, 0.04, flat);
+      [['#e8453c', 0], ['#46c8e8', 1], ['#ffd23a', 2], ['#58d058', 3]].forEach(([c, k]) => { P.add('#8a8a94', x + 3.55, 0.16, z + 0.6 + k * 0.38, 0.3, 0.32, 0.3, { gap: 0, bevel: 0.05 }); P.add(c, x + 3.55, 0.34, z + 0.6 + k * 0.38, 0.26, 0.06, 0.26, flat); });
+      P.add('planks', x - 0.55, 0.3, z + 1.5, 0.8, 0.5, 0.9, { bevel: 0.05 }); [['#ff5a8a', 0], ['#ffd23a', 1], ['#9a6aff', 2], ['#fff', 3]].forEach(([c, k]) => P.add(c, x - 0.75 + (k % 2) * 0.35, 0.62, z + 1.25 + (k >> 1) * 0.5, 0.26, 0.24, 0.26, flat)); },
+    // the Creature Shop: a low barn under an orange roof with a hutch, a hanging birdcage, and a pen of small animals out the front
+    creatures(P, x, z) { walls(P, x, z, 3, 2, 2, 'plaster', [0.95, 0.84, 0.66]); roof(P, x, z, 3, 2, 2, [1, 0.62, 0.3]);
+      for (const cx of [x, x + 3]) P.add(beam, cx, 1.0, z + 2.03, 0.16, 2.0, 0.16, o); P.add(beam, x + 1.5, 1.95, z + 2.03, 3.1, 0.14, 0.14, o);
+      P.add(wood2, x + 0.8, 0.55, z + 2.05, 0.62, 1.1, 0.06, o); P.add('#ffd27a', x + 2.2, 1.2, z + 2.04, 0.5, 0.5, 0.06, flat); P.add(beam, x + 2.2, 1.2, z + 2.08, 0.5, 0.04, 0.05, o); P.add(beam, x + 2.2, 1.2, z + 2.08, 0.04, 0.5, 0.05, o);
+      P.add(wood2, x + 3.35, 1.2, z + 1.3, 0.05, 0.05, 0.9, o); P.add('#c8a040', x + 3.35, 0.85, z + 1.5, 0.34, 0.4, 0.34, flat); P.add('#ffd23a', x + 3.35, 0.7, z + 1.5, 0.16, 0.16, 0.16, flat);
+      for (let i = 0; i <= 3; i++) for (const cz of [z + 2.7, z + 3.9]) if (i % 1 === 0) P.add('#f6efd8', x + i, 0.3, cz, 0.1, 0.6, 0.1, o); for (const cz of [z + 2.7, z + 3.9]) P.add('#f6efd8', x + 1.5, 0.42, cz, 3, 0.07, 0.07, o); for (const cx of [x, x + 3]) P.add('#f6efd8', cx, 0.42, z + 3.3, 0.07, 0.07, 1.2, o);
+      [['#f4f0e8', 0.5, 0.3], ['#b07840', 1.4, 0.34], ['#e89a4a', 2.2, 0.28], ['#8a8a96', 2.7, 0.24]].forEach(([c, dx, s], k) => { P.add(c, x + dx, s / 2, z + 3.2 + (k % 2) * 0.3, s * 1.2, s, s * 0.8, flat); P.add(c, x + dx + s * 0.55, s * 0.9, z + 3.2 + (k % 2) * 0.3, s * 0.5, s * 0.5, s * 0.5, flat); });
+      P.add('planks', x - 0.5, 0.3, z + 0.7, 0.8, 0.6, 0.7, { bevel: 0.05 }); P.add('#ffd27a', x - 0.5, 0.35, z + 1.06, 0.4, 0.3, 0.04, flat); P.add(wood2, x - 0.5, 0.64, z + 0.7, 0.9, 0.06, 0.8, o); },
     // a fenced garden: a bench, a tree, flowers, and the cat
     park(P, x, z) { for (let i = 0; i <= 3; i++) for (const [cx, cz] of [[x + i, z], [x + i, z + 3], [x, z + i], [x + 3, z + i]]) if (!(cz === z + 3 && i === 1) && !(cz === z + 3 && i === 2)) P.add('#f6efd8', cx, 0.3, cz, 0.1, 0.6, 0.1, o);
       P.add('#f6efd8', x + 1.5, 0.42, z, 3, 0.07, 0.07, o); P.add('#f6efd8', x, 0.42, z + 1.5, 0.07, 0.07, 3, o); P.add('#f6efd8', x + 3, 0.42, z + 1.5, 0.07, 0.07, 3, o);
@@ -638,6 +655,7 @@ export function buildTown(opts = {}) {
     S.add('#c9b98a', p.x + 1.5, 0.45, p.z + 0.1, 2.8, 0.04, 0.04, o); S.add('#c9b98a', p.x + 0.1, 0.45, p.z + 1.5, 0.04, 0.04, 2.8, o);
     S.add('#c9b98a', p.x + 1.5, 0.45, p.z + 2.9, 2.8, 0.04, 0.04, o); S.add('#c9b98a', p.x + 2.9, 0.45, p.z + 1.5, 0.04, 0.04, 2.8, o);
     S.add(wood2, p.x + 1.5, 0.5, p.z + 3.25, 0.12, 1.0, 0.12, o); S.add('planks', p.x + 1.5, 0.95, p.z + 3.27, 0.9, 0.5, 0.08, { gap: 0, bevel: 0.02 });
+    if (p.building === 'hall' || p.building === 'creatures') { lamp(0xffc880, p.x + 1.5, 1.4, p.z + 3.4, 8, 6); lamp(p.building === 'hall' ? 0xff7ac0 : 0xffb050, p.x + 3.4, 0.9, p.z + 1.4, 4, 4); }
     if (p.building === 'hunter') { lamp(0xffc070, p.x + 0.8, 1.5, p.z + 3.6, 8, 6); lamp(0xffb040, p.x - 0.5, 1.1, p.z + 1.1 + 1, 3.5, 3.5); lamp(0xffc070, p.x + 3.4, 1.4, p.z + 2.6, 6, 5); }
     MODELS[p.building](turned(H, p.x + 1.5, p.z + 1.5, TURN[p.building] || 0), p.x, p.z + (p.building === 'hunter' ? 1 : 0));      // the hunter's hut stands a tile forward, so that it shows
     S.build(staked, glow); H.build(built, glow); built.visible = false; group.add(staked, built);
