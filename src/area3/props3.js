@@ -16,7 +16,7 @@ export function plan3(args) {
   for (const f of feats) {
     if (f.kind === 'window') { const c = col(n++); addLight(c, f.x + f.w / 2, f.y + f.h * 0.55, 0.1, 14 + f.h, 9 + f.h * 0.8); addLight(c, f.x + f.w / 2 + 0.5, f.y + 1.2, 1.0, 7, 7); halos.push({ color: c, x: f.x + f.w / 2, y: f.y + f.h * 0.55, z: -1.2, size: 2 + f.w * 0.5 }); }
     else if (f.kind === 'rose') { for (let k = 0; k < 3; k++) addLight(col(n++), f.x + 0.5 + (k - 1) * f.r * 0.7, f.y + f.r + (k === 1 ? 1 : 0), 0.2, 10, 11); }
-    else if (f.kind === 'gulf') addLight(new THREE.Color(0x5ab0ff), (f.x + f.x1) / 2, f.y + 2, 0.6, 12, 16);
+    else if (f.kind === 'gulf') addLight(new THREE.Color(A.gulf || 0x5ab0ff), (f.x + f.x1) / 2, f.y + 2, 0.6, 12, 16);
     else if (f.kind === 'slit') addLight(col(1), f.x + 0.5, f.y + f.tall / 2, 0.6, 3.5, 6);
     else if (f.kind === 'chandelier') { addLight(new THREE.Color(A.candle || 0xffc070), (f.x + 0.5), f.y + 1 - f.drop - 0.3, 0.3, 8, 10); halos.push({ color: 'gold', x: f.x + 0.5, y: f.y + 1 - f.drop - 0.2, z: 0.1, size: 3 }); }
     else if (f.kind === 'lamp') { addLight('lemon', f.x + 0.5, f.y + 1 - f.hang - 0.2, -0.3, 6, 8); halos.push({ color: 'lemon', x: f.x + 0.5, y: f.y + 1 - f.hang - 0.2, z: -0.3, size: 2.4 }); }

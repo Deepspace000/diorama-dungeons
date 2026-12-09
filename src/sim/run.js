@@ -89,6 +89,7 @@ export const MOBS = {
   bossCrab:   { hp: 40, atk: 3.2, r: 1.1, xp: 18, gold: 50, weak: 'bash', resist: 'slash', speed: 1.0, atkCd: 1.4, rank: 'boss', mind: 'crab', brood: 'crab' },
   bossSalamander: { hp: 44, atk: 3, r: 1.1, xp: 20, gold: 55, weak: 'stab', speed: 0.7, atkCd: 1.6, rank: 'boss', mind: 'salamander', brood: 'salamander' },
   bossWisp:   { hp: 42, atk: 3, r: 0.8, xp: 22, gold: 60, weak: 'slash', resist: 'bash', atkCd: 1.4, rank: 'boss', mind: 'wisp', flies: true, brood: 'wisp' },
+  bossGargoyle: { hp: 60, atk: 3.6, r: 1.2, xp: 34, gold: 100, weak: 'bash', resist: 'stab', speed: 0.65, atkCd: 2.2, crush: 1.8, among: 1.3, rank: 'boss', mind: 'golem' },
   bossGolem:  { hp: 60, atk: 3.6, r: 1.2, xp: 28, gold: 80, weak: 'bash', resist: 'stab', speed: 0.6, atkCd: 2.4, crush: 1.6, among: 1.3, rank: 'boss', mind: 'golem' },
 };
 

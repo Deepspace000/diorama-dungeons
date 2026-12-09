@@ -31,6 +31,7 @@ export const CREATURES = {
   bossCrab: ['The Cistern King', 'Boss of Turquoise Cistern. Shuts its shell between pinches; calls crabs at half health.'],
   bossSalamander: ['The Kilnmother', 'Boss of Orange Kilns. Spits fire; calls salamanders at half health.'],
   bossWisp: ['The Pale Lamp', 'Boss of Lilac Vaults. Can only be hit while it is bright; calls wisps at half health.'],
+  bossGargoyle: ['The Obsidian Gargoyle', 'Boss of The Obsidian Spire. A crowned figure of black glass; pounds the floor with both fists.'],
   bossGolem: ['The Keep Warden', 'Boss of Citrine Keep. Pounds the floor with both fists.'],
 };
 const MARK = {        // colours on the maps
