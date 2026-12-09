@@ -351,7 +351,8 @@ check('charms do what they say', moraleChange({ voice: 'quiet', worn: { charm: '
   q.goats[0].fed = 30; h.health = 1; h.morale = 80; h.haul = null; h.doing = null; const r2 = q.send(h.id, 1, sec(1000)); check('too hungry, it stays at home', r2 && !r2.goats);
   let ends = 0, won = [0, 0]; for (const d of [2, 4, 7, 9]) for (let s = 1; s <= 5; s++) for (const g of [0, 1]) { const run = new DungeonRun(getLevel(d), { name: 'A', level: d > 5 ? 6 : 2, kit: { ...STRONG }, slots: 12 }, s * 31, { goats: g ? [{ id: 1, name: 'B', coat: 'goat1' }] : [] }); let n = 0; while (!run.finished && n++ < 30 * 3600) { run.tick(); run.drain(); } if (run.finished) ends++; if (run.result && run.result.kind === 'won') won[g]++; }
   check('runs with goats all come to an end, and they help', ends === 40 && won[1] >= won[0], `won ${won[0]} alone, ${won[1]} with a goat, of 20`);
-  const old = JSON.parse(JSON.stringify(q)); delete old.goats; check('a save from before goats gets some', new Game(old, sec(2000)).goats.length === 3);
+  const old = JSON.parse(JSON.stringify(q)); delete old.goats; check('a save from before goats gets some', new Game(old, sec(2000)).goats.length === 6);
+  { const few = JSON.parse(JSON.stringify(q)); few.goats = few.goats.slice(0, 3); const up = new Game(few, sec(2000)); check('and one from when there were three keeps how they were', up.goats.length === 6 && up.goats[0].fed === q.goats[0].fed && up.goats[0].tame && up.goats[5].fed === 0); }
 }
 
 // ── other tongues ──

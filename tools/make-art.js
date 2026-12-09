@@ -697,7 +697,8 @@ function makeCreatures() {
 const GOAT_BODY = ['b...............', 'bb.bbbqqqbbbbb..', '.bbbbqqqqbbbbbb.', '..bbbbqqbbbbbbb.', '..bbbbbbbbbbbbs.', '..sbsssssssssss.'];
 const GOAT_HEAD = ['.h..h...', 'h..h....', 'hbhb....', 'sbbbbb..', '.bebbbbp', '.bbbbbb.', '..bw....', '...w....'];
 const GOAT_LEGS = [['bb.ss....bb.ss.', 'bb.ss....bb.ss.', 'bb.ss....bb.ss.', 'dd.dd....dd.dd.'], ['bb..ss..bb..ss.', 'bb..ss..bb...ss', 'b...ss.bb....ss', 'd...dd.dd....dd'], ['.bbss.....bbss.', '.bbss.....bbss.', '..bbss...ssbb..', '..dddd...dddd..']];
-const GOATS = { goat1: { b: '#f2eee2', s: '#b8b2a6', d: '#4a4038', h: '#a89468', e: '#1a1420', p: '#f0a8a0', w: '#fffdf4', q: '#f2eee2' }, goat2: { b: '#b4743e', s: '#7a4a26', d: '#2a1c14', h: '#e0d0a0', e: '#1a1010', p: '#e8b090', w: '#f4e6c8', q: '#8a5228' }, goat3: { b: '#5a5468', s: '#3a3548', d: '#1c1824', h: '#d8c898', e: '#ffd870', p: '#c89aa8', w: '#f4f0ff', q: '#f4f0ff' } };
+const GOATS = { goat1: { b: '#f2eee2', s: '#b8b2a6', d: '#4a4038', h: '#a89468', e: '#1a1420', p: '#f0a8a0', w: '#fffdf4', q: '#f2eee2' }, goat2: { b: '#b4743e', s: '#7a4a26', d: '#2a1c14', h: '#e0d0a0', e: '#1a1010', p: '#e8b090', w: '#f4e6c8', q: '#8a5228' }, goat3: { b: '#5a5468', s: '#3a3548', d: '#1c1824', h: '#d8c898', e: '#ffd870', p: '#c89aa8', w: '#f4f0ff', q: '#f4f0ff' },
+  goat4: { b: '#e8b860', s: '#b07c34', d: '#5a3a1c', h: '#f4e8c8', e: '#1a1010', p: '#f0a890', w: '#fff6dc', q: '#f8dc9c' }, goat5: { b: '#a8b4cc', s: '#6e7a98', d: '#2c3048', h: '#e8e4d8', e: '#141828', p: '#f4a8c0', w: '#ffffff', q: '#dce6f8' }, goat6: { b: '#6a3a24', s: '#442214', d: '#1c100c', h: '#c8b080', e: '#ffd870', p: '#d88a7a', w: '#f0dcb8', q: '#f0dcb8' } };
 function goats() {
   const frame = (legs, hx, hy, by = 0) => { const f = newFrame(30, 24); stamp(f, GOAT_LEGS[legs], 4, 18); stamp(f, GOAT_BODY, 3, 12 + by); stamp(f, GOAT_HEAD, 15 + hx, 5 + hy + by); outline(f); return f; };
   for (const [id, colours] of Object.entries(GOATS)) {

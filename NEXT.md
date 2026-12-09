@@ -188,7 +188,7 @@ On the play copy. Not yet uploaded to itch.io.
 
 On the play copy. Not yet uploaded to itch.io.
 
-- Three goats (`src/game/goats.js`, sprites from `goats()` in `tools/make-art.js`). 20 gold a feed (10 until 0.0.13), 25 feeds to be ready. Then one follows an adventurer of your choosing and goes down dungeons with them. It does not count as a member of the party, so the dungeon is no harder. A trip takes 12% off its bar, being driven off another 30%; under 40% it stays at home. How good it is in a fight is `BUTT`: over 240 runs on the hard side, 15% were won alone and 28% with a goat (51% before 0.0.13).
+- Goats, three at first and six since 0.0.14 (`src/game/goats.js`, sprites from `goats()` in `tools/make-art.js`). 20 gold a feed (10 until 0.0.13), 25 feeds to be ready. Then one follows an adventurer of your choosing and goes down dungeons with them. It does not count as a member of the party, so the dungeon is no harder. A trip takes 12% off its bar, being driven off another 30%; under 40% it stays at home. How good it is in a fight is `BUTT`: over 240 runs on the hard side, 15% were won alone and 28% with a goat (51% before 0.0.13).
 - Gardens, vines, buckets, spades and pitchforks: `garden()` and `tools()` in `src/country.js`. They use their own random numbers, so nothing else in the town moved.
 - The right mouse button turns the town (`turnTo` in `src/townwin.js`). There is no way to do it by touch yet.
 - The dialogue from "My dialogue.html" is built in (`src/game/ownscript.js`).
@@ -196,6 +196,10 @@ On the play copy. Not yet uploaded to itch.io.
 ## Version 0.0.12: how much they talk
 
 A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_SAY` in `src/sim/barks.js`). At 0 nobody speaks, in the dungeons or in town.
+
+## Version 0.0.14: a full box for everyone in a party
+
+`partyBoxes` in `src/hud.js`. In a narrow window the boxes lose the experience numbers so that five still fit. The pack and the boss's bar sit above them.
 
 ## What was checked, and what was not
 
