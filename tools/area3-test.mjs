@@ -50,7 +50,8 @@ for (const d of three) {
   check(`${d.name}: floors are much bigger than the Painted Hills' (${Math.max(...Object.values(DUNGEONS).filter((x) => x.area === 2).map((x) => Math.max(...getLevel(x.id).floors.map((f) => f.grid.w * f.grid.h))))})`, biggest > 8000);
   const kinds = L.floors.flatMap((f) => f.grid.toText().split('')); check(`${d.name}: it has rope bridges, ladders and half-steps`, kinds.includes('-') && kinds.includes('H') && kinds.includes('='));
   // runs finish, win or lose, and nobody is stuck
-  const hero = { name: 'Tester', level: 5, xp: 0, kit: { atk: 4, hp: 4, def: 4 }, weapons: ['sword', 'club', 'spear'], potions: 3, slots: 12, knows: Object.fromEntries(Object.keys(MOBS).map((k) => [k, 9])) };
+  const hero = { name: 'Tester', level: 12, xp: 0, traits: [], kit: { atk: 5, hp: 5, def: 5 }, weapons: ['sunSword', 'sunHammer', 'sunLance'], owned: ['sunSword', 'sunHammer', 'sunLance'], worn: { head: 'sunHelm', hands: 'sunGrips', feet: 'sunBoots', charm: 'ring' }, auto: true, potions: 4, slots: 12,      // the best kit there is: area three is meant to be hard (tools/tough3.mjs)
+    knows: Object.fromEntries(Object.keys(MOBS).map((k) => [k, 9])) };
   let done = 0, won = 0; const times = [];
   for (let seed = 1; seed <= 4; seed++) { const run = new DungeonRun(L, structuredClone(hero), seed); let t = 0; while (!run.finished && t++ < 30 * 3600) { run.tick(); run.drain(); } if (run.finished) done++; if (run.result && run.result.kind === 'won') { won++; times.push(Math.round(run.result.time)); } }
   check(`${d.name}: runs finish, and some are won`, done === 4 && won >= 1, `${done}/4 finished, ${won}/4 won, ${times.join('s, ')}s`);

@@ -54,7 +54,7 @@ const FLOORS = [
 
 export default {
   dungeon: {
-    id: 14, area: 3, level: 5, name: 'The Obsidian Spire', dangers: ['trap', 'fall', 'fire'], goldStack: 320, walk: 70, par: 2400, clearXp: 130, power: [22, 28], pop: 4800, armour: 5, tough: 3.5, theme: 'obsidian',
+    id: 14, area: 3, level: 5, name: 'The Obsidian Spire', dangers: ['trap', 'fall', 'fire'], goldStack: 320, walk: 70, par: 2400, clearXp: 130, power: [24, 35], pop: 4800, armour: 5, tough: 5.4, theme: 'obsidian',
     blurb: 'A tower of black glass standing in a deep chasm, veined with gold. Long rope bridges cross the gulf at many heights, and stairs wind up inside the tower to its battlements.',
     build: () => FLOORS.map((F, i) => makeCastle({
       seed: 14100 + i * 983, legs: F.legs, traps: ['spikes', 'dart', 'blade', 'rock', 'flame'], pit: i % 2 ? 'embers' : 'spikes',

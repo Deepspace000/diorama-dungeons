@@ -26,7 +26,7 @@ const FLOORS = [
 
 export default {
   dungeon: {
-    id: 15, area: 3, level: 5, name: 'The Verdigris Labyrinth', dangers: ['trap', 'fall', 'wet'], goldStack: 320, walk: 70, par: 3300, clearXp: 130, power: [24, 31], pop: 4800, armour: 5, tough: 3.9, theme: 'verdigris',
+    id: 15, area: 3, level: 5, name: 'The Verdigris Labyrinth', dangers: ['trap', 'fall', 'wet'], goldStack: 320, walk: 70, par: 3300, clearXp: 130, power: [27, 40], pop: 4800, armour: 5, tough: 6.5, theme: 'verdigris',
     sprites: ['bossMinotaur'],
     blurb: 'Mazes of green copper and wet slate, drowned halls full of reeds, and great ravines crossed on rope bridges. A bull made of bronze is said to wait at the very end.',
     build: () => FLOORS.map((F, i) => makeCastle({

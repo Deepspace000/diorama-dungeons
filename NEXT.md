@@ -3,6 +3,24 @@
 Written 8 December 2026, when work was paused. Read this first when picking the game up again, and keep it current.
 
 
+
+## Area three made tougher (not released yet)
+
+The user: "Make sure the area 3 dungeons are nice and tough." They were softer than their ratings: steel gear (power 20) won the Garnet Citadel a third of the time.
+
+| Id | tough was | tough now | Rated was | Rated now | Steel 20 | Fire 28 | Citrine 42 | Citrine, level 12 (60) |
+|---|---|---|---|---|---|---|---|---|
+| 12 | 3.4 | 5.0 | 18-24 | 20-30 | 5% | 75% | 95% | 100% |
+| 13 | 4.1 | 6.3 | 20-26 | 22-32 | 0% | 70% | 93% | 98% |
+| 14 | 3.5 | 5.4 | 22-28 | 24-35 | 0% | 45% | 93% | 98% |
+| 15 | 3.9 | 6.5 | 24-31 | 27-40 | 0% | 20% | 93% | 100% |
+| 16 | 2.92 | 5.9 | 26-34 | 28-46 | 0% | 10% | 65% | 88% |
+
+* Wins out of 40 at the normal setting, one adventurer alone who knows every creature: `node tools/tough3.mjs <dungeon> [runs] [tough,tough,...]`.
+* Pay, experience and the number of monsters are as they were. Hard, Very hard and Deadly multiply on top, so Deadly there is for parties with pets.
+* `tools/area3-test.mjs` now sends the best kit there is (citrine, level 12) for "some runs are won".
+* News line when released: "The five dungeons of the High Crags are much tougher: creatures and traps there hit harder and take more beating. Their ratings have gone up to match."
+
 ## The cover and the title page (0.0.29)
 
 Released as version 0.0.29.

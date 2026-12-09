@@ -25,7 +25,7 @@ const FLOORS = [
 
 export default {
   dungeon: {
-    id: 12, area: 3, level: 4, name: 'The Glass Cathedral', dangers: ['trap', 'fall', 'cold'], goldStack: 280, walk: 70, par: 1750, clearXp: 110, power: [18, 24], pop: 4200, armour: 5, tough: 3.4, theme: 'marble',
+    id: 12, area: 3, level: 4, name: 'The Glass Cathedral', dangers: ['trap', 'fall', 'cold'], goldStack: 280, walk: 70, par: 1750, clearXp: 110, power: [20, 30], pop: 4200, armour: 5, tough: 5.0, theme: 'marble',
     blurb: 'A cathedral of white marble, far bigger inside than out. Coloured light falls through its windows onto bridges over deep gulfs and stairs that wind up into the towers.',
     build: () => FLOORS.map((F, i) => makeCastle({
       seed: 12100 + i * 977, legs: F.legs, traps: ['spikes', 'dart', 'blade', 'rock', 'flame'], pit: i % 2 ? 'water' : 'spikes',
