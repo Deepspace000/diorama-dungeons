@@ -10,7 +10,7 @@
     "start": "electron .",
     "art": "node tools/make-art.js",
     "serve": "node tools/serve.js",
-    "test": "node tools/sim-test.mjs && node tools/game-test.mjs",
+    "test": "node tools/sim-test.mjs && node tools/game-test.mjs && node tools/area3-test.mjs",
     "site": "node tools/make-editor.mjs && node tools/make-site.js",
     "itch": "node tools/make-itch.js"
   },

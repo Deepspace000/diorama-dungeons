@@ -90,7 +90,7 @@ const TIMES = ['', '', 'twice', 'three times', 'four times', 'five times', 'six 
 const wantedAt = (L) => state.quests.active.filter((e) => QUESTS[e.id] && QUESTS[e.id].level === L && e.got < QUESTS[e.id].n);
 // The town and the Painted Hills are one picture: going from one to the other slides the view along the road.
 let area = 1, glide = null, follow = null;                 // follow: the adventurer the view is staying with
-const areaCentre = (n) => (n === 2 ? town.hills.centre.z - town.centre.z : 0);
+const areaCentre = (n) => (n === 3 ? town.crags.centre.z - town.centre.z : n === 2 ? town.hills.centre.z - town.centre.z : 0);
 function lookTo(n) { follow = null; glide = { x: 0, z: areaCentre(n) }; chosen = null; hover = null; if (zoomTo > 1.6) zoomTo = 1; }
 function go(where) { glide = null; follow = null; place = where; fade = 1; chosen = null; hover = null; pan.set(0, 0, 0); zoomTo = 1; sfx('thud'); }
 const lens = new Lens(renderer, { flat: true }), governor = new Governor(renderer, lens);
@@ -561,7 +561,7 @@ class TownHud extends Hud {
     const mw = this.button('mute', view.muted ? '♪ off' : '♪ on', W - 6 - textWidth(view.muted ? '♪ off' : '♪ on') - 8, 5);
     let left = W - 6 - mw - 3; if (desk.title) { left -= textWidth('Menu') + 8; this.button('menu', 'Menu', left, 5); left -= 3; }
     { const ready = s.quests.active.filter((e) => QUESTS[e.id] && e.got >= QUESTS[e.id].n).length, label = `Quests ${s.quests.active.length}/${QUESTS_AT_ONCE}`, lw = textWidth(label) + 8; left -= lw; this.button('quests', label, left, 5, ready ? { fill: 'rgba(40,90,60,0.9)', edge: '#92e56c', color: '#eaffdc' } : { edge: '#ffe36a' }); left -= 3; }
-    if (place !== 'inside') { const label = area === 2 ? 'Go to the town' : 'Go to the Painted Hills', lw = textWidth(label) + 8; this.button(`look:${area === 2 ? 1 : 2}`, label, left - lw > 190 ? left - lw : W - 6 - lw, left - lw > 190 ? 5 : 21, { edge: '#ffb86a' }); }
+    if (place !== 'inside') { const goes = area === 2 ? [[1, 'Go to the town'], [3, 'Go to the High Crags']] : [[2, 'Go to the Painted Hills']]; let at = left, row = 5; for (const [n, label] of goes) { const lw = textWidth(label) + 8; if (at - lw <= 190) { at = W - 6; row = 21; } at -= lw; this.button(`look:${n}`, label, at, row, { edge: '#ffb86a' }); at -= 3; } }
     if (place === 'inside') this.button('outside', 'Step outside', Math.round((W - textWidth('Step outside') - 8) / 2), 5);
     this.buttons.push(...boxes);
     if (fade > 0) { c.fillStyle = `rgba(4,2,10,${Math.min(1, fade)})`; c.fillRect(0, 0, W, H); }
@@ -1023,6 +1023,8 @@ class TownHud extends Hud {
       for (const [id, B] of Object.entries(BUILDINGS).sort((p, q) => p[1].cost - q[1].cost)) if (B.cost) lines.push([B.name, (s.built || {})[id] ? 'built' : `${B.cost} ●`, (s.built || {})[id] ? null : `showplot:${id}`]);      // set out in two columns, with a way straight to it
     } else if (site.id === 'boarded') lines.push(...wrapText('Nailed shut, and for good reason. Whatever is down there is beyond your adventurers for now.', w - 20));
     else if (site.id === 'road') { lines.push(...wrapText('The road goes over a bridge to the Painted Hills. There are six dungeons there. They are harder than the five around the town, with more traps, jumps and hidden rooms.', w - 20)); buttons.push(['look:2', 'Go to the Painted Hills']); }
+    else if (site.id === 'roadnorth') { lines.push(...wrapText('The bridge goes on to the High Crags. Five huge dungeons stand among spires and ruins there, for the strongest adventurers.', w - 20)); buttons.push(['look:3', 'Go to the High Crags']); }
+    else if (site.id === 'roadback3') { lines.push(...wrapText('The bridge leads back to the Painted Hills.', w - 20)); buttons.push(['look:2', 'Go to the Painted Hills']); }
     else if (site.id === 'roadback') { lines.push(...wrapText('The bridge leads back to the town.', w - 20)); buttons.push(['look:1', 'Go to the town']); }
     else if (site.building || site.id === 'beds') {
       const id = site.building || 'loft', B = BUILDINGS[id], up = !!(s.built || {})[id];
@@ -1073,7 +1075,7 @@ const scaleAt = (z) => wholeTown() / z / window.innerHeight;       // how far ac
 function slide(fromX, fromZ, px, py, k) {
   glide = null; follow = null;
   const dx = px * k, dy = py * k / Math.sin(PITCH);
-  pan.x = clamp(fromX - dx * right.x - dy * Math.sin(yaw), town.bounds.x0 - town.centre.x + 6, town.bounds.x1 - town.centre.x - 6); pan.z = clamp(fromZ - dx * right.z - dy * Math.cos(yaw), town.bounds.z0 - town.centre.z + 4, town.hills.far - town.centre.z);
+  pan.x = clamp(fromX - dx * right.x - dy * Math.sin(yaw), town.bounds.x0 - town.centre.x + 6, town.bounds.x1 - town.centre.x - 6); pan.z = clamp(fromZ - dx * right.z - dy * Math.cos(yaw), town.bounds.z0 - town.centre.z + 4, town.crags.far - town.centre.z);
 }
 onPinch(() => { drag = null; }, (ratio, x, y, dx, dy) => {
   const old = zoom; zoom = zoomTo = clamp(zoom * ratio, FARTHEST, 3.2);
@@ -1198,6 +1200,7 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 if (params.get('area') === '2') pan.z = areaCentre(2);
+if (params.get('area') === '3') pan.z = areaCentre(3);
 if (params.has('at')) { const [ax, az] = params.get('at').split(',').map(Number); pan.set(ax - town.centre.x, 0, az - town.centre.z); }       // testing aid: look at this spot
 if (params.has('choose')) chosen = sitesNow().find((s) => s.id === params.get('choose')) || null;       // testing aids
 if (params.has('shop')) chosen = shopAt(params.get('shop'), Number(params.get('for')));

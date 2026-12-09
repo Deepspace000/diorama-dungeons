@@ -29,7 +29,7 @@ const PALETTE = {
 };
 // kind: 'town' (mouth faces south), 'hollow' (Glowcap Hollow, faces east) or 'hills' (the Painted Hills mouths, south)
 const MARK = { town: { lintelY: 2.2, half: 0.8, lv: 0.16, v0: 0.1 }, hollow: { lintelY: 2.2, half: 0.8, lv: 0.16, v0: 0.1 }, hills: { lintelY: 2.9, half: 1.25, lv: 0.42, v0: 0.95 } };
-export const markKind = (site) => (site.id === 'cave' ? 'hollow' : site.area === 2 ? 'hills' : 'town');
+export const markKind = (site) => (site.id === 'cave' ? 'hollow' : site.area >= 2 ? 'hills' : 'town');
 
 // Builds the dressing for one dungeon with the first `owned` decorations. Returns a group, added to root.
 export function settledMark(root, site, kind, dungeon, owned, Bricks) {

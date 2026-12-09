@@ -313,7 +313,7 @@ for (const shape of ['zigzag', 'stair', 'shaft', 'ring']) for (let s = 1; s <= 1
 check('dungeons come in different shapes', shapes.size >= 5 && builtAll, [...shapes].join(', '));
 
 // ── the Painted Hills ──
-{ const hills = Object.values(DUNGEONS).filter((d) => d.area === 2), near = Object.values(DUNGEONS).filter((d) => d.area !== 2), all = hills.map((d) => getLevel(d.id)), floors = all.flatMap((L) => L.floors), old = near.flatMap((d) => getLevel(d.id).floors);
+{ const hills = Object.values(DUNGEONS).filter((d) => d.area === 2), near = Object.values(DUNGEONS).filter((d) => (d.area || 1) === 1), all = hills.map((d) => getLevel(d.id)), floors = all.flatMap((L) => L.floors), old = near.flatMap((d) => getLevel(d.id).floors);
   check('six dungeons in the Painted Hills, each with its own colours and its own boss', hills.length === 6 && new Set(all.map((L) => L.theme)).size === 6 && new Set(all.flatMap((L) => L.floors.at(-1).mobs.map((m) => m.kind).filter((k) => MOBS[k].rank === 'boss'))).size === 6, hills.map((d) => d.name).join(', '));
   const per = (fs, f) => fs.reduce((a, x) => a + f(x), 0) / fs.length, rooms = (f) => (f.secrets ? f.secrets.length : f.secret ? 1 : 0);
   check('more hidden rooms than before, traps and jumps on every floor, and platforms in every dungeon', per(floors, rooms) > 2 * per(old, rooms) && floors.every((f) => f.traps.length && f.grid.jumps) && all.every((L) => L.floors.some((f) => f.grid.toText().includes('-'))), `${per(floors, rooms).toFixed(1)} hidden rooms a floor against ${per(old, rooms).toFixed(1)}, ${per(floors, (f) => f.traps.length).toFixed(1)} traps and pits`);

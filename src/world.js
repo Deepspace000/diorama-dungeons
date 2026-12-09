@@ -11,6 +11,7 @@ import { rng } from './sim/rng.js';
 import { THEMES } from './themes.js';
 import { BONDS, layBricks, cutTris } from './masonry.js';
 import { planHills } from './hillprops.js';
+import { plan3 } from './area3/props3.js';
 
 export const GLOW = {
   teal: new THREE.Color(0x2dffc8), violet: new THREE.Color(0x9a5cff), pink: new THREE.Color(0xff4fa3),
@@ -145,13 +146,13 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   // coloured washes from out in front, so the cut face of the rock is never plain black
   for (const [x, y] of idols) addLight(T.idolGlow || 'teal', x + 0.5, y + 0.85, -0.5, 1.8, 3.6);
   for (const [x, y] of beams) { addLight(new THREE.Color(T.beams.color), x + 0.5, y + 0.4, 0.3, T.beams.power, 10); halos.push({ color: 'ice', x: x + 0.5, y: y - downFrom(x, y) + 1.2, z: 0.2, size: 3 }); }
-  const furnish = T.bond ? planHills({ T, level, G, W, H, dice: trand, rock, isAir, grounds, ceilings, spread, upFrom, downFrom, busy, cellKey, addLight, halos }) : null;
+  const furnish = T.bond ? (T.area3 ? plan3 : planHills)({ T, level, G, W, H, dice: trand, rock, isAir, grounds, ceilings, spread, upFrom, downFrom, busy, cellKey, addLight, halos }) : null;
   // a visit (src/village.js): the village is built knowing where the dungeon's own things stand, and its lamps are lit before the stone is, so that the stone takes their glow too
   const V = village ? village([...statues, ...idols, ...puddles, ...(furnish ? furnish.taken : [])]) : null;
   if (V) for (const L of V.lights) addLight(L.color, L.x, L.y, L.z, L.power, L.range);
   const washes = T.washes;
   let n = 0;
-  for (let y = 5; y < H; y += 11) for (let x = 2; x < W + 4; x += 9) addLight(new THREE.Color(washes[(n++ + (y > 10 ? 2 : 0)) % 4]), x + (y > 10 ? 4 : 0), y, 6.5, T.bond ? 13 : 8, 25, true);
+  for (let y = 5; y < H; y += 11) for (let x = 2; x < W + 4; x += 9) addLight(new THREE.Color(washes[(n++ + (y > 10 ? 2 : 0)) % 4]), x + (y > 10 ? 4 : 0), y, 6.5, T.bond ? (T.area3 ? 6 : 13) : 8, 25, true);
   if (daylight) addLight(new THREE.Color(0xbcd6ff), level.start.x + 1, H + 5, 5, 36, 22, true);       // daylight spilling over the top
   else addLight(new THREE.Color(0x6a8cff), level.start.x + 0.5, H - 2, 0.6, 7, 9);                     // deeper down, only a cold glow from the shaft above
 

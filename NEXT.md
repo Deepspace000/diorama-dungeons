@@ -117,6 +117,37 @@ Released as version 0.0.25.
 4. **Pre-made:** every picture, sound and behaviour for the existing creatures, the six block kinds of each theme, chests, springs, cocoons, traps, pits and glowing decor. **New:** each `enemies` entry needs a sprite (`assets/sprites/<id>.png` and `.json`, plus `_glow.png`, via `tools/make-art.js`), a `MOBS` entry, and a name in the dungeon's lists. If its `mind` is an existing behaviour nothing else is needed; a behaviour that is not in the list means new code in `src/sim/run.js`. New `gather` items and `treasure` materials need to exist in the materials the shops and quests understand.
 5. Run `npm test` and `tools/calibrate.mjs`; open the dungeon with `--solo` to see it.
 
+## Not released yet: area 3 (foundation and dungeon 12)
+
+Area three is the High Crags: a third island past the Painted Hills, with five huge dungeons (12 to 16). This push is the foundation and the first dungeon, 12, The Glass Cathedral (level 4, rated power 18 to 24, five floors). Dungeons 13 to 16 are written by other sessions in parallel: read `src/area3/README.md`, which says exactly which file to make and which one line to add.
+
+**What exists**
+
+* `src/area3/pieces.js`: fourteen rooms (hall, arcade of alcoves, longstair, chasm with rope bridges in three variants, spire, battlements, atrium, cathedral, fountain court, Gaudi cave, swamp, labyrinth, trapped hall, pit). `src/area3/gen3.js` strings them into legs and stacks the legs into floors up to 170 x 125 blocks (the Hills' biggest is about 3,300 blocks; these run 8,000 to 17,000). Floors go up as well as down inside rooms. Rope bridges are rows of `-` cells with at most one block of sag a column, which the hero walks over like any other platform.
+* `src/area3/props3.js` draws it: stained glass windows and a rose window (emissive panes, coloured light baked into the stone round them), rope bridges with planks and hand ropes, columns, balconies, chandeliers, fountains, the dark of a gulf, reeds and water, mosaic-covered Gaudi pillars. World.js calls `plan3` instead of `planHills` when a theme has `area3`; plan3 keeps the Hills' banners, traps and pits.
+* `src/area3/island.js`: the island, five mouths (only the built ones have a door and a name; the others are boarded), a long bridge from the north end of the hills (hills.js now has a `roadnorth` site and a path to it). Town.js, townwin.js (a second "Go to" button on the hills, page 3 in the dungeon list), dressing.js and state.js (`allSettledOnce` still means the first eleven) know about area 3.
+* `src/area3/index.js` lists the modules; `levels.js`, `themes.js` and the island read it. `d12.js` is the pattern. Marble pictures come from `tools/area3-art/d12.js` (make-art.js runs every file in that folder).
+* `tools/area3-test.mjs` is in `npm test`: floors walkable top to exit, nobody in the rock, runs finish and replay, bigger than the Hills, and a hash check that dungeons 1 to 11 still make exactly the floors in `tools/area3-baseline.json` (made from the code before area three; do not regenerate it unless you mean to change an old dungeon).
+* dungeon.js testing aids: `?floor=N` starts the run on floor N, `?cam=x,y` holds the camera there (zoom 0.05 is the whole floor). The camera far plane is 520 in area three, and the wide view is less blurred.
+
+**Decisions made while nobody could be asked**
+
+* Dungeon 12 reuses the Keep Warden golem sprite as its boss ("The Glass Bishop") instead of a new picture; a new boss needs a sheet in `tools/area3-art/`. The rest of its creatures are the existing ones.
+* Level 4, power 18 to 24, tough 3.4, par 1,750 s (a winning run takes about 1,500 s), pop 4,200. `tools/calibrate.mjs` shows 0% at every step for every dungeon from 11 on (its ladder stops at power 11), so the numbers were set from `sim-test` against dungeon 11 instead: about 6 of 8 wins, grades A and B, the same as the Keep.
+* Marble, not new stone shapes: the theme uses the `slabs` bond with a new `marble_*` set of pictures. Colour comes from stained glass light, so the stone itself is white and warm.
+* Only dungeon 12's mouth is open. Slots 13 to 16 have a name and a hint in `index.js` (`SLOTS`) and a spot on the island (`SPOTS` in island.js).
+
+**Critic (two rounds, a Sonnet reviewer looking at the pictures):** verdict both times "good but needs work". Praised: the island, the nave with its stained glass and rose window, the fountain court. Fixed after round one: each room's wall takes its own colour (green swamp, orange mosaic Gaudi cave, dark maze, slate tower), deeper gulfs with a glow far below, bigger rose window, fewer carved signs, a brighter cathedral door, darker rock so the lit rooms glow. Still said: swamp, maze, spire and bridge read weakly at a distance, and the rock mass is large and plain; a prop or two more per room type would help (fireflies and hanging vines in the swamp, a tower silhouette on the spire).
+
+**What is left**
+
+* Dungeons 13 to 16 (stone, rooms, boss, numbers, pictures), with their mouths' own architecture in island.js.
+* A boss sprite for 12; it uses the golem.
+* The wide view of a floor is mostly rock; the tilt-shift looks muddy there. A darker rock mass or a closer start would help.
+* Sprite lighting on the island, walking adventurers over the long bridge (the way list is built; not watched), and the Hills' trees cover part of the new path to the bridge.
+* Gaudi caves have organic pillars, benches and tiles, but their walls are the usual courses of brick; a curved wall treatment in world.js would finish them.
+* Build time of a big floor's baked lighting (a few seconds); if more rooms are added per floor, consider baking by region.
+
 ## Not released yet: tiers of gear, quests, a bigger town
 
 Built on the night of 8 December 2026. Released as version 0.0.6.

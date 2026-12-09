@@ -60,8 +60,11 @@ useWords(game && game.settings);
 let record = desk && params.has('run') ? (await desk.run(Number(params.get('run'))) || {}).rec || null : null;
 const levelId = record ? record.levelId : Number(params.get('dungeon') || 1);
 const level = getLevel(levelId);
+if (level.area === 3) { camera.far = 520; camera.updateProjectionMatrix(); }       // area three is wider and taller
+// testing aids: ?floor=N starts the run on floor N, ?cam=x,y holds the camera there
+const showOnly = null, holdCam = params.has('cam') ? params.get('cam').split(',').map(Number) : null;
 await loadSprites([...Array.from({ length: LOOKS }, (_, i) => (i ? 'hero' + (i + 1) : 'hero')), ...GOATS.map((g) => g.coat), 'slime', 'slimelet', 'bat', 'spider', 'boss', 'beetle', 'sporeling', 'bossBeetle', 'bossBat', 'bossSpider', 'bossSpore',
-  ...(level.area === 2 ? ['wasp', 'frog', 'crab', 'mimic', 'salamander', 'wisp', 'golem', 'bossWasp', 'bossFrog', 'bossCrab', 'bossSalamander', 'bossWisp', 'bossGolem', 'jet', 'blade', 'boulder', 'dart', 'ember', 'brickbat'] : []),
+  ...(level.area >= 2 ? ['wasp', 'frog', 'crab', 'mimic', 'salamander', 'wisp', 'golem', 'bossWasp', 'bossFrog', 'bossCrab', 'bossSalamander', 'bossWisp', 'bossGolem', 'jet', 'blade', 'boulder', 'dart', 'ember', 'brickbat'] : []),
   'chest', 'cocoon', 'spring', 'slash', 'glowcap', 'vein', 'fire', 'folk_brother']);
 await loadGoods();
 const lens = new Lens(renderer), governor = new Governor(renderer, lens);
@@ -71,11 +74,11 @@ const view = new RunView(scene, sparks, hud);
 
 // The scenery is built one floor at a time, and rebuilt when the adventurer goes down a ladder.
 progress(90); await painted();
-let world = buildWorld(level.floors[0], { seed: level.id * 100, daylight: true, theme: level.theme }), shownFloor = -1, needFloor = false, veil = 0;
+let world = buildWorld(showOnly || level.floors[0], { seed: level.id * 100, daylight: true, theme: level.theme }), shownFloor = -1, needFloor = false, veil = 0;
 scene.add(world.group);
 function showFloor() {
   world.dispose();
-  world = buildWorld(run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0, theme: level.theme });
+  world = buildWorld(showOnly || run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0, theme: level.theme });
   scene.add(world.group);
   view.setFloor(world, run);
   shownFloor = run.floorIndex; needFloor = false; veil = 1;
@@ -111,6 +114,7 @@ let zoom = clamp(Number(params.get('zoom') ?? 0.05), 0, 1), zoomTo = zoom;
 // ── starting a run ──
 function begin(theRun) {
   run = theRun; acc = 0; step = 0; mode = 'run'; shownFloor = -1;
+  if (params.has('floor')) run.enterFloor(Number(params.get('floor')) - 1);
   view.begin(run); hud.startRun(); showFloor();  window.__run = run;       // testing aid
   if (!params.has('zoom')) { zoom = 0.05; zoomTo = 0.72; }
 }
@@ -239,6 +243,7 @@ function placeCamera(t, dt) {
   zoom += (zoomTo - zoom) * Math.min(1, dt * 2.2);
   const h = run ? run.hero : null;
   if (h) { follow.x += (h.x - follow.x) * Math.min(1, dt * 4); follow.y += (Math.min(h.y, world.size.h + 0.5) - follow.y) * Math.min(1, dt * 4); }
+  if (holdCam) follow.set(holdCam[0], holdCam[1], 0);
   const wideH = Math.max(world.size.h + 3, (world.size.w + 2) / camera.aspect), closeH = 5.2;
   const viewH = lerp(wideH, closeH, zoom), dist = viewH / (2 * Math.tan(rad(FOV / 2)));
   aside += ((mode === 'report' ? viewH * camera.aspect * 0.27 : 0) - aside) * Math.min(1, dt * 2);     // step aside so the report card does not cover the adventurer
@@ -399,7 +404,7 @@ function frame(now) {
   sparks.update(dt);
   const focusY = placeCamera(t, dt);
   world.update(t, renderer.domElement.height, FOV);
-  lens.render(scene, camera, focusY, lerp(0.3, 0.17, zoom));
+  lens.render(scene, camera, focusY, lerp(level.area === 3 ? 0.1 : 0.3, 0.17, zoom));
 
   veil = Math.max(0, veil - dt * 2.2);
   hud.draw(dt, { project, running: !!run && mode !== 'naming' && mode !== 'picking', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
