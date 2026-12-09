@@ -18,7 +18,7 @@ for (const name of fs.readdirSync(path.join(html, 'src')).filter((n) => n.endsWi
   const file = path.join(html, 'src', name);
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('../node_modules/three/', '../lib/three/'));
 }
-fs.writeFileSync(path.join(html, 'index.html'), '<!doctype html>\n<meta charset="utf-8">\n<title>Diorama Dungeons: Pocket Quests</title>\n<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">\n<style>html, body { margin: 0; height: 100%; background: #000; }</style>\n<script>location.replace(\'src/index.html\');</script>\n');
+fs.writeFileSync(path.join(html, 'index.html'), '<!doctype html>\n<meta charset="utf-8">\n<title>Diorama Dungeons</title>\n<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">\n<style>html, body { margin: 0; height: 100%; background: #000; }</style>\n<script>location.replace(\'src/index.html\');</script>\n');
 
 // the Windows version: the same files the game runs from here, put together with Electron
 const app = path.join(OUT, 'app');

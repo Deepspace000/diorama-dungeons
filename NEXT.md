@@ -210,6 +210,10 @@ A slider under Settings, 0 to 10, starting at 3 (`TALK`, `quietSpell` and `MUST_
 - `goTo` in `src/townwin.js`: a click on a box in the list. Someone in the tavern is shown there; someone down a dungeon gets their window.
 - `hero.treat` holds what a treat started from and gets to; `event` draws the card. The stories are `TALES` in `src/game/talk.js`, and are in the dialogue editor under Treats.
 
+## Version 0.0.20: the name
+
+The game is called Diorama Dungeons, without "Pocket Quests". On the play copy and itch.io. The itch.io banner is `docs/cover/banner.png` (`python tools/make-cover.py banner`), the cover `docs/cover/cover-630.png`.
+
 ## Version 0.0.19: plots that light up, goats that graze
 
 - `ghosts` and `glowPlots` in `src/townwin.js`. They show while the pot's card, or an empty plot's, is open.

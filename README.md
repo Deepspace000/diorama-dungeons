@@ -1,4 +1,4 @@
-# Diorama Dungeons: Pocket Quests
+# Diorama Dungeons
 
 An idle game for Windows: send adventurers into pocket-sized dungeons, get their runs graded, and build a town from a tiny tavern.
 
