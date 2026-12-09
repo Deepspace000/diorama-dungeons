@@ -188,7 +188,7 @@ On the play copy. Not yet uploaded to itch.io.
 
 On the play copy. Not yet uploaded to itch.io.
 
-- Three goats (`src/game/goats.js`, sprites from `goats()` in `tools/make-art.js`). 10 gold a feed, 25 feeds to be ready. Then one follows an adventurer of your choosing and goes down dungeons with them. It does not count as a member of the party, so the dungeon is no harder. A trip takes 12% off its bar, being driven off another 30%; under 40% it stays at home. All these numbers are guesses.
+- Three goats (`src/game/goats.js`, sprites from `goats()` in `tools/make-art.js`). 20 gold a feed (10 until 0.0.13), 25 feeds to be ready. Then one follows an adventurer of your choosing and goes down dungeons with them. It does not count as a member of the party, so the dungeon is no harder. A trip takes 12% off its bar, being driven off another 30%; under 40% it stays at home. How good it is in a fight is `BUTT`: over 240 runs on the hard side, 15% were won alone and 28% with a goat (51% before 0.0.13).
 - Gardens, vines, buckets, spades and pitchforks: `garden()` and `tools()` in `src/country.js`. They use their own random numbers, so nothing else in the town moved.
 - The right mouse button turns the town (`turnTo` in `src/townwin.js`). There is no way to do it by touch yet.
 - The dialogue from "My dialogue.html" is built in (`src/game/ownscript.js`).

@@ -342,7 +342,7 @@ check('charms do what they say', moraleChange({ voice: 'quiet', worn: { charm: '
 {
   const q = new Game(null, T0), h = q.addHero('Bram'), k = q.addHero('Pim'); h.kit = { ...STRONG }; q.gold = 1000; let feeds = 0;
   check('an unfed goat follows nobody', !q.act('goatwith', [1, h.id], T0)); while (q.act('feedgoat', [1], T0)) feeds++;
-  check('it takes a lot of food', feeds === 25 && q.gold === 750 && q.goats[0].tame && q.goats[0].fed === 100, `${feeds} feeds`);
+  check('it takes a lot of food', feeds === 25 && q.gold === 500 && q.goats[0].tame && q.goats[0].fed === 100, `${feeds} feeds`);
   check('a ready goat takes up with whoever you say', q.act('goatwith', [1, h.id], T0) && q.goats[0].with === h.id);
   const rec = q.send(h.id, 1, T0), a = Game.play(rec, 900).run, b = Game.play(rec, 900).run, alone = new DungeonRun(getLevel(1), rec.hero, rec.seed, {});
   check('it goes down with them, and the dungeon is no harder for it', rec.goats.length === 1 && a.many === 1 && a.stats.spawned > 0 && alone.many === a.many && q.send(k.id, 1, T0).goats === undefined);
