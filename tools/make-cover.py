@@ -45,7 +45,9 @@ def put(base, im, x, y, shadow=18):
 
 GOAT = Image.open(os.path.join(ROOT, 'assets', 'sprites', 'goat1.png')).convert('RGBA').crop((0, 0, 30, 24)).transpose(Image.FLIP_LEFT_RIGHT)
 def band(base, high=54):
-    d = ImageDraw.Draw(base); d.rectangle([0, H - high, W, H], fill=(255, 203, 82, 255)); d.rectangle([0, H - high, W, H - high + 4], fill=(255, 242, 190, 255)); t = 'EARLY ACCESS'; text(base, t, (W - width(t, 5)) // 2, H - high + 12, 5, (42, 18, 40, 255))
+    """Along the foot: who made it, and that it is early access."""
+    d = ImageDraw.Draw(base); d.rectangle([0, H - high, W, H], fill=(255, 203, 82, 255)); d.rectangle([0, H - high, W, H - high + 4], fill=(255, 242, 190, 255)); ink = (42, 18, 40, 255)
+    text(base, 'BICKERING GOAT STUDIOS', 28, H - high + 14, 5, ink); t = 'EARLY ACCESS'; tw = width(t, 5); d.rectangle([W - tw - 56, H - high + 4, W, H], fill=ink); text(base, t, W - tw - 28, H - high + 14, 5, (255, 203, 82, 255))
 def whole(screen):
     """The whole game screen, with the name above it."""
     sh = round(screen.height * W / screen.width); top = H - sh - 54
