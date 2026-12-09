@@ -1,6 +1,19 @@
 import { touch } from './touch.js';
 import { LOOK } from './look.js';
 import { WEAPONS, STACK, plainOf } from './sim/gear.js';
+// The personalities a new adventurer can have, as offered when the very first one arrives (the keys are VOICES in sim/barks.js).
+export const PERSONALITIES = {
+  optimistic: { label: 'Optimistic', hint: 'Expects the best. Drinks a draught late.' },
+  angry:      { label: 'Angry', hint: 'Quick to anger. Drinks a draught late.' },
+  funny:      { label: 'Funny', hint: 'Always making jokes.' },
+  chatty:     { label: 'Chatty', hint: 'Talks all the time.' },
+  quiet:      { label: 'Quiet', hint: 'Says very little.' },
+  rigid:      { label: 'Rigid', hint: 'Likes rules and things done properly.' },
+  dark:       { label: 'Dark', hint: 'Grim jokes about death.' },
+  depressed:  { label: 'Depressed', hint: 'Low and gloomy. A loss hits hard.' },
+  neurotic:   { label: 'Neurotic', hint: 'Worries about everything. Drinks a draught early.' },
+  scared:     { label: 'Scared', hint: 'Easily frightened. Drinks a draught early.' },
+};
 
 // Everything drawn over the scene, in a hand-made pixel font on a small canvas that is scaled up
 // crisply: the stat block, speech bubbles, damage numbers, health bars, buttons, the name prompt
@@ -119,7 +132,7 @@ export class Hud {
     this.least = least; this.bigger = bigger;
     this.canvas = canvas; this.ctx = canvas.getContext('2d');
     this.floats = []; this.bubble = null; this.buttons = []; this.mouse = { x: -1, y: -1 };
-    this.report = null; this.naming = null; this.titleT = 0; this.warnT = 0; this.time = 0; this.bannerT = 0; this.bannerText = ''; this.streak = 0; this.streakT = 0;
+    this.report = null; this.naming = null; this.picking = null; this.titleT = 0; this.warnT = 0; this.time = 0; this.bannerT = 0; this.bannerText = ''; this.streak = 0; this.streakT = 0;
   }
   resize(cssW, cssH) {
     if (this.css && (this.css[0] !== cssW || this.css[1] !== cssH)) this.shrink = 0;      // a window of another size: work out the lettering afresh
@@ -133,6 +146,7 @@ export class Hud {
   // notes: extra lines under the loot, each { text, color }
   showReport(result, buttons, notes = []) { this.report = { result, buttons, age: 0, shown: 0, notes: notes.flatMap((n) => wrapText(n.text, 222).map((text) => ({ text, color: n.color }))) }; }
   askName(suggestion) { this.naming = { text: suggestion || '', age: 0 }; }
+  askVoice(name) { this.picking = { name }; }      // then their personality, from all of them (PERSONALITIES)
   // A box of advice that waits for any key. Hints are turned off in Settings, on the title screen.
   // floating: it sits near the top while the game carries on under it, types itself out, and closes itself after a while.
   showHint(text, prompt = touch.on ? 'Tap to start' : 'Press any key to start', floating = false) { this.hint = { text, prompt, floating, age: 0 }; }
@@ -364,6 +378,7 @@ export class Hud {
     if (view.look && !this.report) this.drawLook(view.look, W);
     if (view.veil > 0) { c.fillStyle = `rgba(4,2,10,${Math.min(1, view.veil)})`; c.fillRect(0, 0, W, H); if (view.floors > 1 && view.veil > 0.25) { const text = `Floor ${view.floor}`; drawText(c, text, Math.round((W - textWidth(text, 2)) / 2), Math.round(H / 2) - 8, '#cfc8e8', 2); } }
     if (this.naming) this.drawNaming(dt, W, H);
+    if (this.picking) this.drawPicking(W, H);
     if (this.hint) this.drawHint(dt, W, H);
     if (this.report) this.drawReport(dt, W, H);
   }
@@ -421,6 +436,12 @@ export class Hud {
     n.typed = Math.min(n.text.length, n.floating ? Math.floor(n.age * 26) : n.text.length);
     if (!n.floating || n.age > typing) drawText(c, n.prompt, x + Math.round((w - textWidth(n.prompt)) / 2), y + h - 18, !n.floating && Math.floor(n.age * 2) % 2 ? '#b8741a' : '#7a5a3a', 1, false);      // it glows on and off, and never goes away
     if (n.floating) this.buttons.push({ id: 'hintbox', x, y, w, h });       // a click anywhere on it closes it
+  }
+  drawPicking(W, H) {
+    const c = this.ctx, rows = Object.entries(PERSONALITIES), w = 350, h = 44 + rows.length * 15, x = Math.round((W - w) / 2), y = Math.max(4, Math.round((H - h) / 2) - 6);
+    this.panel(x, y, w, h);
+    const head = `What is ${this.picking.name} like?`; drawText(c, head, x + Math.round((w - textWidth(head)) / 2), y + 12, '#3d2c22', 1, false);
+    rows.forEach(([id, p], i) => { const yy = y + 30 + i * 15; this.button(`voice:${id}`, p.label, x + 12, yy, { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' }); drawText(c, p.hint, x + 92, yy + 3, '#7a5a3a', 1, false); });
   }
   drawNaming(dt, W, H) {
     const c = this.ctx, n = this.naming; n.age += dt;

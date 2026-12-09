@@ -39,8 +39,8 @@ export function webDesk() {
   made = {
     state: async () => snapshot(),
     run: async (id) => { const rec = game.run(id); return rec ? { rec: copy(rec), now: Date.now() } : null; },
-    begin: async (name) => {
-      const hero = game.heroes[0] || game.addHero(String(name).slice(0, 12) || 'Wren');
+    begin: async (name, voice) => {
+      const hero = game.heroes[0] || game.addHero(String(name).slice(0, 12) || 'Wren', { voice });
       const rec = game.send(hero.id, 1, Date.now()) || game.run(hero.runId);
       changed(); return { rec: copy(rec), now: Date.now() };
     },

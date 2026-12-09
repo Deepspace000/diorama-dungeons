@@ -255,15 +255,18 @@ const project = (x, y, z = 0) => { v3.set(x, y, z).project(camera); return [(v3.
 // ── the very first thing a new player is told (SAYINGS.first), and a remark a little way into their first run (SAYINGS.second) ──
 let firstRun = false, remarked = false;
 const hintsOn = () => (desk ? game.settings.hints !== false : save.hints !== false) && !params.has('nohints');
-let firstName = '';
+let firstName = '', firstVoice = null;
 // The name is given: say what kind of game this is (unless hints are off), then set off.
 function named(name) {
-  firstName = name;
+  firstName = name; mode = 'picking'; hud.askVoice(name);
+}
+function picked(voice) {
+  firstVoice = voice; hud.picking = null;
   if (hintsOn()) { mode = 'hint'; hud.showHint(SAYINGS.first); } else setOff();
 }
 async function setOff() {
   mode = 'idle'; hud.hint = null;
-  if (desk) attach((await desk.begin(firstName)).rec); else { save.name = firstName; storeSave(); startSolo(); }
+  if (desk) attach((await desk.begin(firstName, firstVoice)).rec); else { save.name = firstName; save.voice = firstVoice; storeSave(); startSolo(); }
 }
 
 // ── the player's hands ──
@@ -296,6 +299,7 @@ window.addEventListener('pointerdown', (e) => {
   const finger = e.pointerType === 'touch', before = hud.armed, hit = finger ? hud.tap(e.clientX, e.clientY) : hud.click(e.clientX, e.clientY);
   if (hit) sfx('click');
   if (mode === 'naming') { if (hit === 'setoff') nameDone(); return; }
+  if (mode === 'picking') { if (hit && hit.startsWith('voice:')) picked(hit.slice(6)); return; }
   hud.armed = null;
   if (finger && hit && /^pack:(equip|potion)/.test(hit) && before !== hit) { hud.armed = hit; return; }       // no pointer to hold over it: the first tap says what it is, the second uses it
   if (mode === 'hint') { if (hud.hint.age > 0.3) setOff(); return; }       // any click starts
@@ -398,7 +402,7 @@ function frame(now) {
   lens.render(scene, camera, focusY, lerp(0.3, 0.17, zoom));
 
   veil = Math.max(0, veil - dt * 2.2);
-  hud.draw(dt, { project, running: !!run && mode !== 'naming', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
+  hud.draw(dt, { project, running: !!run && mode !== 'naming' && mode !== 'picking', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
     floor: run ? run.floorIndex + 1 : 1, floors: level.floors.length, rated: run && level.power ? ratedOf(level, run.hardness, run.many) : level.power, hard: run ? HARD[run.hardness].name : '', quests: run ? run.quests : [], veil, drunk: !!run && mode === 'run' && run.drunk(), mates: run ? run.mates : [], goats: run ? run.goats : [], look: lookOpen && mode === 'run' ? look : null, power: run ? run.power : 0 });
   if (hud.hint && hud.hint.floating && hud.hint.typed > (hud.hint.ticked || 0) + 2) { hud.hint.ticked = hud.hint.typed; sfx('talk'); }
   if (hud.bubble && hud.bubble.typed > talked + 2) { talked = hud.bubble.typed; sfx('talk'); } else if (!hud.bubble || hud.bubble.typed < talked) talked = 0;

@@ -136,8 +136,8 @@ function tell(done) {
 function wire() {
   ipcMain.handle('game:state', () => snapshot());
   ipcMain.handle('game:run', (e, id) => { const rec = game.run(id); return rec ? { rec, now: Date.now() } : null; });
-  ipcMain.handle('game:begin', (e, name) => {                      // the very first adventurer sets off
-    const hero = game.heroes[0] || game.addHero(String(name).slice(0, 12) || 'Wren');
+  ipcMain.handle('game:begin', (e, name, voice) => {                      // the very first adventurer sets off
+    const hero = game.heroes[0] || game.addHero(String(name).slice(0, 12) || 'Wren', { voice });      // the personality the player picked (an unknown one is replaced in Game.fit)
     const rec = game.send(hero.id, 1, Date.now()) || game.run(hero.runId);
     const win = runWins.get('intro'); if (win) { runWins.delete('intro'); runWins.set(rec.id, win); }
     changed(); return { rec, now: Date.now() };
