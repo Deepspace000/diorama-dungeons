@@ -2,7 +2,9 @@
 
 Written 8 December 2026, when work was paused. Read this first when picking the game up again, and keep it current.
 
-## Not released yet: dungeon folk
+## Dungeon folk
+
+Released as version 0.0.28.
 
 Two new town buildings, for settled dungeons. Code: `src/game/folk.js` (rules), `src/folkart.js` (people, animals and flowers drawn at run time), `src/folkwin.js` (the panels), plus edits in state.js, buildings.js, town.js, townwin.js, visit.js, world.js, sprite.js. Tests: the last block of `tools/game-test.mjs`. The Windows app and the itch build were not rebuilt, and the version was not bumped.
 
@@ -15,7 +17,9 @@ Two new town buildings, for settled dungeons. Code: `src/game/folk.js` (rules), 
 - **Testing aids.** Visit demo: `visit.html?demo=1&dungeon=3&dw=3&de=4&pa=2&decor=7&beauty=94&bought=rabbit:2,cat:1&paint=wall:%237a2a3a,floor:%23c8a870&zoom=0.85&floor=0`. Town: `?folk=hall|critters:<dungeon>|garden:<dungeon>` with `tab=`, `pick=`, and `see=hall|creatures` to look at a building. `tools/folk-sheet.html` shows every sprite.
 - **Not done / ideas.** Show paint in runs (dungeon.js). The dungeon card is tall and can run off the top of a small screen (it did already). Paint is subtle on the dark stone; a stronger multiply could help.
 - **news.js draft (not added):** "New: the Dungeon Hiring Hall and the Creature Shop. Hire dwellers, designers and painters for a settled dungeon, and let animals loose in it.", "Dwellers grow flowers and herbs and sell them. Designers make a dungeon more beautiful, which opens new flowers. Painters paint it in the colours you pick."
-## Not released yet: battle pets
+## Battle pets
+
+Released as version 0.0.28.
 
 Battle pets from a new Pet shop. Not released: no version bump and no `news.js` entry yet. The rules are in `src/game/pets.js`, the shop and ownership in `src/game/state.js` (`addPet`, `petwith`, `shopList` entries `pet:<kind>`, `send`, `finish`, `advance`), the fighting in `tickGoats` / `buttBy` / `petHit` in `src/sim/run.js`, the sprites in `tools/pets-art.js` (called from `make-art.js`; `tools/pets-sheet.html` draws the contact sheet), the building model `MODELS.pets` in `src/town.js`, the Kit page and shop pictures in `src/townwin.js`.
 
