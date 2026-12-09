@@ -9,7 +9,10 @@ import { Bricks } from './town.js';
 import { rng } from './sim/rng.js';
 import { tone } from './country.js';
 
-const WALLS = [[1, 0.95, 0.86], [1, 0.86, 0.78], [0.86, 0.94, 1], [0.96, 1, 0.84], [1, 0.9, 0.96]], ROOFS = [[1.0, 0.75, 0.62], [0.26, 0.4, 0.72], [0.3, 0.52, 0.34], [0.86, 0.62, 0.24], [0.46, 0.32, 0.68], [0.2, 0.52, 0.54]];
+// Cool dungeons (teal, violet) get warm roofs and warm walls; warm ones (peach, rose, amber) get cool roofs and pale walls, so a house never melts into its stone
+const COOL = new Set(['cistern', 'lilac', 'glowcap', 'web', 'spore']);
+const WARM_ROOFS = [[1.0, 0.62, 0.42], [0.95, 0.42, 0.3], [0.9, 0.7, 0.28], [1.0, 0.5, 0.2]], COOL_ROOFS = [[0.26, 0.4, 0.78], [0.2, 0.55, 0.6], [0.3, 0.52, 0.38], [0.46, 0.34, 0.74]];
+const WARM_WALLS = [[1, 0.8, 0.58], [1, 0.72, 0.62], [1, 0.88, 0.6], [0.98, 0.78, 0.7]], COOL_WALLS = [[0.9, 0.96, 1], [0.86, 0.94, 0.96], [0.94, 0.98, 0.9]];
 const THATCH = [0.96, 0.8, 0.42], DARK = '#4a3020', WOOD = '#8a5c38', CREAM = '#f6efd8', DOOR = '#5a3a24', STRAW = tone('#f0d488');
 const BLOOM = ['#f0506a', '#ffd23c', '#ff9ac0', '#fff4dc', '#a47cf0', '#ff8a34'].map(tone), GREEN = tone('#6fae4a'), SHUT = ['#3a8ac0', '#c8402f', '#4a9a5a', '#a47cf0', '#e08a2a'];
 const flat = { gap: 0, bevel: 0.02 }, o = { gap: 0, bevel: 0.03 };
@@ -52,11 +55,12 @@ export function findSpots(floor, dungeonId, floorIndex) {
 }
 
 // Build a village on the given spots (from findSpots). people: how many live in each house, for the number of windows lit.
-export const villageFor = (spots, count, dungeonId, floorIndex) => (taken) => {      // what src/world.js asks for: houses that leave the dungeon's own furnishings alone
+export const villageFor = (spots, count, dungeonId, floorIndex, theme) => (taken) => {      // what src/world.js asks for: houses that leave the dungeon's own furnishings alone
   const free = spots.filter((s) => !taken.some(([tx, ty]) => Math.abs(ty - s.y) < 1.5 && Math.abs(tx + 0.5 - s.x) < 2.4));
-  return makeVillage(free.slice(0, count), dungeonId, floorIndex);
+  return makeVillage(free.slice(0, count), dungeonId, floorIndex, theme);
 };
-export function makeVillage(spots, dungeonId, floorIndex) {
+export function makeVillage(spots, dungeonId, floorIndex, theme) {
+  const cool = COOL.has(theme), ROOFS = cool ? WARM_ROOFS : COOL_ROOFS, WALLS = cool ? WARM_WALLS : COOL_WALLS;
   const R = rng(dungeonId * 977 + floorIndex * 31 + 11), B = new Bricks(R), glass = [], lights = [], halos = [], info = { houses: [], chimneys: [], runs: [] };
   const put = (m, x, y, z, w, h, d, op) => B.add(m, x, y, z, w, h, d, op);
   const lamp = (hex, x, y, z, power, range, size) => { lights.push({ color: new THREE.Color(hex), x, y, z, power, range }); halos.push({ color: hex, x, y, z: z - 0.1, size }); };
@@ -73,11 +77,11 @@ export function makeVillage(spots, dungeonId, floorIndex) {
     put(DARK, s.x, top - 0.04, zf + 0.01, w + 0.04, 0.12, 0.09, o);
     if (kind === 1) { put(DARK, s.x, y0 + 0.1 + wh * 0.48, zf + 0.01, w, 0.1, 0.09, o); for (const sx of [-1, 1]) put(DARK, s.x + sx * 0.28, y0 + 0.1 + wh * 0.74, zf + 0.012, 0.07, wh * 0.52, 0.07, o); }
     // roof: stepped courses, wider at the foot, with the eaves reaching over the front
-    for (let k = 0; k < 3; k++) { const rw = Math.max(0.7, w + 0.55 - k * (kind === 1 ? 0.62 : 0.8)); put('shingles', s.x, top + 0.14 + k * rh / 3, zc + 0.1, rw, rh / 3 + 0.01, d + 0.4 - k * 0.1, { tint: dim(roof.map((c) => c * 1.3), R, 0.92 + k * 0.03), gap: 0.01, bevel: 0.04 }); }
+    for (let k = 0; k < 3; k++) { const rw = Math.max(0.7, w + 0.55 - k * (kind === 1 ? 0.62 : 0.8)); put(cool ? 'shingles' : 'plaster', s.x, top + 0.14 + k * rh / 3, zc + 0.1, rw, rh / 3 + 0.01, d + 0.4 - k * 0.1, { tint: dim(roof.map((c) => c * (cool ? 1.3 : 1.05)), R, 0.88 + k * 0.04), gap: 0.01, bevel: 0.04 }); }
     put(DARK, s.x, top + 0.02, zf + 0.22, w + 0.5, 0.07, 0.07, o);
     // a chimney that stays under the roof of the room
     const cx = x0 + w * (side < 0 ? 0.82 : 0.18), tip = Math.min(top + rh + 0.38, y0 + s.C - 0.2);
-    put('plaster', cx, (top + tip) / 2 - 0.1, zb + 0.34, 0.36, tip - top + 0.2, 0.34, { tint: [0.9, 0.55, 0.45], bevel: 0.04 }); put('plaster', cx, tip + 0.04, zb + 0.34, 0.46, 0.09, 0.44, { tint: [0.55, 0.4, 0.38], bevel: 0.03 });
+    put('plaster', cx, (top + tip) / 2 - 0.1, zb + 0.34, 0.36, tip - top + 0.2, 0.34, { tint: [0.62, 0.4, 0.34], bevel: 0.04 }); put('plaster', cx, tip + 0.04, zb + 0.34, 0.46, 0.09, 0.44, { tint: [0.4, 0.3, 0.28], bevel: 0.03 });
     info.chimneys.push({ x: cx, y: tip + 0.12, z: zb + 0.34 });
     // door: framed, with a step and a lamp over it
     put(DARK, doorX, y0 + 0.66, zf + 0.012, 0.68, 1.08, 0.07, o); put(DOOR, doorX, y0 + 0.62, zf + 0.04, 0.54, 1.0, 0.06, flat);
@@ -122,6 +126,17 @@ export function makeVillage(spots, dungeonId, floorIndex) {
     for (let k = 0; k < 9; k++) { const fx = s.x - w / 2 - 0.2 + R() * (w + 0.4); if (fx > s.a + 0.15 && fx < s.b - 0.15 && Math.abs(fx - doorX) > 0.5) bloom(fx, y0, zf + 0.1 + R() * 0.26); }
     info.houses.push({ x: s.x, y: y0, w, doorX, a: s.a + 0.4, b: s.b - 0.4, kind });
   });
+  // between neighbouring houses on one floor: a lantern post with flowers round its foot, so the street reads as one place
+  const rows = new Map(); for (const h of info.houses) { if (!rows.has(h.y)) rows.set(h.y, []); rows.get(h.y).push(h); }
+  for (const [y, hs] of rows) {
+    hs.sort((p, q) => p.x - q.x);
+    for (let i = 1; i < hs.length; i++) {
+      const p = hs[i - 1], q = hs[i], e0 = p.x + p.w / 2, e1 = q.x - q.w / 2, gap = e1 - e0, mx = (e0 + e1) / 2;
+      if (gap < 1.1 || gap > 9) continue;
+      if (gap >= 1.6) { put(DARK, mx, y + 0.62, 0.3, 0.08, 1.24, 0.08, o); put(DARK, mx, y + 0.08, 0.3, 0.2, 0.16, 0.2, o); put(DARK, mx, y + 1.38, 0.3, 0.3, 0.06, 0.3, o); glass.push({ color: '#ffb64a', x: mx, y: y + 1.22, z: 0.3, w: 0.18, h: 0.24, d: 0.18 }); lamp('#ffa83a', mx, y + 1.22, 0.6, 2.4, 5, 1.8); }
+      for (let k = 0; k < 10; k++) bloom(mx + (R() - 0.5) * Math.min(gap - 0.6, 2.2) + (gap >= 1.6 ? 0 : 0), y, 0.1 + R() * 0.4, 1.2);
+    }
+  }
   for (const r of new Map(spots.map((s) => [s.y * 1000 + s.a, s])).values()) info.runs.push({ y: r.y, a: r.a + 0.4, b: r.b - 0.4 });
   return { bricks: B, glass, lights, halos, info };
 }

@@ -85,7 +85,7 @@ export function planHills({ T, level, G, W, H, dice, rock, isAir, grounds, ceili
 
     // ── platforms: a thin ledge, held up from behind or hung from the roof ──
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (G.get(x, y) !== '-' || G.get(x - 1, y) === '-') continue;
+      if (level.calm || G.get(x, y) !== '-' || G.get(x - 1, y) === '-') continue;
       let x1 = x; while (G.get(x1 + 1, y) === '-') x1++;
       const w = x1 - x + 1, cx = x + w / 2, top = y + 1, up = upFrom(x, y + 1);
       if (D.ledge === 'stone') { for (let k = x; k <= x1; k++) box(propRock, 0.97, 0.22, 2.3, k + 0.5, top - 0.11, -0.3); } else for (let k = 0; k < 6; k++) B(wood, w - 0.04, 0.13, 0.36, cx + (dice() - 0.5) * 0.08, top - 0.065, -1.3 + k * 0.4);

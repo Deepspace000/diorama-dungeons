@@ -10,9 +10,9 @@ import { popOf } from './game/state.js';
 import { useWords } from './game/script.js';
 import { progress, ready, painted } from './loading.js';
 import { lookOf, applyLook } from './look.js';
-import { buildWorld, pixelBox, takesBakedLight } from './world.js';
+import { buildWorld } from './world.js';
 import { loadSprites, PixelSprite } from './sprite.js';
-import { softTex, pixelTex, PX } from './assets.js';
+import { softTex } from './assets.js';
 import { rng } from './sim/rng.js';
 import { Sparks } from './fx.js';
 import { Lens } from './post.js';
@@ -69,24 +69,9 @@ let plan = allocate(live.houses), floorNow = params.has('floor') ? clamp(Number(
 const peopleOn = (f) => { let n = 0; for (let h = plan.slice(0, f).reduce((a, b) => a + b, 0), k = 0; k < plan[f]; k++) n += familyOf(levelId, h + k); return n; };
 
 // ── the scenery, one floor at a time ──
-let world = null, village = null, folk = [], goat = null, floorBuilt = -1, builtWith = '';
+let fitW = 0, world = null, village = null, folk = [], goat = null, floorBuilt = -1, builtWith = '';
 const blob = softTex('fx/blob.png'), tmp = [0, 0, 0], pool = rng(levelId * 7 + 3);
 const shadowOf = (w, d) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.8, d * 0.8), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, opacity: 0.55 })); m.rotation.x = -Math.PI / 2; return m; };
-// The dungeon stands on a little wooden base with a brass plate, like a diorama on a shelf
-function plinth(name) {
-  const g = new THREE.Group(), W = world.size.w, dice = rng(levelId * 5 + 1);
-  const wood = takesBakedLight(new THREE.MeshStandardMaterial({ map: pixelTex('blocks/planks.png'), normalMap: pixelTex('blocks/planks_n.png', { srgb: false }), color: 0xd9b48a, roughness: 0.9 }), false);
-  wood.userData.baked.value.setRGB(0.95, 0.68, 0.46);
-  const part = (w, h, d, x, y, z) => { const m = new THREE.Mesh(pixelBox(w, h, d, 64, dice), wood); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); };
-  part(W + 9.6, 1.1, 5.8, W / 2, -3.65, -0.1); part(W + 10.4, 0.34, 6.4, W / 2, -4.37, -0.1);
-  const label = name, cv = document.createElement('canvas'), w = textWidth(label) + 14; cv.width = w; cv.height = 17;
-  const c = cv.getContext('2d'); c.fillStyle = '#7a5a20'; c.fillRect(0, 0, w, 17); c.fillStyle = '#e8c35a'; c.fillRect(1, 1, w - 2, 15); c.fillStyle = '#f6e08a'; c.fillRect(2, 2, w - 4, 1);
-  drawText(c, label, 7, 5, '#4a3010', 1, false);
-  const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false;
-  const plate = takesBakedLight(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.3 }), false); plate.userData.baked.value.setRGB(1.0, 0.9, 0.6);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w / PX * 1.6, 17 / PX * 1.6), plate); m.position.set(W / 2, -3.62, 2.82); g.add(m);
-  return g;
-}
 const people = new THREE.Group(), SMALL = 0.72; scene.add(people);      // villagers are a little smaller than adventurers, so the houses are roomy
 
 function showFloor(f) {
@@ -94,30 +79,41 @@ function showFloor(f) {
   for (const v of folk) { people.remove(v.sprite.group, v.shadow); } if (goat) people.remove(goat.sprite.group, goat.shadow);
   folk = []; goat = null;
   const first = plan.slice(0, f).reduce((a, b) => a + b, 0), here = plan[f] > 0 ? spotsByFloor[f] : [];
-  world = buildWorld(level.floors[f], { seed: level.id * 100 + f, daylight: f === 0, theme: level.theme, village: here.length ? villageFor(spotsByFloor[f], plan[f], levelId, f) : null });
+  world = buildWorld(Object.create(level.floors[f], { traps: { value: [] }, calm: { value: true } }), { seed: level.id * 100 + f, daylight: f === 0, theme: level.theme, village: here.length ? villageFor(spotsByFloor[f], plan[f], levelId, f, level.theme) : null });
   village = world.village ? { info: world.village } : null;
-  world.group.add(plinth(level.name + (level.floors.length > 1 ? `, floor ${f + 1}` : '')));
   scene.add(world.group);
   floorNow = f; floorBuilt = f; builtWith = plan.join(',');
   if (village) village.info.houses.forEach((h, i) => {                         // the family of each house
     const sizeOf = familyOf(levelId, first + i);
     for (let k = 0; k < sizeOf; k++) {
       const id = k === 0 || pool() < 0.75 ? FOLK[Math.floor(pool() * FOLK.length)] : LOOKS[Math.floor(pool() * LOOKS.length)], sprite = new PixelSprite(id, { glow: 1.4 }), shadow = shadowOf(0.9, 0.5);
-      const v = { sprite, shadow, home: h, x: h.a + pool() * (h.b - h.a), y: h.y, z: 0.4 + pool() * 0.45, state: 'wait', t: pool() * 4, tx: 0, speed: 0.38 + pool() * 0.2, walks: id.startsWith('hero') };
+      const v = { sprite, shadow, home: h, x: h.x + (k - (sizeOf - 1) / 2) * 1.3 + (pool() - 0.5) * 0.4, y: h.y, z: 0.4 + (k % 3) * 0.2 + pool() * 0.1, state: 'wait', t: pool() * 4, tx: 0, speed: 0.38 + pool() * 0.2, walks: id.startsWith('hero') };
       v.x = clamp(v.x, h.a, h.b); sprite.group.scale.setScalar(SMALL); sprite.face(pool() < 0.5 ? -1 : 1, true); people.add(sprite.group, shadow); folk.push(v);
     }
   });
+  relax();
   if (village && village.info.houses.length >= 2) {                                // and a goat, if the village is big enough to keep one
     const h = village.info.houses[0], sprite = new PixelSprite(levelId % 2 ? 'goat1' : 'goat3', { glow: 0 }), shadow = shadowOf(1.0, 0.5);
     goat = { sprite, shadow, home: h, x: clamp(h.doorX + 1.2, h.a, h.b), y: h.y, z: 0.6, state: 'wait', t: 2, tx: 0, speed: 0.5 };
     sprite.group.scale.setScalar(0.85); people.add(sprite.group, shadow);
   }
-  const lead = village ? village.info.houses[Math.min(village.info.houses.length - 1, Number(params.get('focus') || 0))] : null, at = lead ? lead.x : world.centre.x, atY = lead ? lead.y + 1.3 : world.centre.y;
+  // frame the busiest cluster of houses on this floor
+  const hs = village ? village.info.houses : [], near = (a, c) => Math.abs(a.y - c.y) < 1.5 && Math.abs(a.x - c.x) <= 7;
+  const lead = hs.length ? hs.map((h, i) => ({ h, i, n: hs.filter((o) => near(h, o)).length })).sort((p, q) => q.n - p.n || p.i - q.i)[Math.min(hs.length - 1, Number(params.get('focus') || 0))].h : null;
+  const group = lead ? hs.filter((o) => near(lead, o)) : [], lo = group.length ? Math.min(...group.map((o) => o.x - o.w / 2)) : 0, hi = group.length ? Math.max(...group.map((o) => o.x + o.w / 2)) : 0;
+  fitW = group.length ? hi - lo : 0;
+  const at = lead ? (lo + hi) / 2 : world.centre.x, atY = lead ? lead.y + 1.3 : world.centre.y;
   cam.x = at; cam.y = atY; cam.toX = at; cam.toY = atY;
 }
 const cam = { x: 0, y: 0, toX: 0, toY: 0 };
-let zoom = clamp(Number(params.get('zoom') ?? 0.62), 0, 1), zoomTo = zoom;
+let zoom = clamp(Number(params.get('zoom') ?? 1), 0, 1), zoomTo = zoom;
 
+// nobody stands shoulder to shoulder: push apart anyone closer than a body's width on the same floor
+function relax() {
+  const all = [...folk]; all.sort((p, q) => p.x - q.x);
+  for (let it = 0; it < 30; it++) for (let i = 1; i < all.length; i++) { const p = all[i - 1], q = all[i], gap = q.x - p.x; if (p.y === q.y && gap < 1.5) { const m = (1.5 - gap) / 2; p.x = clamp(p.x - m, p.home.a, p.home.b); q.x = clamp(q.x + m, q.home.a, q.home.b); } }
+}
+const crowded = (v, x) => [...folk, ...(goat ? [goat] : [])].some((o) => o !== v && o.y === v.y && (Math.abs(o.x - x) < 1.5 || (o.state !== 'wait' && o.state !== 'in' && Math.abs(o.tx - x) < 1.5)));
 // ── what people do: wander along the floor, stop to chat, go in at the door and come out a while later ──
 function pace(v, dt, run) {
   const h = v.home;
@@ -126,8 +122,8 @@ function pace(v, dt, run) {
     v.t -= dt;
     if (v.t <= 0) {
       const r = pool();
-      if (r < 0.2 && !v.isGoat) { v.tx = h.doorX; v.state = 'toDoor'; }
-      else { v.tx = clamp(h.x + (pool() - 0.5) * (h.b - h.a) * 0.95 + (v.isGoat ? 0 : 0), h.a, h.b); v.state = 'walk'; v.z = clamp(0.38 + pool() * 0.5, 0.38, 0.9); }
+      if (r < 0.2 && !v.isGoat && !crowded(v, h.doorX)) { v.tx = h.doorX; v.state = 'toDoor'; }
+      else { let x = v.x; for (let k = 0; k < 8; k++) { x = clamp(h.x + (pool() - 0.5) * Math.min(h.b - h.a, 8) * 0.95, h.a, h.b); if (!crowded(v, x)) break; } v.tx = x; v.state = 'walk'; v.z = clamp(0.38 + pool() * 0.5, 0.38, 0.9); }
     }
     return;
   }
@@ -140,6 +136,11 @@ function pace(v, dt, run) {
   void run;
 }
 function peopleFrame(dt, t) {
+  const all = [...folk, ...(goat ? [goat] : [])];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {            // a gentle shove, so nobody stands on anyone
+    const p = all[i], q = all[j]; if (p.y !== q.y || p.state === 'in' || q.state === 'in') continue;
+    const gap = q.x - p.x, ad = Math.abs(gap); if (ad < 1.2) { const m = (1.2 - ad) * Math.min(1, dt * 1.5) * 0.5 * (gap >= 0 ? 1 : -1); p.x = clamp(p.x - m, p.home.a, p.home.b); q.x = clamp(q.x + m, q.home.a, q.home.b); }
+  }
   for (const v of [...folk, ...(goat ? [goat] : [])]) {
     v.isGoat = v === goat; pace(v, dt);
     const moving = v.state === 'walk' || v.state === 'toDoor', spr = v.sprite;
@@ -156,7 +157,7 @@ let aspect = 0, drag = null;
 function placeCamera(t, dt) {
   zoom += (zoomTo - zoom) * Math.min(1, dt * 2.2);
   cam.x += (cam.toX - cam.x) * Math.min(1, dt * 4); cam.y += (cam.toY - cam.y) * Math.min(1, dt * 4);
-  const wideH = Math.max(world.size.h + 3, (world.size.w + 2) / camera.aspect), closeH = 5.2, viewH = lerp(wideH, closeH, zoom), dist = viewH / (2 * Math.tan(rad(FOV / 2)));
+  const wideH = Math.max(world.size.h + 3, (world.size.w + 2) / camera.aspect), closeH = clamp((fitW + 5) / camera.aspect, 5.2, 10), viewH = lerp(wideH, closeH, zoom), dist = viewH / (2 * Math.tan(rad(FOV / 2)));
   const tx = lerp(world.centre.x, cam.x, zoom), ty = lerp(world.centre.y, cam.y, zoom);
   const swayX = Math.sin(t * 0.21) * 0.3 + mouse.x * 0.6, swayY = Math.sin(t * 0.17 + 1) * 0.14 - mouse.y * 0.35;
   camera.position.set(tx + swayX, ty + Math.sin(PITCH) * dist + swayY, Math.cos(PITCH) * dist);
@@ -220,11 +221,11 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
   peopleFrame(dt, t);
   smoke -= dt;
-  if (smoke <= 0 && village) { smoke = 0.35; const k = village.info.chimneys[Math.floor(Math.random() * village.info.chimneys.length)]; if (k) sparks.burst(k.x, k.y, k.z, [0.34, 0.32, 0.4], { count: 1, speed: 0.12, up: 0.6, gravity: -0.3, life: 2.2, spread: 0.1, size: 1.5 }); }
+  if (smoke <= 0 && village) { smoke = 0.35; const k = village.info.chimneys[Math.floor(Math.random() * village.info.chimneys.length)]; if (k) sparks.burst(k.x, k.y, k.z, [0.16, 0.15, 0.18], { count: 1, speed: 0.12, up: 0.6, gravity: -0.3, life: 2.2, spread: 0.1, size: 1.1 }); }
   sparks.update(dt);
   const focusY = placeCamera(t, dt);
   world.update(t, renderer.domElement.height, FOV);
-  lens.render(scene, camera, focusY, lerp(0.3, 0.17, zoom));
+  lens.render(scene, camera, focusY, lerp(0.5, 0.4, zoom));
   drawHud(dt);
   window.__frames = (window.__frames || 0) + 1; if (window.__frames === 2) ready();
   requestAnimationFrame(frame);
