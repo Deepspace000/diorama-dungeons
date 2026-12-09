@@ -4,7 +4,7 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 
 
-## Not released yet (10 December 2026): parties, and less gold while closed
+## Version 0.0.30 (10 December 2026): parties, and less gold while closed
 
 - A run that ends while the game is closed brings home a fifth of its gold (`AWAY_PAY` 0.2, was 0.5).
 - In a party the creatures still crowd round everybody, but the leader is hit most (`LEAD_PULL`, `LEAD_SHARE` in `src/sim/run.js`). Measured over five-person runs: the leader takes the most in every dungeon tried; win rates moved only within chance.
