@@ -28,6 +28,7 @@ import { Game, popOf, pelletOf, questNeeds, moodOf, moodWord, shelfOf, shopsOpen
 import { decorOf, DECOR, DECOR_SCORE } from './game/decor.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, MATERIAL_PRICE, describe, UPGRADES, FOUND_AT, levelOf, upgradeOf, lacking, some, needsList } from './game/buildings.js';
 import { heroStats, heroPower, partyPower, MOBS, HARD, CROWD, ratedOf } from './sim/run.js';
+import { HOUSES, HOUSE_COUNT, nextHouse, residentsOf, populationOf, gold as gp } from './game/houses.js';
 import { GIVERS, QUESTS, PLACES_HIDDEN, QUESTS_AT_ONCE, askOf, payOf, taskOf } from './game/quests.js';
 import { DRUNK, WEAPONS, PACKS, KNOW_AT, CREATURE, STYLES, KIN, SKILLS, WORN, PLACES, TONICS, KIT, TIERS, armourFor, HARM_NAMES, kitOf, roman } from './sim/gear.js';
 
@@ -82,8 +83,14 @@ scene.add(town.group, inside.group);
 let place = params.get('place') === 'inside' ? 'inside' : 'outside', fade = 0;      // which of the two you are looking at
 // People with something to ask stand about the town, at the farms and in the hidden places. They can be pointed at like anything else.
 const folk = Object.entries(GIVERS).map(([id, G]) => ({ id: 'folk:' + id, giver: id, name: G.name, area: G.area, at: new THREE.Vector3(town.folk[id][0], 0.9, town.folk[id][1]), reach: 1.15 }));
-const foundIt = (id) => (state.found || []).includes(id), here = (s) => !s.giver || !GIVERS[s.giver].place || foundIt(GIVERS[s.giver].place);
-const sitesNow = () => (place === 'inside' ? inside.sites : [...folk.filter(here), ...town.sites]);
+const foundIt = (id) => (state.found || []).includes(id), here = (s) => !s.giver || ((!GIVERS[s.giver].place || foundIt(GIVERS[s.giver].place)) && ((state.quests && state.quests.people) || 0) >= (GIVERS[s.giver].people || 0));      // the people who have moved in to the new houses are only there once the houses are
+const sitesNow = () => (place === 'inside' ? inside.sites : [...folk.filter(here), ...town.sites.filter((q) => !q.house || q.house === (state.houses | 0) + 1)]);      // of the residents' houses, only the next one to buy can be pointed at
+// who moves in as the houses fill: the people marked with a number of residents in quests.js
+const nextMover = (before, after) => {
+  const people = Object.values(GIVERS).filter((g) => g.people).sort((p, q) => p.people - q.people), now = people.find((g) => g.people > before && g.people <= after), later = people.find((g) => g.people > after);
+  if (now) return `${now.name.replace(',', '')} moves in, and has something to ask of you.`;
+  return later ? `${later.name.replace(',', '')} moves in once ${later.people} people live in the new houses.` : 'Nobody else is waiting to move in.';
+};
 const nameOf = (s) => (s.secret ? (foundIt(s.secret) ? PLACES_HIDDEN[s.secret].name : 'Something behind the trees') : s.name);
 const hardOf = (L) => Math.min((state.hard && state.hard[L]) || 0, hardestOpen(state.clears[L], state)), ratingOf = (d, many = 1) => ratedOf(d, hardOf(d.id), many);        // how hard a dungeon is set, and what that makes it for so many going together
 const TIMES = ['', '', 'twice', 'three times', 'four times', 'five times', 'six times'];
@@ -325,15 +332,15 @@ function goatUnder(cx, cy) {
 }
 
 // ── plots ──  With the pot's card open, every plot there is gold enough to build on lights up with the outline of a house.
-const ghosts = town.sites.filter((q) => q.plot && q.building).map((site) => {
+const ghosts = town.sites.filter((q) => (q.plot && q.building) || q.house).map((site) => {
   const g = new THREE.Group(), m = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffcb52, opacity: 0, side: THREE.DoubleSide, ...o }), line = new THREE.LineBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 3.5), m()), walls = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 3), m()), top = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.3, 4), m()); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.06; walls.position.y = 1.05; top.position.y = 2.7; top.rotation.y = Math.PI / 4;
   const e1 = new THREE.LineSegments(new THREE.EdgesGeometry(walls.geometry), line), e2 = new THREE.LineSegments(new THREE.EdgesGeometry(top.geometry), line); e1.position.copy(walls.position); e2.position.copy(top.position); e2.rotation.copy(top.rotation);
   g.add(floor, walls, top, e1, e2); g.position.set(site.at.x, 0, site.at.z); g.visible = false; scene.add(g);
   return { site, g, floor, walls, top, line, k: 0 };
 });
-const building = () => place !== 'inside' && !!chosen && (chosen.id === 'pot' || (chosen.plot && chosen.building && !state.built[chosen.building]));      // choosing what to build
-const canBuild = (site) => !!site.plot && !!site.building && !state.built[site.building] && state.gold >= BUILDINGS[site.building].cost;
+const building = () => place !== 'inside' && !!chosen && (chosen.id === 'pot' || (chosen.plot && chosen.building && !state.built[chosen.building]) || !!chosen.house);      // choosing what to build
+const canBuild = (site) => site.house ? site.house === (state.houses | 0) + 1 && state.gold >= HOUSES[site.house - 1].price : !!site.plot && !!site.building && !state.built[site.building] && state.gold >= BUILDINGS[site.building].cost;
 function glowPlots(t, dt) {
   for (const q of ghosts) {
     const on = building() && canBuild(q.site), hot = on && (hover === q.site || chosen === q.site), to = !on ? 0 : hot ? 1 : 0.45 + 0.12 * Math.sin(t * 3 + q.site.at.x); q.k += (to - q.k) * Math.min(1, dt * 8);
@@ -409,17 +416,17 @@ class TownHud extends Hud {
     const tags = [];
     for (const site of sitesNow()) {
       if (place !== 'inside' && (site.area || 1) !== area && site !== view.hover) continue;                // the other island's names wait until you look that way
-      if (!(site.id === 'tavern' || site.dungeon || site.id === 'board' || site.id === 'door' || site.id === 'pot' || (site.building && (s.built || {})[site.building]) || (site.secret && foundIt(site.secret)) || (site.plot && site.building && building()) || site === view.hover || site === view.chosen)) continue;
+      if (!(site.id === 'tavern' || site.dungeon || site.id === 'board' || site.id === 'door' || site.id === 'pot' || site.house || (site.building && (s.built || {})[site.building]) || (site.secret && foundIt(site.secret)) || (site.plot && site.building && building()) || site === view.hover || site === view.chosen)) continue;
       if (site.giver) continue;                              // people have marks of their own, below
-      let [sx, sy] = at(site.at.x, site.at.y + (site.id === 'tavern' ? 4.2 : site.plot || place === 'inside' ? 1.4 : 2.2), site.at.z);
+      let [sx, sy] = at(site.at.x, site.at.y + (site.id === 'tavern' ? 4.2 : site.plot || site.house || place === 'inside' ? 1.4 : 2.2), site.at.z);
       const listed = 51 + s.heroes.length * 77, pinned = site === view.chosen || site === view.hover;
       if (!pinned && (sx < 0 || sx > W || sy < 34 || sy > H - 4 || (sx < 130 && sy < listed && s.heroes.length))) continue;      // off the edge, or well behind the list of adventurers
       const rated = site.dungeon && ratingOf(DUNGEONS[site.dungeon]), wanted = site.dungeon && wantedAt(site.dungeon).length > 0, title = (wanted ? '★ ' : '') + nameOf(site);
       const fresh = s.newFaces && (site.id === 'tavern' || site.id === 'board');      // word has got round: there are new posters up
       { const label = rated ? `${title}  ${rated[0]}-${rated[1]}` : title, half = textWidth(label) / 2 + 6; if (sy < 55 + s.heroes.length * 77 && sx - half < 190) sx = Math.round(190 + half); }      // never tucked under the list of adventurers
-      const empty = site.plot && site.building && !(s.built || {})[site.building], can = empty && canBuild(site), hot = can && building() && (site === view.hover || site === view.chosen), low = (site.name || '').toLowerCase();      // an empty plot: what can go there, and for how much
+      const empty = (site.plot && site.building && !(s.built || {})[site.building]) || !!site.house, can = empty && canBuild(site), hot = can && building() && (site === view.hover || site === view.chosen), low = (site.name || '').toLowerCase();      // an empty plot: what can go there, and for how much
       if (can && building()) sy -= 26;
-      const text = hot ? `Build ${/^[aeiou]/.test(low) ? 'an' : 'a'} ${low} here?  ${BUILDINGS[site.building].cost} ●` : empty ? `${site.name}  ${BUILDINGS[site.building].cost} ●` : rated ? `${title}  ${rated[0]}-${rated[1]}` : site.id === 'pot' ? `● ${view.pot}` : fresh ? `${site.name}: new faces!` : title, wide = textWidth(text) / 2 + 5;
+      const text = site.house ? (hot ? `Build house ${site.house} here?  ${gp(HOUSES[site.house - 1].price)} ●` : `Next house  ${gp(HOUSES[site.house - 1].price)} ●`) : hot ? `Build ${/^[aeiou]/.test(low) ? 'an' : 'a'} ${low} here?  ${BUILDINGS[site.building].cost} ●` : empty ? `${site.name}  ${BUILDINGS[site.building].cost} ●` : rated ? `${title}  ${rated[0]}-${rated[1]}` : site.id === 'pot' ? `● ${view.pot}` : fresh ? `${site.name}: new faces!` : title, wide = textWidth(text) / 2 + 5;
       for (let n = 0; n < 6; n++) { const hit = tags.find((q) => Math.abs(q.x - sx) < q.wide + wide && Math.abs(q.y - sy) < 14); if (!hit) break; sy = hit.y + (sy >= hit.y ? 14 : -14); }      // never one on top of another
       tags.push({ x: sx, y: sy, wide });
       this.tag(text, sx, sy, hot ? '#ffffff' : can ? '#ffcb52' : empty ? '#8f88aa' : fresh ? (Math.floor(this.time * 2) % 2 ? '#fff2a8' : '#ffcb52') : site === view.chosen ? '#fff2a8' : site === view.hover ? '#ffffff' : wanted ? '#ffe36a' : '#cfc8e8');
@@ -1021,7 +1028,15 @@ class TownHud extends Hud {
     } else if (site.id === 'pot') {
       lines.push(...wrapText(`${view.pot} gold. It counts once an adventurer has carried it home and tipped it in.`, w - 20), '');
       lines.push(...wrapText(town.sites.some(canBuild) ? 'What you can build is lit up in the village. Point at a plot, then click it.' : 'Not enough to build anything new yet.', w - 20).map((t) => [t]), '');
+      { const hn = s.houses | 0, nx = nextHouse(hn); lines.push([nx ? 'Next house' : 'Houses', nx ? `${gp(nx.price)} ●` : 'built', nx ? 'showplot:house' : null]); }
       for (const [id, B] of Object.entries(BUILDINGS).sort((p, q) => p[1].cost - q[1].cost)) if (B.cost) lines.push([B.name, (s.built || {})[id] ? 'built' : `${B.cost} ●`, (s.built || {})[id] ? null : `showplot:${id}`]);      // set out in two columns, with a way straight to it
+    } else if (site.house) {
+      const n = site.house, Hs = HOUSES[n - 1], who = nextMover(residentsOf(n - 1), residentsOf(n));
+      lines.push(...wrapText(`A new house for ${Hs.people} people, on ground cleared at the edge of the woods. It comes with a garden and a fenced field.`, w - 20), '');
+      lines.push(`Costs ${gp(Hs.price)} gold. The pot holds ${gp(view.pot)}.`);
+      lines.push(`People in the town: ${populationOf(n - 1)} now, ${populationOf(n)} after.`);
+      lines.push(...wrapText(who, w - 20));
+      if (view.pot >= Hs.price) buttons.push([`house:${n}`, `Build house ${n} of ${HOUSE_COUNT}`]);
     } else if (site.id === 'boarded') lines.push(...wrapText('Nailed shut, and for good reason. Whatever is down there is beyond your adventurers for now.', w - 20));
     else if (site.id === 'road') { lines.push(...wrapText('The road goes over a bridge to the Painted Hills. There are six dungeons there. They are harder than the five around the town, with more traps, jumps and hidden rooms.', w - 20)); buttons.push(['look:2', 'Go to the Painted Hills']); }
     else if (site.id === 'roadnorth') { lines.push(...wrapText('The bridge goes on to the High Crags. Five huge dungeons stand among spires and ruins there, for the strongest adventurers.', w - 20)); buttons.push(['look:3', 'Go to the High Crags']); }
@@ -1055,7 +1070,7 @@ class TownHud extends Hud {
     lines.forEach((l, i) => {
       if (!Array.isArray(l)) { drawText(c, l, x + 10, y + 22 + i * 10, '#7a5a3a', 1, false); return; }
       if (l.length === 1) { drawText(c, l[0], x + 10, y + 22 + i * 10, '#a8641a', 1, false); return; }
-      drawText(c, l[0], x + 18, y + 22 + i * 10, '#3d2c22', 1, false); drawText(c, l[1], x + 146 - textWidth(l[1]), y + 22 + i * 10, l[1] === 'built' ? '#3d7a3a' : l[2] && s.gold >= parseInt(l[1], 10) ? '#b8641a' : '#9a8460', 1, false);
+      drawText(c, l[0], x + 18, y + 22 + i * 10, '#3d2c22', 1, false); drawText(c, l[1], x + 146 - textWidth(l[1]), y + 22 + i * 10, l[1] === 'built' ? '#3d7a3a' : l[2] && s.gold >= parseInt(l[1].replace(/,/g, ''), 10) ? '#b8641a' : '#9a8460', 1, false);
       if (l[2]) { const tx = x + 154, ty = y + 21 + i * 10, tw = textWidth('Show'), hot = this.mouse.x >= tx - 2 && this.mouse.x < tx + tw + 2 && this.mouse.y >= ty && this.mouse.y < ty + 10; drawText(c, 'Show', tx, ty + 1, hot ? '#e0702a' : '#7a5a3a', 1, false); c.fillStyle = hot ? '#e0702a' : '#b9a67e'; c.fillRect(tx, ty + 9, tw, 1); this.buttons.push({ id: l[2], x: tx - 2, y: ty, w: tw + 4, h: 10 }); }
     });
     if (defH) drawDefences(this, c, s, site.dungeon, x, y + h - (buttons.length ? 20 : 4) - defH, w, defRows);
@@ -1139,7 +1154,8 @@ async function press(hit) {
   else if (what === 'eventshut') chosen = chosen ? person(chosen.heroId) : null;
   else if (what === 'goto') goTo(Number(a));
   else if (what === 'seegoat') { const q = herd.find((k) => k.goat === Number(a)); chosen = { id: 'goat', name: q.name, goat: q.goat, at: town.sites[0].at }; if (q.shown || place === 'inside') { if (place === 'inside') { const keep = chosen; go('outside'); chosen = keep; } follow = null; glide = { x: q.x - town.centre.x, z: q.z - town.centre.z }; zoomTo = Math.max(zoomTo, 2); } }
-  else if (what === 'showplot') { if (a === 'loft') { go('inside'); chosen = inside.sites.find((k) => k.id === 'beds') || null; } else { const site = town.sites.find((k) => k.building === a); if (site) showSite(site); } }
+  else if (what === 'house') { if (await desk.act('house')) { sfx('chime'); sfx('jingle'); chosen = null; } }
+  else if (what === 'showplot') { if (a === 'house') { const site = town.sites.find((k) => k.house === (state.houses | 0) + 1); if (site) showSite(site); } else if (a === 'loft') { go('inside'); chosen = inside.sites.find((k) => k.id === 'beds') || null; } else { const site = town.sites.find((k) => k.building === a); if (site) showSite(site); } }
   else if (what === 'plan') { const h = state.heroes.find((q) => q.id === Number(a)); desk.act('plan', Number(a), (planIndex(h, state.built) + 1) % plansFor(state.built).length); }
   else if (what === 'auto') desk.act('auto', Number(a));
   else if (what === 'send') { const out = await desk.send(Number(a), Number(b), false, chosen && chosen.id === 'where' ? chosen.with || [] : []); if (out) openFrame(out.rec.id, 'dock'); chosen = null; }       // the run opens in a frame inside this window
@@ -1203,6 +1219,7 @@ resize();
 if (params.get('area') === '2') pan.z = areaCentre(2);
 if (params.get('area') === '3') pan.z = areaCentre(3);
 if (params.has('at')) { const [ax, az] = params.get('at').split(',').map(Number); pan.set(ax - town.centre.x, 0, az - town.centre.z); }       // testing aid: look at this spot
+if (params.has('house')) { const hz = town.zones[Number(params.get('house')) - 1]; if (hz) { glide = { x: hz.px + 1.5 - town.centre.x, z: hz.pz + 1.5 - town.centre.z }; follow = null; } }       // testing aid: look at this residents' house
 if (params.has('choose')) chosen = sitesNow().find((s) => s.id === params.get('choose')) || null;       // testing aids
 if (params.has('shop')) chosen = shopAt(params.get('shop'), Number(params.get('for')));
 if (params.has('with') && chosen && chosen.dungeon) chosen.with = params.get('with').split(',').filter(Boolean).map(Number);
@@ -1333,7 +1350,7 @@ function mindGuards() {
   }
 }
 const quiet = () => Object.keys(DUNGEONS).filter((id) => popOf(state, id, Date.now()).settled);      // settled dungeons
-const settled = () => { town.setSettled(quiet(), state.decor); town.setBuilt(state.built); town.setCaught(state.caught); mindGuards(); town.setFound(state.found, state.quests.done); for (const f of folk) f.sprite.group.visible = f.shadow.visible = here(f); };
+const settled = () => { town.setHouses(state.houses | 0); town.setSettled(quiet(), state.decor); town.setBuilt(state.built); town.setCaught(state.caught); mindGuards(); town.setFound(state.found, state.quests.done); for (const f of folk) f.sprite.group.visible = f.shadow.visible = here(f); };
 desk.onChange((s) => {
   for (const h of s.heroes) { const was = state.heroes.find((q) => q.id === h.id), a = actors.get(h.id); if (h.treat && h.treat.done && was && was.treat && !was.treat.done && was.treat.at === h.treat.at) { sfx('heal'); if (a && a.shown) sparks.burst(a.sx, 1.4, a.sz, [1.2, 2.4, 0.8], { count: 18, speed: 1.0, up: 1.8, gravity: -0.6, life: 1.1 }); } }      // a treat is over
   state = s; useWords(s.settings); settled(); sync(false); tabs(); });

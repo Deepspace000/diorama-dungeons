@@ -2,6 +2,56 @@
 
 Written 8 December 2026, when work was paused. Read this first when picking the game up again, and keep it current.
 
+## Not released yet: residents' houses
+
+A second money sink for late game gold. Bought one at a time from the pot (`game.houses`, `act('house', [], now)`); old saves have none. The rules are in `src/game/houses.js`, the drawing in `src/townhouses.js` (planning), `src/town.js` (the views) and `src/country.js` (`residence`), the card in `src/townwin.js`.
+
+Decisions made without asking (the user was away):
+
+- 14 houses. Prices rise by about half each time. Each house adds 2 to 5 residents and 1 to the town score. The town starts at 20 people (`BASE_POPULATION`).
+- Where to buy: the "Next house" row at the top of the pot card (with a Show link), the "Next house N, price" tag in the town, and a card on the staked-out ground. Only the next house can be pointed at. A yellow ghost lights the ground when the pot can pay, as for plots.
+- The ground for all 14 houses is planned at once, after the four biggest fields and before the other farms, so nothing else is put there. It is woods until bought. Buying removes the trees in its zone and thins the trees round the edge of the town (each house pushes the edge of the woods out by 1.5 tiles, taking about 70 percent of the trees past the old edge). The woods are drawn into one heap per house and the heap is hidden when that house stands, so the town looks the same for the same count of houses.
+- Each house is a cottage in the shop style (porch, woodshed, dormer, or bench by turn), turned to face its lane, with a garden, an apple tree, a lamp post, and a fenced field with its own crop and a gate. Fields grow with the house number (3x4 up to 10x8). The island and the camera limits are unchanged: the houses are put on the ground the woods already held, so the zoom and pan bounds still frame all of it.
+- Residents stand in their own gardens (`folk` in `town.js`) and only show once enough people live in the new houses.
+- Tests: `tools/game-test.mjs`, the last section ("residents' houses"). `buildTown({ plan: true })` returns the layout without drawing it (used by the tests and by `scratchpad/map.mjs`-style ASCII viewers).
+- Testing aid: `?house=N` in the town query glides the camera to house N; `choose=house:N` opens the card of the next house.
+
+| House | Price | People | Total residents | Who moves in |
+|---|---|---|---|---|
+| 1 | 2,500 | 2 | 2 | |
+| 2 | 3,800 | 3 | 5 | Mara, the weaver |
+| 3 | 5,600 | 3 | 8 | |
+| 4 | 8,400 | 3 | 11 | |
+| 5 | 12,500 | 4 | 15 | Fenn, the carpenter |
+| 6 | 19,000 | 4 | 19 | |
+| 7 | 28,000 | 4 | 23 | |
+| 8 | 43,000 | 5 | 28 | |
+| 9 | 64,000 | 5 | 33 | Edith, the schoolteacher |
+| 10 | 96,000 | 5 | 38 | |
+| 11 | 145,000 | 4 | 42 | |
+| 12 | 215,000 | 5 | 47 | Ada, the lamplighter |
+| 13 | 325,000 | 5 | 52 | |
+| 14 | 490,000 | 5 | 57 | |
+
+The eight quests (two each; they use the same system, ASK_AGAIN of 8 hours, and appear in the dialogue lists like the old ones):
+
+| Quest | Giver | Asks | Pays |
+|---|---|---|---|
+| Silk for the loom | Mara | 4 spider silk, Spinner's Deep (level 4) | 700 gold and the silk |
+| The lost bolt of cloth | Mara | 1 bolt of cloth, level 7 | 1,100 gold, 3 gems |
+| Nails for the new roofs | Fenn | 3 bundles of nails, level 9 | 1,800 gold and fire scales |
+| The beam thief | Fenn | beat a stone guard (golem), level 11 | 2,600 gold, 4 gems |
+| Glass for the window | Edith | 3 pieces of coloured glass, level 12 | 6,000 gold, 6 gems |
+| The school tortoise | Edith | rescue a tortoise, level 13 | 8,500 gold, 8 gems |
+| Oil for the lamps | Ada | 4 jars of lamp oil, level 14 | 12,000 gold, 10 gems |
+| The lamp snuffer | Ada | beat a wisp, level 16 | 18,000 gold, 12 gems |
+
+Not sure about / open:
+
+- Pictures were taken with the Electron harness (`--shots` with a save that has `"houses": N`). A critic noticed the town edges look crowded with all 14 built, the "!" marks pile up, and tags near the tavern overlap (that last one is older than this change).
+- The first four houses' prices are guesses to be tuned against how fast late game gold comes in.
+- The Windows app and the itch build were not rebuilt. `news.js` draft (not added yet, to go in the next version's entry as lines): "You can now build houses for new residents, one at a time. Each one adds a garden and a field to the town and brings new people.", "Four of the new residents have jobs to ask of you."
+
 ## Fields and woods
 
 Released as version 0.0.25.

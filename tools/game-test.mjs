@@ -16,6 +16,8 @@ import { GIVERS, QUESTS, PLACES_HIDDEN, QUESTS_AT_ONCE, askOf, payOf } from '../
 import { UPGRADES, MATERIAL_PRICE } from '../src/game/buildings.js';
 import { WEAPONS, WORN, TIERS } from '../src/sim/gear.js';
 import { HARD, ratedOf } from '../src/sim/run.js';
+import { HOUSES, HOUSE_COUNT, residentsOf, populationOf, BASE_POPULATION } from '../src/game/houses.js';
+import { buildTown } from '../src/town.js';
 
 let failed = 0;
 const check = (what, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${detail ? '  (' + detail + ')' : ''}`); };
@@ -588,6 +590,48 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   const back = new Game(JSON.parse(JSON.stringify(d)), T0); check('they are kept in the save', back.decor[1] === 7 && back.score(T0) === s0 && decorOf(back, 1, true).all);
   const bare = JSON.parse(JSON.stringify(new Game(null, T0))); delete bare.decor; check('a save from before decorations loads with none', new Game(bare, T0).score(T0) === 1);
   check('decorations do not change who turns up at the notice board', (() => { const a = new Game(null, T0), b = new Game(null, T0); b.decor = { 1: 7 }; b.pop[1] = { n: 0, at: T0, settled: true }; return a.buildScore() === b.buildScore(); })());
+}
+
+// ── residents' houses ──
+{
+  const prices = HOUSES.map((h) => h.price);
+  check('house prices rise steeply, from a few thousand to hundreds of thousands', prices.every((p, i) => !i || p >= prices[i - 1] * 1.3) && prices[0] >= 2000 && prices[0] <= 3000 && prices[prices.length - 1] >= 300000, prices.join(' '));
+  check('there are 12 to 16 houses, each bringing 2 to 5 people', HOUSE_COUNT >= 12 && HOUSE_COUNT <= 16 && HOUSES.every((h) => h.people >= 2 && h.people <= 5));
+  const h = new Game(null, T0), fresh = JSON.parse(JSON.stringify(h)); delete fresh.houses;
+  check('a save from before houses loads with none', new Game(fresh, T0).houses === 0 && new Game(fresh, T0).population() === BASE_POPULATION && new Game(fresh, T0).quests.people === 0);
+  let ok = true, why = ''; let score = h.score(T0), pop = h.population();
+  for (let i = 0; i < HOUSE_COUNT; i++) {
+    h.gold = HOUSES[i].price - 1; const short = h.act('house', [], T0);
+    h.gold = HOUSES[i].price; const bought = h.act('house', [], T0);
+    if (short || !bought || h.gold !== 0 || h.houses !== i + 1 || h.score(T0) !== score + 1 || h.population() !== pop + HOUSES[i].people || h.quests.people !== residentsOf(i + 1)) { ok = false; why = 'house ' + (i + 1); break; }
+    score = h.score(T0); pop = h.population();
+  }
+  check('each house costs its price, adds its people and one to the town score', ok, why);
+  h.gold = 1e9; check('nothing more can be bought after the last', !h.act('house', [], T0) && h.houses === HOUSE_COUNT);
+  const back = new Game(JSON.parse(JSON.stringify(h)), T0); check('houses are kept in the save', back.houses === HOUSE_COUNT && back.population() === populationOf(HOUSE_COUNT));
+  const residents = Object.entries(GIVERS).filter(([, G]) => G.people);
+  check('there are 4 residents who ask for things, each with 2 quests', residents.length === 4 && residents.every(([id]) => Object.values(QUESTS).filter((q) => q.by === id).length === 2));
+  let gates = true;
+  for (const [id, G] of residents) {
+    const lo = new Game(null, T0); lo.quests.people = G.people - 1; const hi = new Game(null, T0); hi.quests.people = G.people;
+    if (askOf(id, lo.quests, lo.found, sec(0)).state !== 'none' || askOf(id, hi.quests, hi.found, sec(0)).state !== 'offer') gates = false;
+    const asked = askOf(id, hi.quests, hi.found, sec(0)).quest; if (!asked || !QUESTS[asked.id] || !payOf(asked)) gates = false;
+  }
+  check('residents offer quests only once enough people live in the new houses', gates);
+  const P = buildTown({ plan: true }), cell = (x, z) => x + ',' + z, seen = new Map(); const bad = [];
+  const mark = (n, x, z, what) => {
+    if (!P.land(x, z) || x < P.X0 || x >= P.X1 || z < P.Z0 || z >= P.Z1) bad.push(`${what} ${n} at ${x},${z} is off the island`);
+    if (P.pathCells.has(cell(x, z)) || P.laneCells.has(cell(x, z))) bad.push(`${what} ${n} is on a road at ${x},${z}`);
+    if ([...P.plots, ...P.lots].some((q) => x >= q.x - 1 && x < q.x + 4 && z >= q.z - 1 && z < q.z + 4)) bad.push(`${what} ${n} is on a plot at ${x},${z}`);
+    if (P.farms.some((f) => x >= f.x0 - 1 && x <= f.x1 + 1 && z >= f.z0 - 1 && z <= f.z1 + 1)) bad.push(`${what} ${n} is in a farm at ${x},${z}`);
+    const o = seen.get(cell(x, z)); if (o && o !== n) bad.push(`houses ${o} and ${n} overlap at ${x},${z}`); seen.set(cell(x, z), n);
+  };
+  for (const Z of P.zones) {
+    for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++) mark(Z.n, Z.px + dx, Z.pz + dz, 'house');
+    for (let z = Z.field.z0 - 1; z <= Z.field.z1 + 1; z++) for (let x = Z.field.x0 - 1; x <= Z.field.x1 + 1; x++) mark(Z.n, x, z, 'field');
+  }
+  check('every house has its place, all ' + HOUSE_COUNT + ' of them', P.zones.length === HOUSE_COUNT);
+  check('no house or field is on a road, a plot, a farm, another house, or off the island', bad.length === 0, bad.slice(0, 3).join('; '));
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
