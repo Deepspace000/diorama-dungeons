@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Title screen mock-ups</title>
+<meta name="claude:search" content="Mock-ups of a new title screen and cover for Diorama Dungeons, a voxel idle dungeon game. The game's pixel-art letters are rebuilt from little gemstones stuck together by hand, with twinkling stars, over moonlit castle ramparts from inside the dungeons. Four versions: three menu screens and one itch.io cover.">
+<style>
+/* VOICE: a game's front door: wonder, a little homemade
+   IDEA: the pixel title rebuilt from a jewel box: each pixel a stone, stuck down by hand
+   PICTURE: the screens themselves, moonlit ramparts behind gem letters and stars
+   COLOUR and TYPE: night blue, candle gold, stone colours; the game's own pixel font throughout
+   LAYOUT: one screen after another, each with a short plain caption */
+:root{color-scheme:dark;--bg:#080a16;--ink:#ece8f8;--soft:#a3a6c4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,40px) max(4vw,12px)}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:0 0 6px}
+.lede{color:var(--soft);margin:0 0 26px;max-width:70ch}
+figure{margin:0 0 40px}
+figcaption{margin-top:10px;color:var(--soft)}
+figcaption b{color:var(--ink)}
+.screen{position:relative;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 20px 60px #000a}
+.wide{aspect-ratio:16/9}.cover{aspect-ratio:630/500;max-width:630px}
+.bg{position:absolute;inset:-3%;background-size:cover;background-position:center;animation:drift 22s ease-in-out infinite alternate}
+@keyframes drift{from{transform:scale(1.02) translate(-.8%,0)}to{transform:scale(1.08) translate(1%,-.8%)}}
+.shade{position:absolute;inset:0;background:radial-gradient(ellipse 75% 65% at 50% 55%,#0000 0%,#04051066 60%,#040510cc 100%),linear-gradient(#040510aa,#0000 38%,#0000 70%,#040510bb)}
+canvas,svg.glints{position:absolute;inset:0;width:100%;height:100%;image-rendering:auto}
+.glint{animation:tw 3.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center;opacity:0}
+@keyframes tw{0%,62%,100%{opacity:0;transform:scale(.2) rotate(0)}76%{opacity:1;transform:scale(1) rotate(20deg)}}
+.notes{color:var(--soft);max-width:72ch}
+.notes li{margin:4px 0}
+@media (prefers-reduced-motion:reduce){.bg,.glint{animation:none}.glint{opacity:.8}}
+</style>
+</head>
+<body>
+<main>
+<h1>Title screen: gems and moonlight</h1>
+<p class="lede">The pixel letters from the game, with every pixel replaced by a little gemstone, stuck down slightly crooked, as if by hand. The backgrounds are the moonlit ramparts inside the High Crags dungeons. Each picture is drawn fresh, so the stones fall a little differently each time the page opens.</p>
+<div id="mocks"></div>
+<ul class="notes">
+  <li>The menu stays in the game's own pixel font. Only the title is made of stones.</li>
+  <li>In the game the background would be the live dungeon, slowly moving, with the stars twinkling as they do here.</li>
+</ul>
+</main>
+<script src="glyphs.js"></script>
+<script>
+{
+  const MOCKS = [
+    { bg: 'night-g.jpg', kind: 'wide', stones: 'jewel', title: 'Jewel box', text: 'every letter its own stone (ruby, sapphire, emerald, amethyst, topaz, aquamarine, garnet, citrine), with a few odd ones mixed in. Glass Cathedral ramparts.' },
+    { bg: 'night-d.jpg', kind: 'wide', stones: 'moon', title: 'Moonstone', text: 'sapphires, moonstones and amethysts in the colours of the night sky, with a few gold citrines. Obsidian Spire ramparts.' },
+    { bg: 'night-c.jpg', kind: 'wide', stones: 'garnet', title: 'Garnet night', text: 'rubies and garnets with a scatter of topaz, over the red stone of the Garnet Citadel.' },
+    { bg: 'night-c.jpg', pos: '84% 40%', kind: 'cover', stones: 'jewel', title: 'Cover picture for itch.io', text: '630 by 500, the size itch.io uses. Title and stars only, no menu.' },
+  ];
+  const STONES = {
+    jewel: ['#e0115f', '#2a5de8', '#11a86e', '#9d4fe3', '#f2a12e', '#34c6d9', '#c0182f', '#e8c42c'],
+    moon: ['#4f86f0', '#cfe2ff', '#8f72f2', '#e9eefb', '#2f56c9', '#7cd9e6', '#b8a6ff'],
+    garnet: ['#c0182f', '#e23d5c', '#8e1030', '#ff7088', '#b5163a', '#d92644'],
+  };
+  const ODD = { jewel: ['#e8eefb', '#f2a12e', '#34c6d9'], moon: ['#f2cf5e', '#e9eefb'], garnet: ['#f2b440', '#ffd27a', '#e9eefb'] };
+  const MENU = [['Start game', 'hot'], ['Continue', 'off'], ['Load'], ['Settings'], ['Check for update'], ['Exit to desktop']];
+
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const glyph = (ch) => (GLYPHS[ch] || GLYPHS['?'] || '#').split('/');
+  const width = (s) => [...s].reduce((w, ch) => w + (ch === ' ' ? 3 : glyph(ch)[0].length) + 1, 0) - 1;
+  let seed = (Date.now() % 100000) + 1;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  // one stone: an outline, a table on top, and facets between them lit from the top left
+  function shapeOf(kind, n = 10) {
+    if (kind === 'round') return Array.from({ length: 10 }, (_, i) => [Math.cos(i / 10 * 6.283), Math.sin(i / 10 * 6.283)]);
+    if (kind === 'oval') return Array.from({ length: 10 }, (_, i) => [Math.cos(i / 10 * 6.283) * 0.78, Math.sin(i / 10 * 6.283) * 1.08]);
+    if (kind === 'hex') return Array.from({ length: 6 }, (_, i) => [Math.cos(i / 6 * 6.283 + 0.52), Math.sin(i / 6 * 6.283 + 0.52)]);
+    if (kind === 'marquise') return [[0, -1.12], [0.45, -0.6], [0.62, 0], [0.45, 0.6], [0, 1.12], [-0.45, 0.6], [-0.62, 0], [-0.45, -0.6]];
+    return [[-0.62, -0.92], [0.62, -0.92], [0.92, -0.62], [0.92, 0.62], [0.62, 0.92], [-0.62, 0.92], [-0.92, 0.62], [-0.92, -0.62]];      // emerald cut
+  }
+  function stone(ctx, x, y, r, kind, color, rot) {
+    const c = hex(color), cs = Math.cos(rot), sn = Math.sin(rot);
+    const P = shapeOf(kind).map(([a, b]) => [x + (a * cs - b * sn) * r, y + (a * sn + b * cs) * r]);
+    const T = P.map(([px, py]) => [x + (px - x) * 0.52 - r * 0.06, y + (py - y) * 0.52 - r * 0.08]);
+    const poly = (pts) => { ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath(); };
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = r * 0.7; ctx.shadowOffsetY = r * 0.28; poly(P); ctx.fillStyle = css(mix(c, [0, 0, 0], 0.5)); ctx.fill(); ctx.restore();
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length], nx = (a[1] + b[1]) / 2 - y, ny = -((a[0] + b[0]) / 2 - x), len = Math.hypot(nx, ny) || 1;
+      const lit = 0.5 + 0.5 * ((-(a[0] + b[0]) / 2 + x) * 0.7 + (-(a[1] + b[1]) / 2 + y) * 0.7) / r;          // facing the top left: brighter
+      const col = lit > 0.62 ? mix(c, [255, 255, 255], (lit - 0.62) * 0.9) : mix([8, 6, 22], c, 0.35 + lit);
+      poly([a, b, T[(i + 1) % P.length], T[i]]); ctx.fillStyle = css(col); ctx.fill();
+      void nx; void ny; void len;
+    }
+    const g = ctx.createLinearGradient(T[0][0] - r, T[0][1] - r, x + r * 0.4, y + r * 0.4);
+    g.addColorStop(0, css(mix(c, [255, 255, 255], 0.55))); g.addColorStop(1, css(c));
+    poly(T); ctx.fillStyle = g; ctx.fill();
+    poly(P); ctx.strokeStyle = css(mix(c, [255, 255, 255], 0.35), 0.55); ctx.lineWidth = Math.max(0.8, r * 0.06); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x - r * 0.3, y - r * 0.36, r * 0.2, r * 0.11, -0.6, 0, 6.283); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fill();
+  }
+
+  function draw(fig, m) {
+    const W = m.kind === 'cover' ? 1260 : 1600, H = m.kind === 'cover' ? 1000 : 900;
+    const cv = fig.querySelector('canvas'), ctx = cv.getContext('2d'), svg = fig.querySelector('svg');
+    cv.width = W; cv.height = H; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const pal = STONES[m.stones], odd = ODD[m.stones], kinds = ['round', 'oval', 'emerald', 'hex', 'marquise'];
+    const lines = ['DIORAMA', 'DUNGEONS'], cell = Math.floor((m.kind === 'cover' ? W * 0.78 : W * 0.6) / width('DUNGEONS'));
+    const top = m.kind === 'cover' ? H * 0.05 : H * 0.07;
+    const gems = [];
+    let n = 0;
+    lines.forEach((line, li) => {
+      let x0 = (W - width(line) * cell) / 2;
+      const y0 = top + li * cell * 9;
+      for (const ch of line) {
+        const rows = glyph(ch), main = pal[n % pal.length], shape = kinds[Math.floor(rnd() * kinds.length)];
+        rows.forEach((row, ry) => [...row].forEach((p, rx) => {
+          if (p !== '#') return;
+          const color = rnd() < 0.2 ? (rnd() < 0.5 ? odd[Math.floor(rnd() * odd.length)] : pal[Math.floor(rnd() * pal.length)]) : main;
+          const kind = rnd() < 0.3 ? kinds[Math.floor(rnd() * kinds.length)] : shape;
+          gems.push({ x: x0 + (rx + 0.5) * cell + (rnd() - 0.5) * cell * 0.16, y: y0 + (ry + 0.5) * cell + (rnd() - 0.5) * cell * 0.2, r: cell * (0.62 + rnd() * 0.1), kind, color, rot: (rnd() - 0.5) * 0.9 });
+        }));
+        x0 += (rows[0].length + 1) * cell; n++;
+      }
+    });
+    ctx.clearRect(0, 0, W, H);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';                  // a soft glow behind the stones
+    for (const s of gems) { const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 2.6); g.addColorStop(0, css(hex(s.color), 0.16)); g.addColorStop(1, css(hex(s.color), 0)); ctx.fillStyle = g; ctx.fillRect(s.x - s.r * 3, s.y - s.r * 3, s.r * 6, s.r * 6); }
+    ctx.restore();
+    gems.sort((a, b) => a.y - b.y);
+    for (const s of gems) stone(ctx, s.x, s.y, s.r, s.kind, s.color, s.rot);
+    // the menu, in the game's own pixel font
+    if (m.kind === 'wide') {
+      const px = 5, step = px * 12;
+      let y = top + cell * 18 + 24;
+      for (const [label, state] of MENU) {
+        const x = Math.round((W - width(label) * px) / 2);
+        const ink = state === 'off' ? '#6f6a8e' : state === 'hot' ? '#ffd76a' : '#ece6fb';
+        let cx = x;
+        for (const ch of label) {
+          const rows = ch === ' ' ? [] : glyph(ch);
+          rows.forEach((row, ry) => [...row].forEach((p, rx) => { if (p === '#') { ctx.fillStyle = '#120a24'; ctx.fillRect(cx + rx * px + px * 0.6, y + ry * px + px * 0.6, px, px); } }));
+          rows.forEach((row, ry) => [...row].forEach((p, rx) => { if (p === '#') { ctx.fillStyle = ink; ctx.fillRect(cx + rx * px, y + ry * px, px, px); } }));
+          cx += ((ch === ' ' ? 3 : rows[0].length) + 1) * px;
+        }
+        if (state === 'hot') { stone(ctx, x - 30, y + px * 3.5, 10, 'round', '#f2a12e', 0); stone(ctx, cx + 22, y + px * 3.5, 10, 'round', '#f2a12e', 0); }
+        y += step;
+      }
+      ctx.font = '600 22px system-ui'; ctx.fillStyle = '#9b97b8'; ctx.fillText('v0.0.26', 26, H - 26);
+    }
+    // the little stars: on the stones, and a few in the sky around the title
+    let stars = '';
+    const star = (x, y, s, d) => `<path class="glint" style="animation-delay:${d.toFixed(2)}s" d="M${x} ${y - s}L${x + s * 0.18} ${y - s * 0.18}L${x + s} ${y}L${x + s * 0.18} ${y + s * 0.18}L${x} ${y + s}L${x - s * 0.18} ${y + s * 0.18}L${x - s} ${y}L${x - s * 0.18} ${y - s * 0.18}Z" fill="#fff"/>`;
+    for (let i = 0; i < 18; i++) { const s = gems[Math.floor(rnd() * gems.length)]; stars += star(s.x - s.r * 0.3, s.y - s.r * 0.35, cell * (0.45 + rnd() * 0.35), rnd() * 3.4); }
+    for (let i = 0; i < 14; i++) stars += star(W * (0.1 + rnd() * 0.8), top * 0.4 + rnd() * cell * 20, 6 + rnd() * 8, rnd() * 3.4);
+    svg.innerHTML = stars;
+  }
+
+  document.getElementById('mocks').innerHTML = MOCKS.map((m, i) => `<figure><div class="screen ${m.kind}" id="m${i}"><div class="bg" style="background-image:url('${m.bg}');background-position:${m.pos || 'center'}"></div><div class="shade"></div><canvas></canvas><svg class="glints" aria-hidden="true"></svg></div><figcaption><b>${m.title}:</b> ${m.text}</figcaption></figure>`).join('');
+  MOCKS.forEach((m, i) => draw(document.getElementById('m' + i), m));
+}
+</script>
+</body>
+</html>
