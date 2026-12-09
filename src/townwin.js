@@ -20,6 +20,7 @@ import { VOICE_LINES, tongue, talkNow } from './sim/barks.js';
 import { useWords } from './game/script.js';
 import { progress, ready, painted } from './loading.js';
 import { GOATS, GOAT, goatGoes, goatWell } from './game/goats.js';
+import { PETS, PET_LIMIT, petLevel, petWell, companionsOf } from './game/pets.js';
 import { TAVERN_TALK, HOME_AGAIN, AT_PLACE, THANKS, SAYINGS, TALES } from './game/talk.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 import { touch, onPinch } from './touch.js';
@@ -69,7 +70,18 @@ const DTINT = { glowcap: '#2dc8a0', burrow: '#a8743c', gallery: '#9a6ad8', web: 
 const keepers = {};                   // the shopkeepers
 for (const [id, S] of Object.entries(SHOPS)) { const img = new Image(); img.src = `${ASSETS}sprites/${S.face}.png`; keepers[id] = img; }
 const goodsImg = new Image(), goodsMeta = await fetch(`${ASSETS}sprites/goods.json`).then((r) => r.json()); goodsImg.src = `${ASSETS}sprites/goods.png`;      // everything for sale, side by side
+// Pets: a picture from their sheet (the first frame, or one asked for), fitted into a box with its feet on the bottom.
+const petImg = {}, petMeta = {};
+const goatImgId = (id) => GOATS.find((g) => g.id === id).coat;
+const petSheet = (kind) => (kind === 'goat' ? 'goat1' : 'pet_' + kind);
+function drawPet(c, id, x, y, bw, bh, frame = 0, pale = false) {
+  if (!petImg[id]) { const i = new Image(); i.src = `${ASSETS}sprites/${id}.png`; petImg[id] = i; fetch(`${ASSETS}sprites/${id}.json`).then((r) => r.json()).then((m) => { petMeta[id] = m; }); }
+  const i = petImg[id], m = petMeta[id]; if (!m || !i.complete) return;
+  const k = Math.min(1, bw / m.frameW, (bh - 2) / (m.baseline + 3)); c.imageSmoothingEnabled = false; if (pale) c.globalAlpha = 0.45;
+  c.drawImage(i, frame * m.frameW, 0, m.frameW, m.frameH, Math.round(x + (bw - m.frameW * k) / 2), Math.round(y + bh - 2 - m.baseline * k), Math.round(m.frameW * k), Math.round(m.frameH * k)); c.globalAlpha = 1;
+}
 function drawGoods(c, id, x, y, pale = false) {
+  if (id.startsWith('pet:')) { drawPet(c, petSheet(id.slice(4)), x, y, 19, 19, 0, pale); return; }
   const n = goodsMeta.ids.indexOf(id), w = goodsMeta.size; if (n < 0 || !goodsImg.complete) return;
   c.imageSmoothingEnabled = false; if (pale) c.globalAlpha = 0.45; c.drawImage(goodsImg, n * w, 0, w, w, x, y, w, w); c.globalAlpha = 1;
 }
@@ -626,9 +638,9 @@ class TownHud extends Hud {
     const need = (k) => KNOW_AT[MOBS[k].rank === 'boss' ? 'boss' : 'normal'], kinds = Object.keys(hero.knows).filter((k) => MOBS[k] && CREATURE[k]);
     const known = kinds.filter((k) => hero.knows[k] >= need(k)).map((k) => CREATURE[k]), learning = kinds.filter((k) => hero.knows[k] < need(k)).map((k) => `${CREATURE[k]} ${hero.knows[k]}/${need(k)}`);
     const lore = [...wrapText('Knows what hurts: ' + (known.join(', ') || 'nothing yet'), colW - 4).map((t) => [t, ink]), ...(learning.length ? wrapText('Learning: ' + learning.join(', '), colW - 4).map((t) => [t, faint]) : [])].slice(0, two ? 4 : 3);
-    const pet = (s.goats || []).find((g) => g.tame && g.with === hero.id), petIs = pet && GOATS.find((g) => g.id === pet.id);
+    const comps = companionsOf(s, hero.id).map((q) => (q.goat ? { goat: s.goats.find((g) => g.id === q.id) } : { pet: s.pets.find((p) => p.id === q.id) })), pens = (s.pets || []).filter((p) => !p.with), askPets = comps.length > 0 || pens.length > 0 || !!built.pets;      // the village goat that follows them counts as one of the PET_LIMIT
     const styleLines = [...hero.traits.filter((t) => SKILLS[t]).flatMap((t) => wrapText(`${SKILLS[t].label}: ${SKILLS[t].does}.`, colW - 4)), ...wrapText(`${style.label}. ${style.hint}`, colW - 4)];      // what they are good at, and how they go about things
-    const leftH = 12 + 10 + (mood ? 10 : 0) + 3 + styleLines.length * 10 + 4 + 11 + 16 + 13 + (Math.ceil(pack.slots / 12) - 1) * 13 + armsShown.length * 14 + (arms.length > 5 ? 10 : 0) + (hero.potions ? 13 : 0) + (pet ? 32 : 0) + lore.length * 10, shopH = 13 + 9 * 20 + 14 + (open.length > 3 ? 2 : 1) * 16, ordersH = 54;
+    const leftH = 12 + 10 + (mood ? 10 : 0) + 3 + styleLines.length * 10 + 4 + 11 + 16 + 13 + (Math.ceil(pack.slots / 12) - 1) * 13 + armsShown.length * 14 + (arms.length > 5 ? 10 : 0) + (hero.potions ? 13 : 0) + (askPets ? 13 + comps.length * 23 + (comps.length < PET_LIMIT ? Math.min(3, pens.length) * 14 : 0) : 0) + lore.length * 10, shopH = 13 + 9 * 20 + 14 + Math.max(1, Math.ceil(open.length / 3)) * 16, ordersH = 54;
     const h = Math.min(H - 6, 44 + (two ? Math.max(leftH, shopH) : leftH + 8 + shopH) + ordersH), x = Math.round((W - w) / 2), y = Math.max(3, Math.round((H - h) / 2)), by = y + h - 47;
     c.fillStyle = 'rgba(8,4,16,0.5)'; c.fillRect(0, 0, W, H);
     this.panel(x, y, w, h, 'closecard');
@@ -672,11 +684,19 @@ class TownHud extends Hud {
       if (!away && hpNow < st.hpMax) this.button(`quaff:${hero.id}`, 'Drink one', x + 10 + colW - textWidth('Drink one') - 8, ly - 3, dark);       // patch them up here, from their own pack
       ly += 13;
     }
-    if (pet) {                                              // the goat that goes about with them
-      const img = goatImg[pet.id], hp = Math.round(100 * (pet.health ?? 1)); c.fillStyle = '#b8c88a'; c.fillRect(x + 10, ly, 32, 27); if (img && img.complete) { c.imageSmoothingEnabled = false; c.drawImage(img, (goatWell(pet) ? 0 : 3 + Math.floor(this.time * 3) % 2) * 30, 0, 30, 24, x + 11, ly + 2, 30, 24); }
-      drawText(c, `${petIs.name} the goat`, x + 47, ly + 1, ink, 1, false); this.button(`seegoat:${pet.id}`, 'See', x + 10 + colW - textWidth('See') - 8, ly + 1, dark);
-      for (const [k, v, col] of [[0, hp, '#e0506a'], [1, pet.fed, '#5aa84a']]) { c.fillStyle = ink; c.fillRect(x + 47, ly + 11 + k * 6, 42, 5); c.fillStyle = '#cbbd98'; c.fillRect(x + 48, ly + 12 + k * 6, 40, 3); c.fillStyle = col; c.fillRect(x + 48, ly + 12 + k * 6, Math.round(40 * v / 100), 3); }
-      const how = goatOut(pet.id) ? 'with them' : !goatWell(pet) ? 'grazing' : pet.fed < GOAT.least ? 'hungry' : 'ready'; drawText(c, how, x + 94, ly + 13, how === 'ready' || how === 'with them' ? good : bad, 1, false); ly += 32;
+    if (askPets) {                                          // up to PET_LIMIT companions: the goat that goes about with them, and pets from the Pet shop
+      drawText(c, `Companions ${comps.length} of ${PET_LIMIT}`, x + 10, ly, ink, 1, false); ly += 13;
+      for (const q of comps) {                              // a small picture, the name and kind, then health, level and how it is
+        const isGoat = !!q.goat, p = isGoat ? q.goat : q.pet, kind = isGoat ? 'goat' : p.kind, name = isGoat ? GOATS.find((g) => g.id === p.id).name : p.name, hp = Math.round(100 * (p.health ?? 1));
+        const out = isGoat ? goatOut(p.id) : s.runs.some((r) => (r.goats || []).some((g) => g.id === p.id)), well = isGoat ? goatWell(p) : petWell(p), how = out ? 'with them' : !well ? (isGoat ? 'grazing' : 'resting') : isGoat && p.fed < GOAT.least ? 'hungry' : 'ready';
+        c.fillStyle = '#b8c88a'; c.fillRect(x + 10, ly, 28, 20); drawPet(c, isGoat ? goatImgId(p.id) : p.kind === 'goat' ? p.coat || 'goat1' : 'pet_' + p.kind, x + 10, ly, 28, 20, !out && !well ? 3 : 0);
+        drawText(c, shorten(`${name}, ${PETS[kind].name.toLowerCase()}`, colW - 36 - textWidth('Stable') - 12), x + 42, ly + 1, ink, 1, false);
+        if (isGoat) this.button(`seegoat:${p.id}`, 'See', x + 10 + colW - textWidth('See') - 8, ly - 2, dark); else if (!out) this.button(`petwith:${p.id}:0`, 'Stable', x + 10 + colW - textWidth('Stable') - 8, ly - 2, dark);
+        c.fillStyle = ink; c.fillRect(x + 42, ly + 11, 32, 5); c.fillStyle = '#cbbd98'; c.fillRect(x + 43, ly + 12, 30, 3); c.fillStyle = '#e0506a'; c.fillRect(x + 43, ly + 12, Math.round(30 * hp / 100), 3);
+        drawText(c, `${isGoat ? '' : 'Lv ' + petLevel(p.xp) + ', '}${how}`, x + 79, ly + 11, how === 'ready' || how === 'with them' ? good : bad, 1, false);
+        ly += 23;
+      }
+      if (comps.length < PET_LIMIT && !away) for (const p of pens.slice(0, 3)) { drawText(c, `${p.name} the ${PETS[p.kind].name.toLowerCase()}`, x + 10, ly + 1, faint, 1, false); this.button(`petwith:${p.id}:${hero.id}`, 'Take', x + 10 + colW - textWidth('Take') - 8, ly - 2, dark); ly += 14; }
     }
     for (const [l, col] of lore) { drawText(c, l, x + 10, ly, col, 1, false); ly += 10; }       // what they have learned about the creatures
 
@@ -747,7 +767,7 @@ class TownHud extends Hud {
       bring.push({ icon: 'cage', name: n ? `Caught: ${n} in cages` : 'Nothing caught yet', gives: n ? held.map(([k, q]) => (q.n > 1 ? `${q.n} ` : '') + k).join(', ') : 'A net and a cage turn a beaten monster into a catch', act: 'sellcaught', label: `Sell ${gold} ●`, ok: n > 0, why: n ? '' : 'None yet' });
     }
     const up = upgradeOf(built, site.shop);              // building the shop up comes first on the list: it is how better things get onto the shelves
-    const before = powerOf(hero), wares = shelfOf(site.shop, hero, this.pot, built, s.materials, { pop: s.pop, now }).map((i) => {
+    const before = powerOf(hero), wares = shelfOf(site.shop, hero, this.pot, built, s.materials, { pop: s.pop, now, have: companionsOf(s, hero.id).length, owned: (s.pets || []).length, heroes: s.heroes.length }).map((i) => {
       let gain = 0; if (!i.have) { const copy = JSON.parse(JSON.stringify(hero)); giveTo(copy, i.id); gain = Math.round((exactPower(copy) - exactPower(hero)) * 10) / 10; }      // what it would do for their power
       return { ...i, gain, act: `buy:${hero.id}:${i.id}`, label: `${i.cost} ●` };
     });
@@ -792,7 +812,7 @@ class TownHud extends Hud {
       if (needs.length && !blocked && !it.have) { let qx = end; for (const [k, n] of [...needs].reverse()) { const enough = (s.materials[k] || 0) >= n; qx -= 11; drawSmall(c, 'find:' + k, qx, cy + 12); qx -= textWidth(String(n)) + 1; drawText(c, String(n), qx, cy + 13, enough ? good : bad, 1, false); qx -= 3; } end = qx; if (it.gain > 0 && !it.best) { const t = `+${it.gain}`, tx = r - textWidth(it.label) - 14 - textWidth(t); if (tx > nx + textWidth(it.name) + 4) drawText(c, t, tx, cy + 3, good, 1, false); } }
       else if (it.gain > 0 && !blocked) { const t = `+${it.gain} power`, tx = end - textWidth(t); if (tx > cx + 26 + textWidth(it.gives)) { drawText(c, t, tx, cy + 12, good, 1, false); end = tx; } }
       drawText(c, shorten(it.gives, end - cx - 25), cx + 22, cy + 12, faint, 1, false);
-      if (hot) site.tip = [needs.length && !it.have ? `${it.name}: ${it.cost} ● and ${needsList(it.needs)}. You have ${needs.map(([k]) => s.materials[k] || 0).join(', ')}. Found in ${[...new Set(needs.map(([k]) => DUNGEONS[(FOUND_AT[k] || [1])[0]].name))].join(', ')}.` : it.old ? `${it.name}: ${it.old.name} is traded in for ${it.old.worth} ●` : it.have ? `${hero.name} has this already` : it.gain > 0 ? `${it.name}: ${it.gives}. ${hero.name} gains ${it.gain} power` : `${it.name}: ${it.gives}`, this.time];
+      if (hot) site.tip = [it.id.startsWith('pet:') ? `${it.name}: ${PETS[it.id.slice(4)].says} Eats ${it.keep} ● every run. Needs level ${PETS[it.id.slice(4)].need}.` : needs.length && !it.have ? `${it.name}: ${it.cost} ● and ${needsList(it.needs)}. You have ${needs.map(([k]) => s.materials[k] || 0).join(', ')}. Found in ${[...new Set(needs.map(([k]) => DUNGEONS[(FOUND_AT[k] || [1])[0]].name))].join(', ')}.` : it.old ? `${it.name}: ${it.old.name} is traded in for ${it.old.worth} ●` : it.have ? `${hero.name} has this already` : it.gain > 0 ? `${it.name}: ${it.gives}. ${hero.name} gains ${it.gain} power` : `${it.name}: ${it.gives}`, this.time];
     });
     // the foot of the page: more about whatever is pointed at, and the other shops
     const by = y + h - 20; let ox = x + 10;
@@ -1148,6 +1168,7 @@ async function press(hit) {
     const goat = Number(a), q0 = herd.find((q) => q.goat === goat), was = goatNow(goat).tame;
     if (await desk.act('feedgoat', goat)) { const full = !was && (await desk.state()).goats.find((g) => g.id === goat).tame; q0.to = null; q0.wait = 5; if (full) { sfx('chime'); bleat(q0, 'BAAAAAH!'); sparks.burst(q0.x, 1.2, q0.z, [2.4, 0.8, 1.2], { count: 26, speed: 1.6, up: 2.4, life: 1.2 }); } else { sfx('coin'); if (Math.random() < 0.3) bleat(q0, ['Nom.', 'Baah!', 'More.'][Math.floor(Math.random() * 3)]); } }
   }
+  else if (what === 'petwith') { if (await desk.act('petwith', a, Number(b))) sfx('chime'); }
   else if (what === 'goatwith') { if (await desk.act('goatwith', Number(a), Number(b))) { sfx('chime'); const q = herd.find((k) => k.goat === Number(a)); if (q && Number(b)) bleat(q, 'Baah!'); } }
   else if (what === 'feed') { if (await desk.act('treat', Number(a), 'meal')) { sfx('coin'); thank(Number(a), 'feed'); } }
   else if (what === 'reward') { if (await desk.act('reward', Number(a))) { sfx('jingle'); thank(Number(a), 'reward'); } }

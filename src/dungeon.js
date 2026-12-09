@@ -15,6 +15,7 @@ import { conduct } from './game/conduct.js';
 import { useWords } from './game/script.js';
 import { progress, ready, painted } from './loading.js';
 import { GOATS } from './game/goats.js';
+import { PETS } from './game/pets.js';
 import { lookOf, applyLook } from './look.js';
 import { buildWorld } from './world.js';
 import { loadSprites } from './sprite.js';
@@ -63,7 +64,7 @@ const level = getLevel(levelId);
 if (level.area === 3) { camera.far = 520; camera.updateProjectionMatrix(); }       // area three is wider and taller
 // testing aids: ?floor=N starts the run on floor N, ?cam=x,y holds the camera there
 const showOnly = null, holdCam = params.has('cam') ? params.get('cam').split(',').map(Number) : null;
-await loadSprites([...Array.from({ length: LOOKS }, (_, i) => (i ? 'hero' + (i + 1) : 'hero')), ...GOATS.map((g) => g.coat), 'slime', 'slimelet', 'bat', 'spider', 'boss', 'beetle', 'sporeling', 'bossBeetle', 'bossBat', 'bossSpider', 'bossSpore',
+await loadSprites([...Array.from({ length: LOOKS }, (_, i) => (i ? 'hero' + (i + 1) : 'hero')), ...GOATS.map((g) => g.coat), ...Object.keys(PETS).filter((k) => k !== 'goat').map((k) => 'pet_' + k), 'slime', 'slimelet', 'bat', 'spider', 'boss', 'beetle', 'sporeling', 'bossBeetle', 'bossBat', 'bossSpider', 'bossSpore',
   ...(level.area >= 2 ? ['wasp', 'frog', 'crab', 'mimic', 'salamander', 'wisp', 'golem', 'bossWasp', 'bossFrog', 'bossCrab', 'bossSalamander', 'bossWisp', 'bossGolem', 'bossTile', 'bossGargoyle', 'bossGarnet', 'jet', 'blade', 'boulder', 'dart', 'ember', 'brickbat'] : []),
   ...(level.sprites || []),                                  // a dungeon's own creatures (area three: the boss of dungeon 15)
   'chest', 'cocoon', 'spring', 'slash', 'glowcap', 'vein', 'fire', 'folk_brother']);
@@ -145,13 +146,13 @@ function keepPace(catchingUp) {
 function startSolo() {
   firstRun = levelId === 1 && save.runs === 0;
   const seed = Number(params.get('seed') || 0) || (save.runs * 7919 + Math.floor(Math.random() * 100000) + 1);
-  // testing aids for the adventurer: kit=2,1,0 (attack, health, defence steps)  weapons=sword,club  potions=1  slots=5  knows=all  style=fussy  byhand  mates=5,7 (looks of companions)  traits=Nimble,Lucky
+  // testing aids for the adventurer: pets=drake,unicorn,spider (battle pets)  kit=2,1,0 (attack, health, defence steps)  weapons=sword,club  potions=1  slots=5  knows=all  style=fussy  byhand  mates=5,7 (looks of companions)  traits=Nimble,Lucky
   const list = (k) => (params.get(k) || '').split(',').filter(Boolean), kit = list('kit').map(Number);
   const hero = { name: save.name, level: save.level, xp: params.has('xp') ? Number(params.get('xp')) : save.xp, voice: params.get('voice'), look: Number(params.get('look') || 1), kin: params.get('kin') || (CAST[Number(params.get('look') || 1)] || {}).kin || null, style: params.get('style') || undefined,
     kit: { atk: kit[0] || 0, hp: kit[1] || 0, def: kit[2] || 0 }, weapons: list('weapons'), potions: Number(params.get('potions') || 0), slots: Number(params.get('slots') || 0) || undefined,
     knows: params.get('knows') === 'all' ? Object.fromEntries(Object.keys(MOBS).map((k) => [k, 9])) : {}, auto: !params.has('byhand'), ...(params.has('traits') ? { traits: list('traits') } : {}) };
   const mates = list('mates').map((look, i) => ({ name: ['Morg', 'Hester', 'Pim', 'Rook'][i % 4], level: save.level, look: Number(look) || 2, kin: (CAST[Number(look)] || {}).kin || null, weapons: ['sword'], health: params.has('matehurt') ? 0.2 : 1 }));
-  const make = () => new DungeonRun(getLevel(levelId), structuredClone(hero), seed, { nudges, repeat: !!save.clears[levelId] || params.has('repeat'), weak: params.has('weak'), mates, goats: list('goats').map((g, i) => ({ id: i + 1, name: GOATS[g - 1].name, coat: 'goat' + g })), hard: Number(params.get('hard') || 0), quests: list('quests').map((id) => QUESTS[id]).filter(Boolean) });
+  const make = () => new DungeonRun(getLevel(levelId), structuredClone(hero), seed, { nudges, repeat: !!save.clears[levelId] || params.has('repeat'), weak: params.has('weak'), mates, goats: [...list('goats').map((g, i) => ({ id: i + 1, name: GOATS[g - 1].name, coat: 'goat' + g })), ...list('pets').map((k, i) => ({ id: 'p' + (i + 1), name: PETS[k].names[i % PETS[k].names.length], kind: k, coat: k === 'goat' ? 'goat' + (1 + i % 6) : 'pet_' + k, health: 1, xp: Number(params.get('petxp') || 0) }))], hard: Number(params.get('hard') || 0), quests: list('quests').map((id) => QUESTS[id]).filter(Boolean) });
   begin(make());
   run.drain();
   let skip = Number(params.get('ff') || 0);                     // jump ahead this many seconds
@@ -215,7 +216,7 @@ function finishRun(result) {
   for (const q of result.quests || []) { const Q = QUESTS[q.id]; if (Q) notes.push(q.got >= q.n ? { text: `Quest done: ${Q.title}. Hand it in to ${GIVERS[Q.by].name.split(',')[0]}.`, color: '#3d7a3a' } : { text: `Quest not finished: ${Q.title}.`, color: '#a8322a' }); }
   if (result.form < 0.93) notes.push({ text: 'An off day: nothing landed right.' }); else if (result.form > 1.07) notes.push({ text: 'On fine form today.' });
   // those who went along
-  for (const g of result.goats || []) notes.push({ text: `${g.name} the goat ${g.hits ? `butted ${g.hits} time${g.hits > 1 ? 's' : ''}` : 'watched'}` + (g.out ? ', then went home to graze until it feels better.' : '. Hungry now.'), color: g.out ? '#a8322a' : '#3d7a3a' });
+  for (const g of result.goats || []) notes.push(g.kind && g.kind !== 'goat' ? { text: `${g.name} the ${PETS[g.kind].name.toLowerCase()} fought ${g.hits} time${g.hits === 1 ? '' : 's'}` + (g.out ? ', then went home to rest until it is better.' : '.'), color: g.out ? '#a8322a' : '#3d7a3a' } : { text: `${g.name} the goat ${g.hits ? `butted ${g.hits} time${g.hits > 1 ? 's' : ''}` : 'watched'}` + (g.out ? ', then went home to graze until it feels better.' : '. Hungry now.'), color: g.out ? '#a8322a' : '#3d7a3a' });
   for (const m of result.mates || []) notes.push({ text: `${m.name}: ${m.out ? 'dropped out hurt' : result.kind === 'won' ? 'came through' : 'walked out'}` + (m.gained ? `, ${m.gained} experience` : '') + (m.levelsGained ? `, now level ${m.level}` : '') + '.', color: m.out ? '#a8322a' : '#3d7a3a' });
   if ((result.mates || []).length) notes.push({ text: `The gold is shared out ${result.mates.length + 1} ways for the walk to the pot.` });
   const me = desk && record ? game.heroes.find((h) => h.id === record.heroId) : null;

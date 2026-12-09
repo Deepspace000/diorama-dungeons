@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Pet sprites</title>
+<body style="margin:0;background:#2a2238;color:#eee;font:12px monospace"><canvas id="c"></canvas>
+<script type="module">
+// Every battle pet at 5x: standing, walking and striking. Used for the contact sheet (npx electron . --page=tools/pets-sheet.html).
+import { PETS } from '../src/game/pets.js';
+const kinds = Object.keys(PETS), S = 3, c = document.getElementById('c'), x = c.getContext('2d');
+const imgs = await Promise.all(kinds.map(async (k) => { const id = k === 'goat' ? 'goat1' : 'pet_' + k, m = await (await fetch(`../assets/sprites/${id}.json`)).json(), i = new Image(); i.src = `../assets/sprites/${id}.png`; await i.decode(); return { k, m, i }; }));
+const cw = 56 * S, rh = 40 * S + 30, cols = 3, pw = cw * 3 + 20;
+c.width = cols * pw; c.height = Math.ceil(kinds.length / cols) * rh; x.imageSmoothingEnabled = false; x.fillStyle = '#2a2238'; x.fillRect(0, 0, c.width, c.height);
+imgs.forEach(({ k, m, i }, n) => {
+  const ox = (n % cols) * pw, oy = Math.floor(n / cols) * rh; x.fillStyle = '#3a3050'; x.fillRect(ox + 2, oy + 2, pw - 4, rh - 4);
+  x.fillStyle = '#ffe9a0'; x.font = '14px monospace'; x.fillText(`${PETS[k].name}   ${PETS[k].price.toLocaleString()} gold   ${PETS[k].how}`, ox + 8, oy + 18);
+  [0, 1, 4].forEach((f, j) => { const dx = ox + 6 + j * cw, ground = oy + 26 + 40 * S; x.drawImage(i, f * m.frameW, 0, m.frameW, m.frameH, dx + (cw - m.frameW * S) / 2, ground - (m.baseline + 3) * S, m.frameW * S, m.frameH * S); x.fillStyle = '#4a4262'; x.fillRect(dx, ground, cw - 8, 2); });
+});
+document.title = 'ready';
+</script>

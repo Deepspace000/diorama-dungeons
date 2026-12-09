@@ -584,7 +584,7 @@ export function buildTown(opts = {}) {
   const PELLET = '#ffc040'; glow[PELLET] = { emissive: new THREE.Color(0xffa020), emissiveIntensity: 1.6 };
   glow[FORGE] = { emissive: new THREE.Color(0xff7a20), emissiveIntensity: 2.6 }; glow[GLASS] = { emissive: new THREE.Color(0x2dffc8), emissiveIntensity: 0.5 };
   // every shop its own roof colour, and some turned to face another way (quarter turns: 1 faces east instead of south)
-  const ROOFS = { smith: [0.22, 0.24, 0.32], armourer: [0.2, 0.46, 0.3], library: [0.2, 0.28, 0.62], hunter: [1, 0.82, 0.74] };      // the first three painted plaster, the hunter's red tiles
+  const ROOFS = { smith: [0.22, 0.24, 0.32], armourer: [0.2, 0.46, 0.3], library: [0.2, 0.28, 0.62], hunter: [1, 0.82, 0.74], pets: [0.62, 0.42, 0.3] };      // the first three painted plaster, the hunter's red tiles
   const TURN = { armourer: 1, library: 1, herbs: 1, trader: 1 };
   const turned = (P, cx, cz, q) => { if (!q) return P; const T = Object.create(P);       // the same bricks, laid a quarter turn round the plot's middle
     T.add = (m, x, y, z, w, h, d, opts) => P.add(m, cx + (z - cz), y, cz - (x - cx), d, h, w, opts); return T; };
@@ -620,6 +620,15 @@ export function buildTown(opts = {}) {
       P.add('planks', x - 0.5, 0.36, z + 1.1, 0.72, 0.72, 0.72, { bevel: 0.07 }); for (const y of [0.16, 0.58]) P.add('#3a3a46', x - 0.5, y, z + 1.1, 0.76, 0.06, 0.76, o);
       for (const [dx, dz, dy] of [[-0.15, -0.12, 0.8], [0.12, -0.08, 0.82], [0, 0.14, 0.82], [-0.18, 0.1, 0.8], [0.18, 0.15, 0.8], [0.02, -0.02, 0.92]]) P.add(PELLET, x - 0.5 + dx, dy, z + 1.1 + dz, 0.2, 0.18, 0.2, { gap: 0, bevel: 0.07 });
       P.add('planks', x - 0.35, 0.18, z + 1.85, 0.5, 0.36, 0.42, { bevel: 0.05 }); P.add(PELLET, x - 0.35, 0.44, z + 1.85, 0.16, 0.14, 0.16, { gap: 0, bevel: 0.06 }); },
+    // the Pet shop: a roofed shed with hay bales, a fenced yard in front with a water trough, and a sign with a paw print
+    pets(P, x, z) { const hay = '#e0b84c', hay2 = '#c89a38', rail = '#c9b98a';
+      walls(P, x, z, 3, 1, 2, 'plaster', [1, 0.93, 0.8]); roof(P, x, z, 3, 2, 2, ROOFS.pets);
+      for (const cx of [x + 0.1, x + 2.9]) P.add(wood2, cx, 1.0, z + 1.9, 0.14, 2.0, 0.14, o);
+      P.add(hay, x + 0.8, 0.3, z + 0.6, 0.9, 0.6, 0.7, { bevel: 0.05 }); P.add(hay2, x + 1.9, 0.3, z + 0.6, 0.8, 0.6, 0.7, { bevel: 0.05 }); P.add(hay, x + 1.3, 0.8, z + 0.6, 0.8, 0.4, 0.6, { bevel: 0.05 });
+      P.add('planks', x + 1.5, 1.7, z + 1.95, 1.3, 0.42, 0.08, { gap: 0, bevel: 0.02 }); for (const [dx, dy, w, h] of [[0, -0.06, 0.2, 0.16], [-0.2, 0.07, 0.07, 0.09], [-0.07, 0.1, 0.07, 0.09], [0.07, 0.1, 0.07, 0.09], [0.2, 0.07, 0.07, 0.09]]) P.add(rail, x + 1.5 + dx, 1.7 + dy, z + 2.02, w, h, 0.04, flat);
+      for (const cx of [x + 0.1, x + 1.5, x + 2.9]) P.add(wood2, cx, 0.35, z + 2.9, 0.12, 0.7, 0.12, o); for (const cz of [z + 2.2, z + 2.55]) { P.add(wood2, x + 0.1, 0.35, cz, 0.12, 0.7, 0.12, o); P.add(wood2, x + 2.9, 0.35, cz, 0.12, 0.7, 0.12, o); }
+      P.add(rail, x + 0.75, 0.5, z + 2.9, 1.3, 0.07, 0.07, o); P.add(rail, x + 2.2, 0.5, z + 2.9, 1.3, 0.07, 0.07, o); P.add(rail, x + 0.1, 0.5, z + 2.5, 0.07, 0.07, 0.8, o); P.add(rail, x + 2.9, 0.5, z + 2.5, 0.07, 0.07, 0.8, o);
+      P.add('planks', x + 2.2, 0.2, z + 2.4, 0.9, 0.34, 0.4, { bevel: 0.04 }); P.add('#49c8ff', x + 2.2, 0.38, z + 2.4, 0.74, 0.05, 0.26, flat); P.add('#f6efd8', x + 0.8, 0.12, z + 2.45, 0.34, 0.24, 0.34, flat); },
     // a fenced garden: a bench, a tree, flowers, and the cat
     park(P, x, z) { for (let i = 0; i <= 3; i++) for (const [cx, cz] of [[x + i, z], [x + i, z + 3], [x, z + i], [x + 3, z + i]]) if (!(cz === z + 3 && i === 1) && !(cz === z + 3 && i === 2)) P.add('#f6efd8', cx, 0.3, cz, 0.1, 0.6, 0.1, o);
       P.add('#f6efd8', x + 1.5, 0.42, z, 3, 0.07, 0.07, o); P.add('#f6efd8', x, 0.42, z + 1.5, 0.07, 0.07, 3, o); P.add('#f6efd8', x + 3, 0.42, z + 1.5, 0.07, 0.07, 3, o);

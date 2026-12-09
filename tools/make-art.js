@@ -949,8 +949,10 @@ makeKeeper('keeper_smith', { j: '#0e0e16', h: '#22222e', H: '#3a3a4c', ...SKIN.b
 makeKeeper('keeper_armourer', { j: '#8a8a96', h: '#c9c9d6', H: '#f2f2fa', ...SKIN.fair, u: '#1f3a7a', t: '#2f5ab8', T: '#5a8ae8', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#2a2a3a', P: '#44445a' }, { head: 'bob', apron: ['#6a6a7c', '#9a97ad'] });
 makeKeeper('keeper_trader', { ...SKIN.goblin, u: '#7a1f4a', t: '#b8326a', T: '#e8609a', q: '#8a6a18', r: '#d0a020', R: '#f2cc50', p: '#3a2e52', P: '#5a4c86' }, { head: 'goblin', apron: ['#b08a2a', '#e0c050'] });
 makeKeeper('keeper_hunter', { j: '#2a1a10', h: '#4a2c18', H: '#7a4c28', ...SKIN.tan, u: '#2a3c1c', t: '#4a6a2c', T: '#78a448', q: '#4a2c18', r: '#7a4c28', R: '#a8703c', p: '#2a2a2e', P: '#44444c' }, { head: 'beard', torso: TORSO_BROAD, apron: ['#3a2418', '#6a4a2a'], hat: ['hood', ['#5a3010', '#9a5a1c', '#d8923c', '#9a5a1c', '#9a5a1c']], extra: (f, dy) => { for (let k = 0; k < 8; k++) px(f, Math.round(7 + k * 0.7), 7 + k * 1.3 + dy | 0, 'R'); for (let a = 0; a < 16; a++) px(f, Math.round(5 + 3 * Math.cos(a * Math.PI / 8)), Math.round(5 + 3 * Math.sin(a * Math.PI / 8)) + dy, 'R'); dots(f, [[4, 4], [6, 4], [5, 5], [4, 6], [6, 6], [5, 3], [5, 7]].map(([x, y]) => [x, y, '3']), 0, dy); } });
+makeKeeper('keeper_pets', { j: '#4a2a14', h: '#7a4a24', H: '#a86c38', ...SKIN.fair, u: '#2a5a4a', t: '#3f8a6a', T: '#78c4a0', q: '#6a4a24', r: '#9a7040', R: '#c8a068', p: '#3a3226', P: '#5a4e3a' }, { head: 'bob', apron: ['#8a6a3a', '#c8a468'] });
 makeKeeper('keeper_herbs', { j: '#2f5a2a', h: '#4a8a3a', H: '#8aca5a', ...SKIN.tan, u: '#5a3a7a', t: '#7a4fb0', T: '#a07adf', q: '#1f6a48', r: '#2f9a68', R: '#5fd090', p: '#3a3a2a', P: '#5a5a42' }, { head: 'frizz', torso: TORSO_SLIM, apron: ['#3a6a3a', '#5a9a52'] });
 makeGoods();
+require('./pets-art')({ hex, newFrame, outline, saveSheet });      // the battle pets sold at the Pet shop (src/game/pets.js)
 makeAreaOne();
 makeTown();
 require('./art-hills')({ hex, RGB, GLOW, newFrame, px, stamp, outline, saveSheet, gridSheet, line, lump, makeSurface, paintSurface, MOTIFS, CHEST });      // area two

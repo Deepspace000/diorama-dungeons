@@ -12,6 +12,7 @@ import { VOICES } from '../sim/barks.js';
 import { decorOf, decorTotal } from './decor.js';
 import { useWords } from './script.js';
 import { GOAT, GRAZE, freshGoats, allGoats, goatOf, goatGoes } from './goats.js';
+import { PETS, PET_TAGS, PET_LIMIT, PET_XP, PET_REST, petWell, nameFor, companionsOf, hasRoom } from './pets.js';
 import { WEAPONS, PACKS, KIT, POTION, draughtOf, roman, STYLES, CAST, NAMES, KIN, DRUNK, KNOW_AT, SKILLS, WORN, TONICS, kitCap, kitOf, gearOf } from '../sim/gear.js';
 import { MOBS, HARD } from '../sim/run.js';
 import { QUESTS, QUESTS_AT_ONCE, ASK_AGAIN, PLACES_HIDDEN, askOf, payOf, questsFor } from './quests.js';
@@ -152,6 +153,10 @@ export function shopList(hero, gold, built = { tavern: true }, finds = {}, world
     const P = pelletOf(id), p = popOf({ pop: world.pop }, id, world.now || 0);
     add('pellet:' + id, `Pellets: ${DUNGEONS[id].name}`, p.settled ? 'settled already' : `${P.amount} fewer monsters (${p.left} left)`, P.cost, wants('hunter') || (p.settled ? 'Settled' : ''), { at: ['hunter'], icon: 'pellet', amount: P.amount });
   }
+  for (const [kind, P] of Object.entries(PETS)) {       // battle pets: up to PET_LIMIT companions each (village goats that follow them count), and room in the pens for all
+    const have = world.have || 0, held = world.owned || 0, pens = PET_LIMIT * (world.heroes || 1);
+    add('pet:' + kind, P.name, `${PET_TAGS[kind] || "Bites"}. Eats ${P.keep} ● a run`, P.price, wants('pets') || (hero.level < P.need ? `Needs level ${P.need}` : have >= PET_LIMIT ? `Has ${PET_LIMIT} companions` : held >= pens ? 'The stable is full' : ''), { at: ['pets'], icon: 'pet:' + kind, keep: P.keep });
+  }
   const next = PACKS[(hero.pack || 0) + 1];
   if (next) add('pack', next.name, `${next.slots + pack.slots - PACKS[hero.pack || 0].slots} slots (now ${pack.slots})`, next.cost, (hero.pack || 0) >= 1 ? wants('trader') || level('trader', next) : '', { needs: next.needs, at: (hero.pack || 0) >= 1 && built.trader ? ['trader'] : ['tavern', 'trader'], icon: 'pack' });
   return out;
@@ -203,7 +208,7 @@ export function summarise(done) {
 export class Game {
   constructor(save, now) {
     const s = save && save.version === 2 ? save : Game.fromOldSave(save);
-    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {}, caught: {}, villagers: {}, defs: {}, decor: {}, houses: 0 }, s); this.goats = allGoats(this.goats);
+    Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {}, caught: {}, villagers: {}, defs: {}, decor: {}, houses: 0, pets: [], nextPet: 1 }, s); this.goats = allGoats(this.goats);
     this.sims = new Map();                   // run id → the worked-out run so far (not saved)
     for (const h of this.heroes) Game.fit(h, now);
     this.houses = Math.max(0, Math.min(HOUSE_COUNT, Number(this.houses) || 0)); this.quests.people = residentsOf(this.houses);      // older saves have no houses
@@ -300,7 +305,7 @@ export class Game {
   stats(hero) { return heroStats(hero.level, hero.traits, kitOf(hero), moodOf(hero)); }
 
   // What both kinds of window need to see of this, besides what they list for themselves.
-  shared() { return { hard: this.hard, found: this.found, quests: this.quests, goats: this.goats, caught: this.caught, houses: this.houses }; }
+  shared() { return { hard: this.hard, found: this.found, quests: this.quests, goats: this.goats, pets: this.pets, caught: this.caught, houses: this.houses }; }
   population() { return populationOf(this.houses); }
   // ── quests ──
   // quest: accept (who asks), drop (quest id) or handin (quest id, the adventurer who gets what is given to wear)
@@ -343,6 +348,11 @@ export class Game {
       this.offers = []; this.fillOffers(now); this.newFaces = this.buildScore();      // as with any building: new faces at the notice board
       return true;
     }
+    if (what === 'petwith') {                          // a pet goes about with an adventurer (or, with 0, back to the pens)
+      const p = this.pets.find((q) => q.id === args[0]); if (!p || this.petOut(p) || (args[1] && !this.hero(args[1]))) return false;
+      if (args[1] && p.with !== args[1] && !hasRoom(this, args[1])) return false;
+      p.with = args[1] || null; return true;
+    }
     if (what === 'feedgoat' || what === 'goatwith') {
       const g = this.goats.find((q) => q.id === args[0]); if (!g) return false;
       const out = this.runs.some((r) => (r.goats || []).some((q) => q.id === g.id));
@@ -350,6 +360,7 @@ export class Game {
       if (out || !g.tame || (args[1] && !this.hero(args[1]))) return false;
       for (const q of this.goats) if (args[1] && q !== g && q.with === args[1] && !this.runs.some((r) => (r.goats || []).some((p) => p.id === q.id))) q.with = null;      // one goat to an adventurer
       if (args[1] && this.goats.some((q) => q !== g && q.with === args[1])) return false;
+      if (args[1] && g.with !== args[1] && !hasRoom(this, args[1])) return false;      // up to PET_LIMIT companions, goats and pets together
       g.with = args[1] || null; return true;
     }
     if (what === 'decorate') {                         // buy the next decoration for a settled dungeon
@@ -379,11 +390,12 @@ export class Game {
     this.settle(hero, now);
     if (what === 'plan') { const p = plansFor(this.built)[args[1]]; if (!p) return false; hero.plan = { fall: p.fall, ...(p.minutes ? { minutes: p.minutes } : {}), ...(p.activity ? { activity: p.activity } : {}) }; return true; }
     if (what === 'auto') { hero.auto = !hero.auto; return true; }
-    if (what === 'dismiss') { if (this.heroes.length < 2 || hero.runId || hero.haul) return false; this.heroes = this.heroes.filter((h) => h !== hero); for (const g of this.goats) if (g.with === hero.id) g.with = null; return true; }
+    if (what === 'dismiss') { if (this.heroes.length < 2 || hero.runId || hero.haul) return false; this.heroes = this.heroes.filter((h) => h !== hero); for (const g of this.goats) if (g.with === hero.id) g.with = null; for (const p of this.pets) if (p.with === hero.id) p.with = null; return true; }
     const slots = slotsOf(hero);
     if (what === 'buy') {
-      const item = shopList(hero, this.gold, this.built, this.materials, { pop: this.pop, now }).find((i) => i.id === args[1]); if (!item || !item.ok) return false;
+      const item = shopList(hero, this.gold, this.built, this.materials, { pop: this.pop, now, have: companionsOf(this, hero.id).length, owned: this.pets.length, heroes: this.heroes.length }).find((i) => i.id === args[1]); if (!item || !item.ok) return false;
       this.gold -= item.cost; spend(item.needs, this.materials);
+      if (item.id.startsWith('pet:')) { this.addPet(item.id.slice(4), hero.id); return true; }
       if (item.id.startsWith('pellet:')) { this.lower(Number(item.id.slice(7)), item.amount, now); return true; }
       giveTo(hero, item.id); this.mark(hero);
       return true;
@@ -485,10 +497,15 @@ export class Game {
     for (const h of crew) if (h.haul) { h.stash = h.haul; h.haul = null; }
     const held = (id) => crew.reduce((n, h) => n + ((h.stash && h.stash.quests && h.stash.quests[id]) || 0), 0);
     const errands = questsFor(levelId, { ...this.quests, active: this.quests.active.map((e) => ({ ...e, got: e.got + held(e.id) })) }, this.runs); if (errands.length) rec.quests = errands;
-    const goats = this.goats.filter((g) => goatGoes(g) && crew.some((h) => h.id === g.with)).map((g) => ({ id: g.id, name: goatOf(g.id).name, coat: goatOf(g.id).coat, health: g.health ?? 1 })); if (goats.length) rec.goats = goats;
+    const goats = this.goats.filter((g) => goatGoes(g) && crew.some((h) => h.id === g.with)).map((g) => ({ id: g.id, name: goatOf(g.id).name, coat: goatOf(g.id).coat, health: g.health ?? 1 })); const pets = [];      // pets from the Pet shop; each eats on the way out (PETS.keep), and one that cannot be fed stays at home
+    for (const p of this.pets) if (p.with && crew.some((h) => h.id === p.with) && petWell(p) && !this.petOut(p) && this.gold >= PETS[p.kind].keep) { this.gold -= PETS[p.kind].keep; pets.push({ id: p.id, name: p.name, kind: p.kind, coat: this.petCoat(p), health: p.health ?? 1, xp: p.xp || 0 }); }
+    if (goats.length || pets.length) rec.goats = [...goats, ...pets];
     this.runs.push(rec); for (const h of crew) { h.runId = rec.id; h.tonic = null; }      // any tonic is drunk on the way in
     return rec;
   }
+  addPet(kind, heroId) { const n = this.nextPet++, p = { id: 'p' + n, kind, name: nameFor(kind, n), with: heroId, health: 1, xp: 0 }; if (kind === 'goat') p.coat = 'goat' + (1 + (n % 6)); this.pets.push(p); return p; }
+  petCoat(p) { return p.kind === 'goat' ? p.coat || 'goat1' : 'pet_' + p.kind; }
+  petOut(p) { return this.runs.some((r) => (r.goats || []).some((q) => q.id === p.id)); }
   // A nudge the player gave, noted by the step of the run it landed on, so it replays exactly.
   nudge(runId, step, kind) {
     const rec = this.run(runId); if (!rec) return false;
@@ -530,6 +547,7 @@ export class Game {
   // Bring every run, and everyone at the tavern, up to the present. Returns the runs that finished since last time.
   advance(now) {
     for (const g of this.goats) { if (!this.runs.some((r) => (r.goats || []).some((q) => q.id === g.id))) g.health = Math.min(1, (g.health ?? 1) + GRAZE.perMin * Math.max(0, now - (g.grazed ?? now)) / 60000); g.grazed = now; }      // grazing
+    for (const p of this.pets) { if (!this.petOut(p)) p.health = Math.min(1, (p.health ?? 1) + PET_REST.perMin * Math.max(0, now - (p.grazed ?? now)) / 60000); p.grazed = now; }      // pets rest at home
     useWords(this.settings);           // any changes to the dialogue, before anybody speaks
     const done = [];
     for (let again = true, guard = 0; again && guard < 20000; guard++) {      // someone on repeat may fit in many trips
@@ -655,7 +673,7 @@ export class Game {
       if (!c.best || result.total > c.best.total) c.best = { letter: result.letter, total: result.total };
     }
     this.fame += fame;
-    for (const r of result.goats || []) { const g = this.goats.find((q) => q.id === r.id); if (g) { g.fed = Math.max(0, g.fed - GOAT.trip - (r.out ? GOAT.hurt : 0)); g.health = r.out ? GRAZE.home : r.health; g.grazed = at; } }      // hungry work, and they come home as hurt as they were
+    for (const r of result.goats || []) { const pt = this.pets.find((q) => q.id === r.id); if (pt) { pt.health = r.out ? PET_REST.home : r.health; pt.grazed = at; pt.xp = (pt.xp || 0) + (result.kind === 'won' ? PET_XP.win : PET_XP.run); continue; } const g = this.goats.find((q) => q.id === r.id); if (g) { g.fed = Math.max(0, g.fed - GOAT.trip - (r.out ? GOAT.hurt : 0)); g.health = r.out ? GRAZE.home : r.health; g.grazed = at; } }      // hungry work, and they come home as hurt as they were
     this.runs = this.runs.filter((r) => r.id !== rec.id); this.sims.delete(rec.id);
     const settledNow = this.lower(L, result.kills || 0, at), took = this.catches(rec, result, crew);      // fewer monsters live there now; some of the beaten ones may be caught
     if (this.closed && at > this.closed.from && at <= this.closed.to) { result.loot.gold = Math.floor(result.loot.gold * AWAY_PAY); result.halfPay = true; }      // nobody was watching: half pay
