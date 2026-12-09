@@ -160,6 +160,7 @@ export const CREATURE = {
   boss: 'Old Shardback', bossBeetle: 'Old Ironshell', bossBat: 'the Dusk Mother', bossSpider: 'the Broodweaver', bossSpore: 'the Bloom',
   wasp: 'wasps', frog: 'frogs', crab: 'crabs', mimic: 'mimics', salamander: 'salamanders', wisp: 'wisps', golem: 'golems',
   bossWasp: 'the Rose Queen', bossFrog: 'Old Gulper', bossCrab: 'the Cistern King', bossSalamander: 'the Kilnmother', bossWisp: 'the Pale Lamp', bossGolem: 'the Keep Warden',
+  bossMinotaur: 'the Brazen Minotaur',
 };
 
 // How an adventurer goes about the work, apart from how they talk. Each has an upside and a cost,
