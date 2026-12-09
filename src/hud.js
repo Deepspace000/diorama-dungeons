@@ -4,7 +4,7 @@ import { WEAPONS, STACK, plainOf } from './sim/gear.js';
 // The personalities a new adventurer can have, as offered when the very first one arrives (the keys are VOICES in sim/barks.js).
 export const PERSONALITIES = {
   optimistic: { label: 'Optimistic', hint: 'Expects the best. Drinks a draught late.' },
-  angry:      { label: 'Angry', hint: 'Quick to anger. Drinks a draught late.' },
+  angry:      { label: 'Angry', hint: 'Quick to anger. Drinks a draught very late.' },
   funny:      { label: 'Funny', hint: 'Always making jokes.' },
   chatty:     { label: 'Chatty', hint: 'Talks all the time.' },
   quiet:      { label: 'Quiet', hint: 'Says very little.' },

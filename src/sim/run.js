@@ -26,7 +26,7 @@ export function xpForLevel(level) { let total = 0; for (let l = 1; l < level; l+
 // from -0.25 (miserable) to +0.05 (in high spirits), as a share of health and attack.
 // When someone who manages their own pack drinks a healing draught: below this share of their health, by personality.
 // The worried drink early; the hopeful and the furious leave it late.
-export const DRINK_AT = { scared: 0.3, neurotic: 0.25, depressed: 0.22, rigid: 0.2, quiet: 0.2, chatty: 0.18, funny: 0.16, dark: 0.14, optimistic: 0.1, angry: 0.1 };
+export const DRINK_AT = { scared: 0.3, neurotic: 0.25, depressed: 0.22, rigid: 0.2, quiet: 0.19, chatty: 0.17, funny: 0.15, dark: 0.14, optimistic: 0.12, angry: 0.1 };
 export const drinkAt = (voice) => DRINK_AT[voice] ?? 0.2;
 export function heroStats(level, traits = [], kit = {}, mood = 0) {
   const L = Math.max(1, level), grow = Math.pow(1.2, L - 1), more = kit.more || {};

@@ -548,7 +548,7 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
 
 // ── when they drink a healing draught by themselves: by personality ──
 { const { DRINK_AT, drinkAt } = await import('../src/sim/run.js');
-  check('the worried drink early and the hopeful or furious late', drinkAt('neurotic') === 0.25 && drinkAt('optimistic') === 0.1 && drinkAt('angry') === 0.1 && drinkAt('scared') > drinkAt('neurotic') && drinkAt('nobody') === 0.2 && Object.values(DRINK_AT).every((v) => v >= 0.1 && v <= 0.3)); }
+  check('the worried drink early and the hopeful or furious late', drinkAt('neurotic') === 0.25 && drinkAt('optimistic') === 0.12 && drinkAt('angry') === 0.1 && new Set(Object.values(DRINK_AT)).size === Object.keys(DRINK_AT).length && drinkAt('scared') > drinkAt('neurotic') && drinkAt('nobody') === 0.2 && Object.values(DRINK_AT).every((v) => v >= 0.1 && v <= 0.3)); }
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);
