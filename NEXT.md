@@ -4,7 +4,7 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 
 
-## Not released yet: tiredness, beds one at a time, the tavern upstairs, easier clicking, cards that can be dragged
+## Version 0.0.33: tiredness, beds one at a time, the tavern upstairs, easier clicking, cards that can be dragged (and dearer weapons, the monster box, the pack by hand, 200 monsters in Glowcap Hollow)
 
 - Tiredness (`TIRED`, `sleepNeed`, `sleepLeft`, `Game.tire`, `Game.sleepOff` in `src/game/state.js`): four hours down the dungeons fill `hero.tired` (0 to 100). A full bar makes them `weary`: they take themselves to bed and cannot be sent until it is all slept off, which takes their own `hero.sleep` hours (7 to 9, by name), a quarter of an hour less for each level past 4, never under 5. Any time in bed before that brings it down at the same rate, and being sent to bed by the player keeps them there until fresh. Sleep is real time: what the 4-hour cap on time away leaves out still counts in bed. A standing order waits for them to wake.
 - On screen (`tiredBar` in `src/townwin.js`): a sliver under each morale bar in the list, a full bar on the Kit page; pointing at either says how much longer they can go and how much sleep they need. A weary adventurer has no Send button and reads "Asleep, worn out".
