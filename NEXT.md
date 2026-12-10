@@ -4,7 +4,7 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 
 
-## Not released yet: levels for everything in the shops
+## Version 0.0.32: levels for everything in the shops
 
 The user chose: lots of separate things, each with its own levels, dear, and slow to climb.
 
