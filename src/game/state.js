@@ -34,6 +34,7 @@ export const sleepNeed = (hero) => Math.max(TIRED.least, (hero.sleep || 8) - TIR
 export const sleepLeft = (hero) => (hero.tired || 0) / 100 * sleepNeed(hero);      // hours in bed until they are fresh
 // Beds beyond the tavern's first three are bought one at a time. The first of them builds the upstairs.
 export const BED_COSTS = [1000, 1500];
+export const NEWCOMER_KIT = [{ atk: 0, hp: 0, def: 0 }, { atk: 1, hp: 1, def: 0 }, { atk: 1, hp: 1, def: 1 }, { atk: 2, hp: 2, def: 1 }, { atk: 2, hp: 2, def: 2 }];      // steps of sharpening, jerkin and buckler a level-1 newcomer arrives with, by how good the town is
 export const MAX_HEROES = 5;                 // as many adventurers as there can be, for now
 export const AWAY_CAP = 4 * 3600;            // runs make at most this many seconds of progress while the game is closed
 // Monsters in each dungeon: each kill lowers the number, and at none the dungeon is settled and nobody is sent.
@@ -305,9 +306,13 @@ export class Game {
       const onBoard = this.offers.flatMap((o) => o.traits), rest = known.filter((t) => !onBoard.includes(t)), from = rest.length > 2 ? rest : known;      // three posters, as little alike as can be
       let a = (kin && kin.trait) || pick(from), b = pick(from); while (b === a) b = pick(from);      // an orc is always sturdy, a goblin always quick
       if (newest && a !== newest && ![...this.heroes, ...this.offers].some((p) => (p.traits || []).includes(newest))) b = newest;      // the skill this score has drawn to town
-      const level = 1 + Math.floor((score - 1 + this.offers.length) / 3), rare = [a, b].filter((t) => SKILLS[t].score || t === 'Sturdy' || t === 'Hasty').length;
-      const cost = 180 + 45 * rare + 210 * (level - 1) + pick([0, 10, 20, 30, 40]);      // three times what it was before 0.0.24
-      this.offers.push({ id: this.nextId++, name: pick(names.length ? names : pool), look, kin: CAST[look].kin || null, traits: [a, b], level, voice: pick(voices.length ? voices : VOICE_NAMES), style: pick(STYLE_NAMES), cost, pitch: pick([0, 1]) });
+      // The bigger the town, the better the newcomers. Until somebody has won a dungeon beyond the bridge that means level 1 with work
+      // already done on their gear (it takes a long while to reach level 2, so a level-2 newcomer would be worth more than anyone trained
+      // at home); after that they come at higher levels.
+      const rank = Math.floor((score - 1 + this.offers.length) / 3), far = Object.entries(this.clears || {}).some(([id, c]) => c && c.count && (DUNGEONS[id] || {}).area >= 2);
+      const level = far ? 1 + rank : 1, kit = far ? null : NEWCOMER_KIT[Math.min(rank, NEWCOMER_KIT.length - 1)], rare = [a, b].filter((t) => SKILLS[t].score || t === 'Sturdy' || t === 'Hasty').length;
+      const cost = 180 + 45 * rare + 210 * rank + pick([0, 10, 20, 30, 40]);      // three times what it was before 0.0.24
+      this.offers.push({ id: this.nextId++, name: pick(names.length ? names : pool), look, kin: CAST[look].kin || null, traits: [a, b], level, ...(kit && (kit.atk || kit.hp || kit.def) ? { kit: { ...kit } } : {}), voice: pick(voices.length ? voices : VOICE_NAMES), style: pick(STYLE_NAMES), cost, pitch: pick([0, 1]) });
     }
   }
   canHire(offerId) {
@@ -323,6 +328,7 @@ export class Game {
     this.gold -= offer.cost;
     this.offers = this.offers.filter((o) => o !== offer);
     const hero = this.addHero(offer.name, { look: offer.look, traits: offer.traits, voice: offer.voice, style: offer.style, level: offer.level, now });
+    if (offer.kit) hero.kit = { ...offer.kit };                // the work already done on their gear comes with them
     this.fillOffers(now);                    // a new poster goes up in the gap
     return hero;
   }

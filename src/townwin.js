@@ -988,7 +988,7 @@ class TownHud extends Hud {
     if (st.frills === 'slashes') { c.fillStyle = '#c8201a'; for (let k = 0; k < 3; k++) for (let q = 0; q < 14; q++) c.fillRect(bx + bw - 8 - k * 5 - q, by + 3 + q, 2, 1); }
     // the name on a ribbon
     c.fillStyle = shy ? '#8a8690' : '#b8322a'; c.fillRect(x + 4, by + bh + 3, w - 8, 12);
-    const title = (o.level || 1) > 1 ? `${o.name}  Lv ${o.level}` : o.name; drawText(c, title, x + Math.round((w - textWidth(title)) / 2), by + bh + 5, '#fff6e6', 1, false);
+    const title = (o.level || 1) > 1 ? `${o.name}  Lv ${o.level}` : o.kit ? `${o.name}  Power ${heroPower({ level: 1, traits: o.traits, kit: o.kit, weapons: ['sword'] })}` : o.name;      // a newcomer with work done on their gear says how strong that makes them drawText(c, title, x + Math.round((w - textWidth(title)) / 2), by + bh + 5, '#fff6e6', 1, false);
     // the words, in their own voice
     let ty = by + bh + 20;
     const heads = wrapText(pitch.head, w - 12);

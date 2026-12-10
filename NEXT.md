@@ -4,6 +4,10 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 
 
+## Not released yet: newcomers come stronger, not at a higher level
+
+The user found that level 2 takes a long time to reach, so a level-2 newcomer on the notice board was worth too much. Until a dungeon beyond the bridge has been won (`far` in `fillOffers`, `src/game/state.js`), every newcomer is level 1 and the better ones bring work already done on their gear (`NEWCOMER_KIT`: up to two steps each of sharpening, jerkin and buckler; the poster shows their power). After that they come at higher levels, as before. The price goes by how good they are either way.
+
 ## Version 0.0.33: tiredness, beds one at a time, the tavern upstairs, easier clicking, cards that can be dragged (and dearer weapons, the monster box, the pack by hand, 200 monsters in Glowcap Hollow)
 
 - Tiredness (`TIRED`, `sleepNeed`, `sleepLeft`, `Game.tire`, `Game.sleepOff` in `src/game/state.js`): four hours down the dungeons fill `hero.tired` (0 to 100). A full bar makes them `weary`: they take themselves to bed and cannot be sent until it is all slept off, which takes their own `hero.sleep` hours (7 to 9, by name), a quarter of an hour less for each level past 4, never under 5. Any time in bed before that brings it down at the same rate, and being sent to bed by the player keeps them there until fresh. Sleep is real time: what the 4-hour cap on time away leaves out still counts in bed. A standing order waits for them to wake.
