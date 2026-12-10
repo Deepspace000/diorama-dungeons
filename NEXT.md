@@ -6,9 +6,9 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 ## PAUSED 10 December 2026: where the work stands, and the plan
 
-Paused at the user's request, picked up again the same day for step 1 and a speed pass. Everything below is on `main` and pushed. The last release is 0.0.33; nothing after it has been released. All checks pass (`npm test`).
+Paused at the user's request, picked up again the same day for step 1 and a speed pass. Everything below is on `main` and pushed. The last release is 0.0.34 (10 December 2026): it holds everything in this section. All checks pass (`npm test`).
 
-### Done since 0.0.33, not released
+### Done since 0.0.33, released in 0.0.34
 - Newcomers come stronger at level 1 (`NEWCOMER_KIT`), and at higher levels only once a dungeon beyond the bridge is won (see the section below).
 - The player's hand in a dungeon, with Nudges on (`src/dungeon.js`, `point`, `lift`, `setDown` in `src/sim/run.js`):
   - the pointer is an animated pink hand (`handFrames`), brighter and quicker over something it can touch (`hotFrames`, `overThing`);
@@ -51,7 +51,7 @@ Left alone on purpose, worth a look one day: the blow's held breath is counted d
 6. Town levels, the counting house and the university with spells: on the branch `work/town-levels`, brought up to 0.0.29 but not to today's `main` (shop levels, tiredness and building time have all touched the same files since). Its own plan is at the top of `NEXT.md` on that branch.
 7. Smaller things said in passing: the level list in a shop can be cut off at the edge of the window when the card has been dragged there; the user sometimes needs several clicks to buy in a shop (no fault found; the wider buttons of 0.0.33 may have cured it: ask); the Kit page has no way yet to go to the next adventurer (asked for with town levels).
 
-## Not released yet: newcomers come stronger, not at a higher level
+## Version 0.0.34: newcomers come stronger, not at a higher level
 
 The user found that level 2 takes a long time to reach, so a level-2 newcomer on the notice board was worth too much. Until a dungeon beyond the bridge has been won (`far` in `fillOffers`, `src/game/state.js`), every newcomer is level 1 and the better ones bring work already done on their gear (`NEWCOMER_KIT`: up to two steps each of sharpening, jerkin and buckler; the poster shows their power). After that they come at higher levels, as before. The price goes by how good they are either way.
 
@@ -96,7 +96,7 @@ The personality chooser (`PERSONALITIES` in `src/hud.js`) says what each is like
 
 The user also asked for these, not started: an upstairs for the tavern (buy extra beds, a staircase and an upper-level button, everyone who is healing shown there); and the Suburb of Heroes, a late-game money sink (dear player houses on a path from the village, heroes seen moving about inside, and a furniture shop there called Dioramaikea with a joke sign).
 
-## Area three made tougher (not released yet)
+## Area three made tougher (released in 0.0.30)
 
 The user: "Make sure the area 3 dungeons are nice and tough." They were softer than their ratings: steel gear (power 20) won the Garnet Citadel a third of the time.
 
