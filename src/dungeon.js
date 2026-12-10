@@ -102,6 +102,7 @@ let save = { ...blank };
 if (!desk) { try { save = { ...blank, ...(JSON.parse(localStorage.getItem('diorama-save') || 'null') || {}) }; } catch { /* start fresh */ } }
 const storeSave = () => { if (!desk && !params.has('nosave')) localStorage.setItem('diorama-save', JSON.stringify(save)); };
 if (params.has('name')) save.name = params.get('name');
+if (params.has('level')) save.level = Number(params.get('level')) || 1;      // a stand-alone dungeon with an adventurer of that level (for trying a late dungeon)
 
 let run = null, mode = 'idle', acc = 0, step = 0, speed = Number(params.get('speed') || 1);
 let nudges = desk ? game.settings.nudges !== false : save.nudges !== false;
