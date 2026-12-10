@@ -46,12 +46,29 @@ Left alone on purpose, worth a look one day: the blow's held breath is counted d
 
 ### The plan: what the user has asked for and is still to do, in the order I would do it
 1. DONE 10 December: look at everything in the list above on screen, and fix what is wrong.
-2. A game wiki that opens in a corner of the game: the settled-dungeon notes, every shop and every item with an explanation (build it from `BUILDINGS`, `WEAPONS`, `WORN`, `TONICS`, `PACKS`, `DRAUGHT`, `GOD_HAND`, `doesArm`, `doesWorn`), tiredness, morale, the hand. A "Guide" button by Menu, a card with pages; cards can already be dragged.
+2. DONE (not released yet, see "The Guide" below). A game wiki that opens in a corner of the game: the settled-dungeon notes, every shop and every item with an explanation (build it from `BUILDINGS`, `WEAPONS`, `WORN`, `TONICS`, `PACKS`, `DRAUGHT`, `GOD_HAND`, `doesArm`, `doesWorn`), tiredness, morale, the hand. A "Guide" button by Menu, a card with pages; cards can already be dragged.
 3. Rename "Nudges on": the user finds it makes no sense. Suggested "Step in: on/off" or "Help: on/off", with a line saying what it allows; not yet chosen by the user.
 4. A ceremony stage with flags: awards for adventurers who have served so many hours, given at a small public ceremony that lifts morale. Needs hours served kept for each adventurer.
 5. The Suburb of Heroes: dear houses for the player's adventurers on a path from the village, bigger than the residents' houses, with the heroes seen moving about inside; and a furniture shop there, Dioramaikea, with a joke blue-and-yellow sign of our own drawing (not a copy of the real one). A late-game money sink.
 6. Town levels, the counting house and the university with spells: on the branch `work/town-levels`, brought up to 0.0.29 but not to today's `main` (shop levels, tiredness and building time have all touched the same files since). Its own plan is at the top of `NEXT.md` on that branch.
 7. Smaller things said in passing: the level list in a shop can be cut off at the edge of the window when the card has been dragged there; the user sometimes needs several clicks to buy in a shop (no fault found; the wider buttons of 0.0.33 may have cured it: ask); the Kit page has no way yet to go to the next adventurer (asked for with town levels).
+
+## The Guide (built 10 December 2026, on main, NOT yet released: it needs a news.js entry and a version)
+
+A "Guide" button left of Menu on the town page opens a parchment card in the top right corner: a contents list of
+16 topics and 60 pages to turn (Back, More, the mouse wheel, Contents). It can be dragged by its paper, cannot leave
+the window, and stays open over a shop or a Kit page (its buttons come first, so nothing under it is pressed; Escape
+closes the card under it first, then the Guide).
+
+- `src/guide.js`: the words. Every topic builds its entries from the game's own tables (`BUILDINGS`, `WEAPONS`, `WORN`,
+  `TONICS`, `PACKS`, `DRAUGHT`, `GOD_HAND`, `KIT`, `MORALE`, `TIRED`, `DEF`, `DECOR`, `PETS`, `KINDS`, `HARD` and so on),
+  so a price changed there is changed in the Guide. No drawing in it. A new feature needs its paragraph here.
+- `src/guidewin.js`: the card. Rows are wrapped and shared out over pages once per topic; a short block is never split.
+- `tools/guide-text.mjs` prints the whole Guide as text; `--check` (part of `npm test`) fails on "undefined", "NaN" and the like.
+- Test aids: `&guide=<topic id>&gpage=<n>` opens it (`&guide=` for the contents), `window.__guide` is its state.
+- Left for later: the Guide button is hidden while a big card (shop, Kit, notice board) is open, as the other top
+  buttons are, so it has to be opened first; there is no Guide in the dungeon window; the herbatorium's own shop text
+  still says "draughts heal 22 / 32" (`UPGRADES.herbs[].gives`), which is from before draughts healed a share of health.
 
 ## Version 0.0.34: newcomers come stronger, not at a higher level
 

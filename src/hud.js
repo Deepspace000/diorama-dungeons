@@ -251,10 +251,11 @@ export class Hud {
   tap(cssX, cssY) {
     const x = cssX / this.zoom, y = cssY / this.zoom, want = 44 / this.zoom, direct = this.buttons.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
     let hit = direct;
-    if (!direct || direct.id === 'nothing' || direct.id === 'hintbox') {
+    if (!direct || direct.id === 'nothing' || direct.id === 'hintbox' || direct.id === 'guidebody') {
       let best = Infinity;
       for (const b of this.buttons) {
-        if (b.id === 'nothing' || b.id === 'hintbox') continue;
+        if (b.id === 'nothing' || b.id === 'hintbox' || b.id === 'guidebody') continue;
+        if (direct && direct.id === 'guidebody' && !(b.x >= direct.x && b.x + b.w <= direct.x + direct.w && b.y >= direct.y - 8 && b.y + b.h <= direct.y + direct.h)) continue;      // on the Guide: only the Guide's own buttons
         const dx = Math.max(b.x - x, x - b.x - b.w, 0), dy = Math.max(b.y - y, y - b.y - b.h, 0), d = Math.hypot(dx, dy);
         if (dx <= Math.max(0, (want - b.w) / 2) && dy <= Math.max(0, (want - b.h) / 2) && d < best) { best = d; hit = b; }
       }
