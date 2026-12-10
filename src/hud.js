@@ -3,18 +3,8 @@ import { LOOK } from './look.js';
 import { WEAPONS, STACK, plainOf, armOf } from './sim/gear.js';
 // The personalities a new adventurer can have, as offered when the very first one arrives (the keys are VOICES in sim/barks.js).
 // hint: what they are like and something they might do. Funny, and never a reason to think one is worse than another.
-export const PERSONALITIES = {
-  optimistic: { label: 'Optimistic', hint: 'Sure it will all work out. Thanks the slime for coming.' },
-  angry:      { label: 'Angry', hint: 'Cross with everything. Shouts at ladders for being tall.' },
-  funny:      { label: 'Funny', hint: 'Never serious. Has a pun ready for every spider.' },
-  chatty:     { label: 'Chatty', hint: 'Talks to everyone. Asks the boss how its day has been.' },
-  quiet:      { label: 'Quiet', hint: 'A person of few words. Nods at the boss and gets on.' },
-  rigid:      { label: 'Rigid', hint: 'Does it by the book. Queues politely for the treasure.' },
-  dark:       { label: 'Dark', hint: 'Finds doom delightful. Compliments a tomb on its decor.' },
-  depressed:  { label: 'Depressed', hint: 'Expects the worst. Pleasantly surprised twice a year.' },
-  neurotic:   { label: 'Neurotic', hint: 'Checks everything twice. Then checks the checking.' },
-  scared:     { label: 'Scared', hint: 'Jumps at shadows. Then bravely pokes them anyway.' },
-};
+export { PERSONALITIES } from './personalities.js';
+import { PERSONALITIES } from './personalities.js';
 
 // Everything drawn over the scene, in a hand-made pixel font on a small canvas that is scaled up
 // crisply: the stat block, speech bubbles, damage numbers, health bars, buttons, the name prompt

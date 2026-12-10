@@ -55,20 +55,62 @@ Left alone on purpose, worth a look one day: the blow's held breath is counted d
 
 ## The Guide (built 10 December 2026, on main, NOT yet released: it needs a news.js entry and a version)
 
-A "Guide" button left of Menu on the town page opens a parchment card in the top right corner: a contents list of
-16 topics and 60 pages to turn (Back, More, the mouse wheel, Contents). It can be dragged by its paper, cannot leave
+A "Guide" button left of Menu on the town page opens a parchment card in the top right corner: the game's own wiki,
+18 topics and about 80 pages (Back, More, the mouse wheel, Contents). It can be dragged by its paper, cannot leave
 the window, and stays open over a shop or a Kit page (its buttons come first, so nothing under it is pressed; Escape
-closes the card under it first, then the Guide).
+closes the card under it first, then the Guide). The user asked for it to be "fun, informative and colourful", with
+"more colours and pictures" and "all the objects" shown, so:
 
-- `src/guide.js`: the words. Every topic builds its entries from the game's own tables (`BUILDINGS`, `WEAPONS`, `WORN`,
-  `TONICS`, `PACKS`, `DRAUGHT`, `GOD_HAND`, `KIT`, `MORALE`, `TIRED`, `DEF`, `DECOR`, `PETS`, `KINDS`, `HARD` and so on),
-  so a price changed there is changed in the Guide. No drawing in it. A new feature needs its paragraph here.
-- `src/guidewin.js`: the card. Rows are wrapped and shared out over pages once per topic; a short block is never split.
-- `tools/guide-text.mjs` prints the whole Guide as text; `--check` (part of `npm test`) fails on "undefined", "NaN" and the like.
+- every topic has its own colour (header band, section ribbons, names) and its own picture on the contents page;
+- every thing has its picture, all of it art the game already has: the goods sheet (everything the shops sell, finds,
+  quest things), the sprite sheets (creatures, bosses, pets, shopkeepers, quest givers, heroes: these move), and the
+  folk, animals and flowers of `src/folkart.js`. Nothing was drawn anew, so nothing can go stale;
+- figures and telling words are picked out in colour (gains green, losses red, plain numbers blue, "Needs ..." red-brown,
+  slash / bash / stab each in its own colour, the five metals in theirs);
+- drawings made for it: six adventurers walking, the morale bar with its bands, the tiredness bar filling, a goat
+  walking along the foot of the contents page;
+- new pages: Creatures (every creature and boss, what hurts it, where it lives), Finds (what each sells for, where it
+  comes from, what needs it), the whole dungeon list by area, skills, ways of working, personalities, quest givers.
+
+- `src/guide.js`: the words. Every topic builds its entries from the game's own tables, so a price changed there is
+  changed in the Guide. No drawing in it. A new feature, shop item, creature or dungeon needs nothing done if it is
+  in a table the Guide already reads; a new kind of thing needs its paragraph here. The entry forms are at the top.
+- `src/guide-data.js` is MADE by `node tools/guide-data.mjs`: each dungeon's floors, creatures and bosses (it builds
+  every dungeon, too slow for the game). `npm test` fails if it is out of date: **run the tool after adding or
+  changing a dungeon** (area 4 will need it, and `AREAS` in `src/levels.js` gives the Guide its area headings).
+- `src/guidewin.js`: the card, the picture painter (`paint`), the colouring of words (`tinted`), the page layout.
+- `src/personalities.js`: the personalities table, moved out of `src/hud.js` so the Guide can be read without a browser.
+- `tools/guide-text.mjs` prints the whole Guide as text; `--check` (part of `npm test`) fails on "undefined", "NaN",
+  a thing without a picture and the like.
 - Test aids: `&guide=<topic id>&gpage=<n>` opens it (`&guide=` for the contents), `window.__guide` is its state.
 - Left for later: the Guide button is hidden while a big card (shop, Kit, notice board) is open, as the other top
-  buttons are, so it has to be opened first; there is no Guide in the dungeon window; the herbatorium's own shop text
-  still says "draughts heal 22 / 32" (`UPGRADES.herbs[].gives`), which is from before draughts healed a share of health.
+  buttons are, so it has to be opened first; there is no Guide in the dungeon window; buildings, defences and
+  decorations have no pictures of their own (they borrow a shopkeeper, a flower or a coloured gem); the herbatorium's
+  own shop text still says "draughts heal 22 / 32" (`UPGRADES.herbs[].gives`), from before draughts healed a share.
+
+## NEXT BIG JOB, asked for on 10 December 2026: AREA 4, four outdoor dungeons (not started)
+
+The user's brief, in their words: "4 more beautiful stunning dungeons in an area 4. This time they are going to be
+outdoor dungeons." "Each one will be a different natural dungeon." "Each dungeon will have its own types of enemies
+and at this stage, a boss and some mini bosses. Make them even more beautiful than the area 3 dungeons. Lavish them
+with detail and beauty. This will be the last dungeons for now. They should be very large."
+
+1. **A tangled forest.** "Pathways running through a forest, with drops to lower forest levels, vast chasms, with
+   logs over them."
+2. **A desert.** "Natural tunnels, wave rock formations, ancient clay city structures that the adventurers navigate
+   through."
+3. **The clouds.** "Long falls through the sky, clouds that serve as platforms, thunderstorm sections with lightning
+   and thunder, and tornadoes."
+4. **Space.** "Small floating planets, asteroids that serve as platforms and black holes to navigate through. This
+   will be full of star trails that you can walk through and will end inside a big spaceship maze."
+
+What that means for the work (my reading, not the user's words): new creature kinds for each dungeon with their own
+sprite sheets, a boss each and mini bosses (a new thing: area 3 has one boss a dungeon); open sky instead of a cave
+roof, so the stone-and-ceiling look of `src/world.js` needs an outdoor mode; new hazards (falls between forest
+levels, lightning, tornadoes, black holes); a fourth `AREAS` entry, a "Go to" button and a fourth country map; then
+`tools/guide-data.mjs`, the balance of power and pay, and the area three tests copied for area four. Area 3
+(`src/area3/`, `tools/area3-test.mjs`) is the model. Pictures of area 3 from the rig before 0.0.35 are black: do not
+trust them. Ask the user before starting: it is a very large job and they said "next I will get you to".
 
 ## Version 0.0.34: newcomers come stronger, not at a higher level
 
