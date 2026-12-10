@@ -823,7 +823,22 @@ function starmoth(g, p, L = S_MOTH) {
   g.put(g.ell(0, -3.8 + y0, 1.7, 1.5), L.R, { cast: false, bias: 0.1 });
   for (const s of [-1, 1]) { g.line(s * 0.7, -4.8 + y0, s * 2.6, -7.6 + y0, L.R, 3, 0.36); g.spot(s * 2.7, -7.8 + y0, L.spot, 2, 0.45); if (fl == null) g.line(s * 0.4, -3.8 + y0, s * 1.3, -3.7 + y0, EYE_DARK, 0, 0.36); else g.spot(s * 0.8, -3.9 + y0, L.eye, 1, 0.6); }
 }
+const SWIFT = { R: ramp(['#0c1430', '#1e3260', '#38589c', '#6a90d8', '#bcd8ff']), belly: ramp(['#8a9cc0', '#d0dcf4', '#ffffff']), beak: ramp(['#a05c10', '#ffc030', '#fff0a0']), eye: glowing(['#c09a20', '#fff060', '#ffffff'], 1) };
+function swift(g, p, L = SWIFT) {      // a small bird seen from the side, facing right: scythe wings, a forked tail
+  const y0 = p.bob || 0, d = p.sting || 0, up = lerp(1, -0.75, p.wing ?? 0.5);
+  const wing = (dx, bias) => g.put(g.poly([[1.8 + dx, y0 - 0.7], [0.2 + dx, y0 - 0.6 - 6 * up], [-5.4 + dx, y0 - 0.5 - 10.5 * up], [-2.4 + dx, y0 - 0.4 - 4 * up], [-2.2 + dx, y0 + 0.3]], 0.8), L.R, { cast: false, bias });
+  wing(1.2, -0.25);
+  for (const sd of [-1, 1]) g.put(g.poly([[-2.6, y0 - 0.2], [-9 - d, y0 + sd * 1.9 - 0.3], [-8 - d, y0 + sd * 0.5], [-2.6, y0 + 0.9]], 0.6), L.R, { cast: false, bias: -0.15 });
+  g.put(g.chain([[-3.4, y0 + 0.2, 0.9], [0, y0, 1.7], [3 + d, y0 - 0.3, 1.3]]), L.R, {});
+  g.put(g.ell(1.8 + d * 0.5, y0 + 0.8, 1.9, 0.6), L.belly, { cast: false, flat: 1 });
+  g.put(g.ell(4.2 + d, y0 - 0.9, 1.5, 1.4), L.R, { cast: false, bias: 0.1 });
+  g.put(g.poly([[5.4 + d, y0 - 1.2], [7.4 + d * 1.5, y0 - 0.7], [5.4 + d, y0 - 0.3]], 0.3), L.beak, { cast: false });
+  g.spot(4.6 + d, y0 - 1.3, L.eye, 2, 0.5);
+  wing(0, 0);
+}
 function starFolk() {
+  const bp = [{ wing: 0, bob: 0.5 }, { wing: 0.5 }, { wing: 1, bob: -0.5 }, { wing: 0.1, sting: 0.6, bob: -0.6 }, { wing: 0.9, sting: 1.4 }, { wing: 0.4, sting: 1, bob: 0.4 }];
+  sheet('swift', 72, 64, 34, 32, 2.4, bp, swift, { idle: A([0, 1, 2, 1], 11), sting: A([3, 4, 5, 4], 14) });
   sheet('starmoth', 70, 58, 35, 30, 2.5, [{}, { flap: 0, bob: 0.8 }, { flap: 0.33, bob: 0.3 }, { flap: 0.66, bob: -0.4 }, { flap: 1, bob: -0.8 }, { flap: 0.5 }], starmoth, { hang: A([0]), fly: A([1, 2, 3, 4, 5, 2], 13) });
   const pp = [{}, { bob: 0.5 }, { step: 0 }, { step: 0.25, bob: 0.4 }, { step: 0.5 }, { step: 0.75, bob: 0.4 }, { run: 0, snarl: 1 }, { run: 0.5, snarl: 1, bob: 0.6 }, { crouch: 1, snarl: 1 }];
   sheet('moonmite', 96, 64, 40, 60, 2, pp, moonmite, { idle: A([0, 0, 1, 1], 3), walk: A([2, 3, 4, 5], 9), charge: A([6, 7], 12), windup: A([8]) });

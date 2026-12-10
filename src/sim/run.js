@@ -115,10 +115,11 @@ export const MOBS = {
   cobra:      { hp: 10, atk: 2.9, r: 0.38, xp: 7, gold: 9, weak: 'slash', resist: 'bash', speed: 0.9, atkCd: 1.5, mind: 'sporeling' },
   clayman:    { hp: 20, atk: 3.9, r: 0.5, xp: 9, gold: 13, weak: 'bash', resist: 'stab', speed: 0.7, atkCd: 2.5, mind: 'golem' },
   bossScorpion: { hp: 125, atk: 5.2, r: 1.3, xp: 80, gold: 210, weak: 'bash', resist: 'slash', speed: 1.15, atkCd: 2.4, crush: 0.9, among: 1.2, rank: 'boss', mind: 'beetle', brood: 'scorpion' },
-  puffling:   { hp: 13, atk: 3.6, r: 0.45, xp: 8, gold: 11, weak: 'slash', resist: 'bash', speed: 1.25, atkCd: 1.4, mind: 'beetle' },
-  skyray:     { hp: 10, atk: 3.3, r: 0.42, xp: 8, gold: 11, weak: 'stab', resist: 'slash', atkCd: 1.4, mind: 'bat', flies: true },
-  spark:      { hp: 9, atk: 3.2, r: 0.36, xp: 8, gold: 11, weak: 'bash', resist: 'stab', atkCd: 1.5, mind: 'wisp', flies: true },
-  hailman:    { hp: 22, atk: 4.2, r: 0.5, xp: 10, gold: 14, weak: 'bash', resist: 'slash', speed: 0.7, atkCd: 2.5, mind: 'golem' },
+  puffling:   { hp: 10, atk: 3.05, r: 0.45, xp: 8, gold: 11, weak: 'slash', resist: 'bash', speed: 1.25, atkCd: 1.4, mind: 'beetle' },
+  skyray:     { hp: 8, atk: 2.85, r: 0.42, xp: 8, gold: 11, weak: 'stab', resist: 'slash', atkCd: 1.4, mind: 'bat', flies: true },
+  spark:      { hp: 7, atk: 2.75, r: 0.36, xp: 8, gold: 11, weak: 'bash', resist: 'stab', atkCd: 1.5, mind: 'wisp', flies: true },
+  hailman:    { hp: 18, atk: 3.7, r: 0.5, xp: 10, gold: 14, weak: 'bash', resist: 'slash', speed: 0.7, atkCd: 2.5, mind: 'golem' },
+  swift:      { hp: 7, atk: 2.75, r: 0.6, xp: 8, gold: 11, weak: 'slash', resist: 'bash', atkCd: 1.3, mind: 'wasp', flies: true },
   bossRoc:    { hp: 80, atk: 3.2, r: 1.3, xp: 90, gold: 230, weak: 'stab', resist: 'bash', atkCd: 2.6, crush: 0.9, rank: 'boss', mind: 'bat', flies: true, brood: 'spark' },
   moonmite:   { hp: 11, atk: 2.8, r: 0.8, xp: 9, gold: 12, weak: 'bash', resist: 'slash', speed: 1.3, atkCd: 1.4, mind: 'beetle' },
   starjelly:  { hp: 8, atk: 2.2, r: 0.7, xp: 9, gold: 12, weak: 'slash', resist: 'bash', atkCd: 1.6, mind: 'wasp', flies: true },
@@ -1037,7 +1038,8 @@ export class DungeonRun {
     const B = step.node, A = h.node, bx = B.x + 0.5, slow = h.web > 0 ? 0.5 : 1;
     if (step.kind === 'climb') {
       h.state = 'climb'; h.x += (bx - h.x) * Math.min(1, dt * 12);
-      const d = B.h - h.y, mv = CLIMB * slow * dt;
+      const quick = (this.floor.feats || []).some((f) => f.bounce && f.x === B.x && B.y >= f.y && B.y <= f.top) ? 4 : 1;      // thrown up by a springy cloud
+      const d = B.h - h.y, mv = CLIMB * quick * slow * dt;
       if (Math.abs(d) <= mv) { h.y = B.h; h.x = bx; this.arrive(B); } else h.y += Math.sign(d) * mv;
       return;
     }
