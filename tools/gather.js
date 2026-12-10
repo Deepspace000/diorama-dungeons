@@ -7,7 +7,8 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..'), pkg = require('../package.json');
-const THREE = ['build/three.module.js', 'build/three.core.js', 'examples/jsm/postprocessing', 'examples/jsm/shaders', 'examples/jsm/utils', 'LICENSE'].map((p) => 'node_modules/three/' + p);
+// only the add-ons the game imports, and what they import: itch.io takes at most 1000 files in a web zip, folders counted
+const THREE = ['build/three.module.js', 'build/three.core.js', 'LICENSE', ...['postprocessing/EffectComposer.js', 'postprocessing/Pass.js', 'postprocessing/MaskPass.js', 'postprocessing/ShaderPass.js', 'postprocessing/OutputPass.js', 'postprocessing/TexturePass.js', 'postprocessing/UnrealBloomPass.js', 'shaders/CopyShader.js', 'shaders/OutputShader.js', 'shaders/LuminosityHighPassShader.js', 'utils/BufferGeometryUtils.js'].map((p) => 'examples/jsm/' + p)].map((p) => 'node_modules/three/' + p);
 const WEB = ['src', 'assets', ...THREE], APP = ['boot.js', 'main.js', 'preload.js', 'updater.js', ...WEB];
 
 function gather(parts, out, rename = (rel) => rel) {

@@ -20,6 +20,11 @@ for (const name of fs.readdirSync(path.join(html, 'src')).filter((n) => n.endsWi
 }
 fs.writeFileSync(path.join(html, 'index.html'), '<!doctype html>\n<meta charset="utf-8">\n<title>Diorama Dungeons</title>\n<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">\n<style>html, body { margin: 0; height: 100%; background: #000; }</style>\n<script>location.replace(\'src/index.html\');</script>\n');
 
+{ // itch.io refuses a web zip of more than 1000 entries, folders counted
+  let n = 0; const count = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { n++; if (e.isDirectory()) count(path.join(d, e.name)); } }; count(html);
+  if (n > 1000) throw new Error(`the web version has ${n} files and folders; itch.io takes at most 1000`);
+  console.log(`web version: ${n} files and folders (itch.io takes up to 1000)`);
+}
 // the Windows version: the same files the game runs from here, put together with Electron
 const app = path.join(OUT, 'app');
 gather(APP, app);
