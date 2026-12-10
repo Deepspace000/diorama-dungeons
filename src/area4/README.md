@@ -46,6 +46,10 @@ What is different outdoors:
   in open air over ground; `storm: true` makes a floor a thunderstorm (`floor.storm`, `floor.dim`, the theme's `stormSky`).
   The scenery may ask for things done every frame with `onFrame(fn)` (rain, lightning, whirlwinds).
 
+- **A floor in another theme.** A recipe's `theme: 'name'` gives that floor its own theme (`floor.theme`, world.js); a module
+  may export more themes in `themes`. The Star Road's last two floors are inside the star ship: not outdoor, area three's
+  rooms, theme `ship` (an area three theme, so props3.js draws them). `shipAhead` shows the ship from the last floor outside.
+
 Checks: `tools/area3-test.mjs` covers every dungeon of area three and four (`node tools/area3-test.mjs 17 2` prints floor 2).
 After changing floors run `node tools/guide-data.mjs`.
 

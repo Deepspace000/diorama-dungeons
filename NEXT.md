@@ -128,6 +128,8 @@ Read `src/area4/README.md` first. It says how an outdoor dungeon is put together
   Redcap the Elder, The Pale Howler), outdoor look (sky, far tree lines, trees, logs, hollows, glades), area "The Far Wilds".
 - Built: dungeon 18, The Wave Rock Desert (`d18.js`, `desert4.js`): scorpion, cobra, vulture, clay guardian, boss The Scorpion Queen; wave rock, clay city, buried city below.
 - Built: dungeon 19, The Cloud Fields (`d19.js`, `cloud4.js`): floating land, rainbow bridges, leaps between small clouds, whirlwinds that lift, long safe falls onto deep cloud, storm floors with rain and lightning; cloud sprite, sky ray, spark, hail giant, boss The Thunder Roc (calls two sparks).
+- Built: dungeon 20, The Star Road (`d20.js`, `space4.js`): asteroids, star trails, small planets to climb over, black holes that carry up or down, long drifts; moon mite, star jelly, void eye, drone, boss The Warden of the Ship. Floors 6 and 7 are inside the star ship: area three's rooms in a theme of their own (`ship`, a floor's own `theme`).
+- All four dungeons of area 4 are built (10 December 2026). Left: a fourth island in the town; lines for the new creatures; sounds for thunder, wind and black holes.
 - Still to do for area 4: dungeon 20 (space), with rooms, creatures, mini bosses, a boss and
   a look of its own; new hazards (lightning, tornadoes, black holes); a fourth island in the town; lines for the new
   creatures in barks2.js; the critic has not scored the new creatures or the wood; power and pay were set by eye

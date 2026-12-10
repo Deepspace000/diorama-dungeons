@@ -97,7 +97,7 @@ function cobwebTex() {
 // theme: which kind of dungeon this is (src/themes.js).
 export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme = 'glowcap', village = null, paint = null } = {}) {
   const level = floor, G = level.grid, W = G.w, H = G.h, group = new THREE.Group(), rand = rng(floorSeed * 1000 + 7);
-  const T = THEMES[theme] || THEMES.glowcap, trand = rng(floorSeed * 77 + 5);       // the theme has dice of its own, so adding to it never disturbs the rest
+  const T = THEMES[level.theme || theme] || THEMES.glowcap, trand = rng(floorSeed * 77 + 5);       // the theme has dice of its own, so adding to it never disturbs the rest
   const space = (x, y) => x >= 0 && x < W && y >= 0 && y < H && G.get(x, y) !== '#';     // a room, a step, a ladder, the secret wall
   // area four is outdoors: above the land there is sky, and nothing stands behind a block that is open to it (src/area4/props4.js draws what is seen there)
   // Floating land (a theme's area4.floating: n): under anything open only the top n blocks of rock are there at all, so paths

@@ -50,6 +50,11 @@ export const CREATURES = {
   spark: ['Spark', 'A ball of lightning. It fades out, when nothing can hit it, then comes back bright and strikes.'],
   hailman: ['Hail giant', 'A giant of ice. It stands still, then walks up and pounds the ground.'],
   bossRoc: ['The Thunder Roc', 'Boss of the Cloud Fields. A huge bird that swoops hard; calls two sparks at half health.'],
+  moonmite: ['Moon mite', 'A beetle of rock with crystals on its back. It raises its jaws, then runs straight at the adventurer.'],
+  starjelly: ['Star jelly', 'Floats in the dark and stings with its arms.'],
+  voideye: ['Void eye', 'Closes and fades out, when nothing can hit it, then opens bright and strikes.'],
+  drone: ['Drone', 'A guard of the star ship, made of steel. It stands still, then walks up and pounds the floor.'],
+  bossWarden: ['The Warden of the Ship', 'Boss of the Star Road. A giant of steel with a sword; slams the floor with both fists.'],
   bossStag: ['The Stag of the Old Wood', 'Boss of the Tangled Wood. Charges with its antlers down; calls two wolves at half health.'],
 };
 const MARK = {        // colours on the maps

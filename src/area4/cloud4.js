@@ -40,7 +40,8 @@ export const CLOUD4 = {
       const set = cloudOf(x);
       for (let k = 0; k < 2; k++) blob(pickOf(set), R(0.4, 0.7), R(0.24, 0.42), R(0.3, 0.5), x + r(), y - 0.12, 1.42 + R(-0.1, 0.12), 1);
       blob(pickOf(set), R(0.4, 0.75), R(0.3, 0.6), R(0.3, 0.5), x + r(), y - 0.05, -1.42 + R(-0.15, 0.1), 1);
-      if (G.get(x, y - 4) !== '#' || y - 4 < 0) { blob(pickOf(set), R(0.55, 0.95), R(0.35, 0.6), R(0.7, 1.3), x + r(), y - 3.15, R(-0.6, 0.6), 1); if (r() < 0.4) blob(pickOf(set), R(0.4, 0.7), R(0.3, 0.5), R(0.5, 0.9), x + r(), y - 3.6, R(-0.5, 0.5), 0); }
+      let t = 0; while (t < 3 && G.get(x, y - 1 - t) === '#') t++;      // how thick the cloud is here: its belly is heaped too
+      blob(pickOf(set), R(0.55, 0.95), R(0.35, 0.6), R(0.7, 1.3), x + r(), y - t - 0.15, R(-0.6, 0.6), 1); if (r() < 0.4) blob(pickOf(set), R(0.4, 0.7), R(0.3, 0.5), R(0.5, 0.9), x + r(), y - t - 0.6, R(-0.5, 0.5), 0);
       if (!inStorm(x)) {
         if (r() < 0.16) { const hgt = R(0.2, 0.45), z = r() < 0.5 ? R(1.0, 1.3) : R(-1.3, -0.8); B(puff[2], px(0.8), hgt, px(0.8), x + 0.5, y + hgt / 2, z); add(gemMats[pickOf(['gold', 'pink', 'lemon'])], new THREE.OctahedronGeometry(0.09), x + 0.5, y + hgt + 0.08, z); }      // a star flower
         if (r() < 0.05) add(gemMats[pickOf(GLOW)], new THREE.OctahedronGeometry(1).scale(0.14, 0.34, 0.14), x + r(), y + 0.3, R(-1.3, -0.9));

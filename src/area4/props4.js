@@ -11,9 +11,10 @@ import { PX } from '../assets.js';
 import { rngOf, canvasOf, textureOf } from '../area3/paint3.js';
 import { DESERT4 } from './desert4.js';
 import { CLOUD4 } from './cloud4.js';
+import { SPACE4 } from './space4.js';
 // A dungeon whose theme names a `biome` dresses its own land (the sky, the lanterns and the helpers below are shared);
 // with none, the land is the Tangled Wood's.
-const BIOMES = { desert: DESERT4, cloud: CLOUD4 };
+const BIOMES = { desert: DESERT4, cloud: CLOUD4, space: SPACE4 };
 const px = (n) => n / PX, E = (x, y, z) => new THREE.Euler(x, y, z), hexOf = (c) => '#' + new THREE.Color(c).getHexString();
 
 export function plan4(args) {

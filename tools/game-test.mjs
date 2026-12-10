@@ -629,7 +629,7 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   settle(1, T0); settle(11, T0);
   check('there are seven, bought in order, each dearer than the last', DECOR.length === 7 && DECOR.every((x, n) => !n || x.cost > DECOR[n - 1].cost) && DECOR.every((x, n) => decorPrice(1, n) >= x.cost - 25));
   check('prices run from a few hundred to tens of thousands', decorPrice(1, 0) >= 300 && decorPrice(1, 0) <= 500 && decorPrice(11, 6) >= 36000 && decorPrice(11, 6) <= 150000, decorPrice(1, 0) + ' to ' + decorPrice(11, 6));
-  check('dressing every dungeon fully takes weeks of late-game income', days >= 14 && days <= 100, 'about ' + Math.round(days) + ' days at 40,000 a day');
+  check('dressing every dungeon fully takes weeks of late-game income', days >= 14 && days <= 120, 'about ' + Math.round(days) + ' days at 40,000 a day');
   let gold = d.gold, prev = d.score(T0), ok = true;
   for (let n = 0; n < DECOR.length; n++) {
     const price = decorPrice(1, n), bought = d.act('decorate', [1], T0), now = d.score(T0);

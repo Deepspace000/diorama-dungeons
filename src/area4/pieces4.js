@@ -324,3 +324,45 @@ export const CLOUD = {
     return { w, y };
   },
 };
+
+// ───────── the Star Road ─────────
+// Floating land again (see the Cloud Fields): asteroids to walk and leap along, trails of stars to cross on, small planets
+// to climb over, and black holes that carry whoever steps in to another height (`lift`, as the whirlwind does).
+export const SPACE = {
+  trail: WOOD.trail, glade: WOOD.glade, cliff: WOOD.cliff, arena: WOOD.arena, asteroids: CLOUD.cloudhop, drift: CLOUD.skyfall,
+
+  // a trail of stars across the dark, sagging a little, to another rock higher or lower
+  startrail(L, a, y, r, o) {
+    const w = pick(r, 26, 40), L0 = a + 3, R0 = a + w - 4, want = o.want || 0, y1 = y + (want > 0 ? pick(r, 1, 4) : want < 0 ? -pick(r, 1, 4) : 0), lo = Math.min(y, y1), hi = Math.max(y, y1);
+    L.carve(L0, R0, lo - DEEP - 3, hi + SKY + 3);
+    for (let k = a; k < L0; k++) { L.air(k, k, y, hi + SKY + 3); stand(L, k, y, 3); }
+    for (let k = R0 + 1; k < a + w; k++) { L.air(k, k, y1, hi + SKY + 3); stand(L, k, y1, 3); }
+    bridge(L, L0, R0, y, y1, pick(r, 1, 3), { star: true });
+    L.place(a + 1, y, 7); L.place(a + w - 2, y1, 7);
+    L.feat('void', L0, lo - DEEP - 3, { i1: R0 });
+    return { w, y: y1 };
+  },
+
+  // a small planet: the path goes up over the top of it and down the other side
+  planet(L, a, y, r) {
+    const Rr = pick(r, 8, 11), half = Rr - 2, w = half * 2 + 7, cx = a + 3 + half, rim = Math.sqrt(Rr * Rr - half * half), top = Rr - rim;
+    for (let k = 0; k < w; k++) {
+      const i = a + k, d = Math.abs(i - cx), h = d > half ? y : y + Math.round(Math.sqrt(Rr * Rr - d * d) - rim);
+      L.air(i, i, h, y + Math.ceil(top) + SKY); stand(L, i, h, 3);
+    }
+    L.place(a + 1, y, 7); L.place(cx, y + Math.round(top), 7); L.place(a + w - 2, y, 7);
+    L.feat('planet', cx - half, y, { i1: cx + half, R: Rr, base: y + top - Rr, sort: pick(r, 0, 3) });
+    return { w, y };
+  },
+
+  // a black hole: step in, and come out of another one higher up or lower down
+  blackhole(L, a, y, r, o) {
+    const up = (o.want || 1) > 0, U = pick(r, 10, 16), w = pick(r, 14, 18), y1 = up ? y + U : y - U, lo = Math.min(y, y1), hi = Math.max(y, y1);
+    for (let k = a; k <= a + 4; k++) { L.air(k, k, y, hi + SKY); stand(L, k, y, 3); }
+    L.carve(a + 5, a + 5, lo, hi + SKY); L.ladder(a + 5, lo, hi);
+    for (let k = a + 6; k < a + w; k++) { L.air(k, k, y1, hi + SKY); stand(L, k, y1, 3); if (k > a + 7 && k % 2 === 0 && k < a + w - 1) L.place(k, y1, 7); }
+    L.place(a + 1, y, 7);
+    L.feat('blackhole', a + 5, lo, { top: hi, lift: true, up });
+    return { w, y: y1 };
+  },
+};
