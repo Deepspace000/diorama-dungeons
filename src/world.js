@@ -453,14 +453,14 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   // rock, so whoever climbs down goes into it and is gone.
   for (const s of level.stops) if (s.type === 'exit') {
     const g2 = new THREE.Group(), basic = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, fog: false, ...o }), fireM = basic(0xffb050);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(1.3, 18, 12).scale(1, 1, 0.3), basic(0x000000));
-    const fire = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.1, 6, 32), fireM), glow = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.13, 6, 32), basic(0x9a50ff, { transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.09, 6, 36), basic(0xc8a0ff));      // a bright edge round the dark: without it the hole is lost against dark rock from far off
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.72, 18, 12).scale(1, 1, 0.3), basic(0x000000));
+    const fire = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.06, 6, 32), fireM), glow = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.08, 6, 32), basic(0x9a50ff, { transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 6, 36), basic(0xc8a0ff));      // a bright edge round the dark: without it the hole is lost against dark rock from far off
     fire.rotation.x = 1.25; glow.rotation.x = 1.3; g2.add(ball, rim, fire, glow);
-    const bits = []; for (let k = 0; k < 12; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), fireM); g2.add(m); bits.push([m, k * 0.524, 0.6 + (k % 5) * 0.18]); }
+    const bits = []; for (let k = 0; k < 12; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), fireM); g2.add(m); bits.push([m, k * 0.524, 0.6 + (k % 5) * 0.18]); }
     const fy = s.standAt ? s.standAt[1] : s.y, fx = Math.floor(s.x), clear = ![[-1, 0], [1, 0], [-1, 1], [1, 1]].some(([dx, dy]) => rock(fx + dx, fy + dy));      // open air round the foot of the ladder (floating land): the hole can stand where the ladder is
-    g2.position.set(s.x, fy + 1.0, clear ? 0.45 : 1.9); g2.scale.setScalar(T.area4 ? 1.5 : T.area3 ? 1.25 : 1); group.add(g2);
-    frames.push((t) => { fire.rotation.z = t * 1.4; glow.rotation.z = -t * 0.7; for (const [m, a, sp] of bits) { const f = 1 - ((t * 0.3 * sp + a) % 1), rad = 0.9 + f * 1.6, ang = a + t * 3 * sp; m.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.5, Math.sin(ang) * rad * 0.3); } });
+    g2.position.set(s.x, fy + 0.6, clear ? 0.45 : 1.9); if (!clear) g2.scale.setScalar(0.56); group.add(g2);      // in front of the rock it stands nearer the eye, so it is drawn smaller to look the same size      // just a little wider than the ladder group.add(g2);
+    frames.push((t) => { fire.rotation.z = t * 1.4; glow.rotation.z = -t * 0.7; for (const [m, a, sp] of bits) { const f = 1 - ((t * 0.3 * sp + a) % 1), rad = 0.6 + f * 0.7, ang = a + t * 3 * sp; m.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.5, Math.sin(ang) * rad * 0.3); } });
   }
   if (bobs.length) frames.push((t) => { for (const b of bobs) { b.dy = Math.sin(t * b.speed + b.phase) * b.amp; if (b.group) b.group.position.y = b.dy; } });
   if (furnish) furnish({ add, box, propRock, wood, rope, capMats, gemMats, group, takesBakedLight, onFrame: (fn) => frames.push(fn), bobs, who });
