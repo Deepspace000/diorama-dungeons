@@ -52,7 +52,7 @@ export default {
       const shared = { seed: 20100 + i * 977, legs: F.legs, minds: MINDS, creatures, gather: F.gather, chests: F.chests, chestGold: 76 + i * 6, fountain: F.fountain, rest: F.rest, cocoon: false,
         boss: F.boss ? { kind: 'bossWarden', name: 'The Warden of the Ship', gold: 3000, materials: { 'crystal shard': 18, 'lamp glass': 9 } } : null };
       return F.ship
-        ? makeCastle({ ...shared, rooms: SHIP, theme: 'ship', traps: ['spikes', 'dart', 'blade', 'flame'], pit: 'spikes', widest: 300, tallest: 200, secrets: F.secrets, lamps: 44, glow: ['cyan', 'violet', 'amber'], gems: ['cyan', 'violet'] })
+        ? makeCastle({ ...shared, rooms: SHIP, theme: 'ship', traps: ['spikes', 'dart', 'blade', 'flame'], pit: 'spikes', widest: 300, tallest: 200, secrets: F.secrets, lamps: 60, glow: ['amber', 'cyan', 'amber', 'violet'], gems: ['cyan', 'violet'] })
         : makeCastle({ ...shared, rooms: SPACE, outdoor: true, openAir: true, dim: 0.8, shipAhead: F.shipAhead, traps: ['dart'], pit: 'water', widest: 900, tallest: 300, secrets: 0, glow: ['cyan', 'violet', 'pink'], gems: ['cyan', 'violet'] });
     }),
   },
@@ -72,11 +72,11 @@ export default {
   themes: {
     ship: {
       tex: 'hull', bond: 'slabs', mix: [0.86, 0.97], pattern: (x, y) => (x * 5 + y * 3) % 41 === 0,
-      washes: [0xd0f0ff, 0xb8a8ff, 0xe0f4ff, 0x9ad8ff], ambient: 0x2a3446, fill: 0xd8ecff,
+      washes: [0xfff0d8, 0xd0f0ff, 0xffe8c8, 0xb8c8ff], ambient: 0x3c4a64, fill: 0xe4f0ff,
       statues: 0, dress: { pillars: 0, banners: 0, cloth: [0x2a6a9a, 0x5a3a9a], trim: 0x80e8ff, lamps: 0, lampColors: ['cyan'], ledge: 'stone' },
-      area3: { glass: [0x40d8ff, 0x8a60ff, 0x20a0e0, 0xb090ff, 0x60ffe0], candle: 0x80e8ff, water: 0x40c8ff, gulf: 0x6a50ff },
+      area3: { glass: [0x40d8ff, 0x8a60ff, 0x20a0e0, 0xb090ff, 0x60ffe0], candle: 0xffc070, water: 0x40c8ff, gulf: 0x6a50ff },
       mist: { color: 0x80c8ff, opacity: 0.05 }, motes: [0xa0e8ff, 0xc0a8ff, 0xffffff],
-      beams: { count: 2, color: 0xc0e8ff, power: 11, always: true },
+      beams: { count: 2, color: 0xffe8c0, power: 12, always: true },
     },
   },
   mouth: { glow: '#b8a0ff' },

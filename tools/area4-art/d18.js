@@ -4,7 +4,7 @@ module.exports = function (A) {
   MOTIFS.sun = ['....##....', '.#..##..#.', '..#....#..', '...####...', '##.####.##', '##.####.##', '...####...', '..#....#..', '.#..##..#.', '....##....'];
   const P = (list) => list.map(hex);
   const red = P(['#d86a40', '#bc5030', '#9c3c28', '#7a2c22', '#541e1c']), orange = P(['#f0a058', '#dc8444', '#c06a36', '#9a502c', '#703a24']);
-  const cream = P(['#ffe4b0', '#f4cc90', '#e0ae74', '#c08c5a', '#946a44']), rust = P(['#b8482c', '#9a3824', '#7c2c20', '#5e221c', '#401818']), rose = P(['#f0a08a', '#dc8470', '#c06858', '#9a4e46', '#703836']);
+  const cream = P(['#f6cc94', '#e6b47c', '#d09a66', '#b07e52', '#8a6240']), rust = P(['#b8482c', '#9a3824', '#7c2c20', '#5e221c', '#401818']), rose = P(['#f0a08a', '#dc8470', '#c06858', '#9a4e46', '#703836']);
   const drift = P(['#fff0c8', '#f8dca0', '#ecc884']), sand = { stone: P(['#fff0c4', '#f8dea0', '#ecca84', '#dcb26c', '#c49a5a']), mossc: P(['#fffbe4', '#fff4cc', '#fbe6b0']) };
   const seed = 18000;
   makeSurface('sand_rock', seed + 1, { stone: red, bands: [red, orange, cream, rust], mossc: drift, mossAt: 0.99, level: 1.3, wave: 0.22 });

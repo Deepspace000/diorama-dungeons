@@ -1,10 +1,10 @@
 {
-  "frameW": 40,
-  "frameH": 30,
+  "frameW": 56,
+  "frameH": 36,
   "count": 6,
   "pxPerUnit": 32,
-  "anchorX": 20,
-  "baseline": 15,
+  "anchorX": 28,
+  "baseline": 18,
   "anims": {
     "hang": {
       "frames": [

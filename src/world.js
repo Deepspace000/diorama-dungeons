@@ -255,7 +255,8 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
     }
     if (T.bond) {                                       // the Painted Hills: carved signs first, then bricks of this dungeon's own shape around them
       const back = zc === -2, list = [];
-      const put = (side, x, y, w, h) => { const shade = (back ? 0.8 : 1) * (0.8 + rand() * 0.2), cast = [[1, 1, 1], [0.94, 0.98, 1.06], [1.06, 1.0, 0.94]][Math.floor(rand() * 3)]; pushBrick(stone, side, x + w / 2, y + h / 2, zc + (rand() - 0.5) * (back ? 0.22 : 0.1), w, h, [shade * cast[0], shade * cast[1], shade * cast[2]]); };
+      const tint = (back && T.area4 && T.area4.back) || [1, 1, 1];      // area four may darken and cool the wall behind, so the path stands out from it
+      const put = (side, x, y, w, h) => { const shade = (back ? 0.8 : 1) * (0.8 + rand() * 0.2), cast = [[1, 1, 1], [0.94, 0.98, 1.06], [1.06, 1.0, 0.94]][Math.floor(rand() * 3)]; pushBrick(stone, side, x + w / 2, y + h / 2, zc + (rand() - 0.5) * (back ? 0.22 : 0.1), w, h, [shade * cast[0] * tint[0], shade * cast[1] * tint[1], shade * cast[2] * tint[2]]); };
       for (const k of cells) { const [x, y] = k.split(',').map(Number); if (back && G.get(x, y) === '.' && space(x, y) && T.pattern(x, y)) put('carved', x, y, 1, 1); else list.push([x, y]); }
       layBricks(BONDS[T.bond], list, space, (x, y, w, h) => { const kind = rand(); put(kind < T.mix[0] ? 'rock' : kind < T.mix[1] ? 'moss' : 'lichen', x, y, w, h); });
       continue;

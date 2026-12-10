@@ -479,19 +479,26 @@ function titan(g, p, L) {
   arm(1, nearE, nearF, false);
   g.put(g.ell(...U(14, -36.5), 6.8, 6.3), R, { bias: 0.1 });
   if (L.head === 'rock') for (const [x, y, a, b] of L.moss ? [[12.6, -41, 6, 3], [-13, -40.6, 5.4, 2.8], [-2, -42.6, 5, 2.4], [-6, -24, 3.4, 2], [8, -20, 3, 1.8]] : [[12.6, -41, 4.6, 2.2], [-13, -40.6, 3.6, 1.8], [-3, -41.6, 3, 1.4]]) { const c = U(x, y); g.put(g.ell(c[0], c[1], a, b), L.cap || MOSS, { cast: false, hi: 2 }); }      // moss on its shoulders (or snow: L.cap)
+  if (L.spikes) for (const [x, y, w, h, t] of [[13.6, -42, 2, 7.5, 2.4], [9.4, -43, 1.5, 5, 0.6], [-13, -41.6, 1.9, 6.6, -2.2], [-9.2, -42.6, 1.4, 4.4, -0.6]]) { const a = U(x - w, y), b = U(x + w, y), c = U(x + t, y - h); g.put(g.poly([a, b, c], 0.4), L.spikes, { cast: false }); }      // spikes of ice on its shoulders
   // the head, which some have bigger: drawn with a pen of its own
   const whole = g, hat = U(2, -45 - (L.headUp || 0) + cr * 7), hx = 0, hy = 0; g = pen(whole.f, whole.X(hat[0]), whole.Y(hat[1]), whole.k * (L.headK || 1));
   if (L.head === 'horned' || L.head === 'bull') for (const s of [-1, 1]) g.put(g.chain(L.head === 'bull' ? [[hx + s * 5, hy - 2.6, 2], [hx + s * 10, hy - 4.6, 1.5], [hx + s * 11.6, hy - 10.4, 0.4]] : [[hx + s * 4, hy - 3.4, 1.8], [hx + s * 7.8, hy - 7, 1.25], [hx + s * 7, hy - 12, 0.4]]), L.head === 'bull' ? IVORY : R, { cast: false, bias: L.head === 'bull' ? 0 : 0.2 });
   if (L.head === 'horned') for (const s of [-1, 1]) g.put(g.poly([[hx + s * 4.6, hy - 1], [hx + s * 9.6, hy - 3.6], [hx + s * 5.6, hy + 2.4]], 0.8), R, { cast: false, bias: -0.1 });      // pointed ears
   if (L.head === 'bull') for (const s of [-1, 1]) g.put(g.ell(hx + s * 6.8, hy + 0.2, 2.6, 1.6, s * 0.4), R, { cast: false, bias: -0.1 });
-  if (L.head === 'helm') g.put(g.chain([[hx, hy - 6.6, 1.7], [hx - 3.4, hy - 11.4, 2.4], [hx - 8.4, hy - 9.6, 1.8], [hx - 11.6, hy - 4.6, 0.6]]), GOLD, { cast: false });      // a plume
-  const head = g.ell(hx, hy, L.head === 'helm' ? 7.1 : 6.6, L.head === 'helm' ? 7.3 : 5.9);
+  if (L.head === 'helm' && L.plume !== false) g.put(g.chain([[hx, hy - 6.6, 1.7], [hx - 3.4, hy - 11.4, 2.4], [hx - 8.4, hy - 9.6, 1.8], [hx - 11.6, hy - 4.6, 0.6]]), GOLD, { cast: false });      // a plume
+  const head = g.ell(hx, hy, L.head === 'helm' ? 7.1 : L.head === 'dome' ? 7.8 : 6.6, L.head === 'helm' ? 7.3 : L.head === 'dome' ? 5.6 : 5.9);
+  if (L.head === 'dome') { g.line(hx - 1, hy - 5, hx - 3, hy - 10.6, R, 1, 0.45); g.spot(hx - 3, hy - 11, EYE, dim ? 0 : 2, 1); }      // an aerial with a light on it
+  if (L.spikes) for (const [x, w, h] of [[-3.6, 1.5, 4.6], [0.6, 1.8, 7], [4.4, 1.4, 4.2]]) g.put(g.poly([[hx + x - w, hy - 4], [hx + x + w, hy - 4], [hx + x + 0.3, hy - 4 - h]], 0.4), L.spikes, { cast: false });      // a crown of ice
   g.put(head, R, { bias: 0.05 });
   if (L.head === 'helm') {
     g.put(both(head, g.poly([[hx - 8, hy + 4.6], [hx + 8, hy + 4.6], [hx + 8, hy + 8], [hx - 8, hy + 8]], 0)), GOLD, { cast: false, same: true, round: 0.5 });
     g.put(both(head, g.poly([[hx + 0.8, hy - 8], [hx + 3, hy - 8], [hx + 3, hy + 5], [hx + 0.8, hy + 5]], 0)), GOLD, { cast: false, same: true, round: 0.5 });
     g.put(both(head, g.poly([[hx - 4.6, hy - 1.3], [hx + 8, hy - 1.3], [hx + 8, hy + 1.7], [hx - 4.6, hy + 1.7]], 0)), EYE_DARK, { flat: 0, cast: false, same: true });
     for (const dx of [-1.6, 4.6]) g.put(g.ell(hx + dx, hy + 0.2, 1.5, 1), EYE, { flat: dim ? 0 : 1, cast: false }), dim || g.spot(hx + dx, hy + 0.2, EYE, 2, 0.4);
+  } else if (L.head === 'dome') {                           // a round steel head with one long lit slit
+    g.put(both(head, g.poly([[hx - 9, hy - 2.4], [hx + 9, hy - 2.4], [hx + 9, hy + 2.2], [hx - 9, hy + 2.2]], 0)), EYE_DARK, { flat: 0, cast: false, same: true });
+    g.put(both(head, g.poly([[hx - 3.4, hy - 1.1], [hx + 9, hy - 1.1], [hx + 9, hy + 1], [hx - 3.4, hy + 1]], 0)), EYE, { flat: dim ? 0 : 1, cast: false, same: true }); if (!dim) g.spot(hx + 3.6, hy - 0.1, EYE, 2, 0.7);
+    g.put(both(head, g.poly([[hx - 9, hy + 3.6], [hx + 9, hy + 3.6], [hx + 9, hy + 4.6], [hx - 9, hy + 4.6]], 0)), GOLD, { cast: false, same: true, round: 0.5 });
   } else {
     g.put(both(head, g.ell(hx + 0.6, hy - 3.4, 7, 2.6)), R, { cast: false, same: true, hi: 2, bias: -0.1 });                // a heavy brow
     for (const dx of [-1.9, 3.3]) { g.put(g.ell(hx + dx, hy + 0.6, 2.1, 1.6), EYE, { flat: dim ? 0 : 1, cast: false }); if (!dim) g.spot(hx + dx + 0.3, hy + 0.4, EYE, 2, 0.6); }
@@ -599,7 +606,7 @@ const TOADSTOOL = { cap: ramp(['#5a1010', '#a01c1c', '#d83a2a', '#ff7a50', '#ffd
 const MOSSY = { R: ramp(['#1e2a24', '#3a4e40', '#62786a', '#94a898', '#ccdcc8']), eye: ['#b87a10', '#ffb830', '#fff0b0'], head: 'rock', rune: false, moss: 2 };
 
 // ═════════ area four, the Wave Rock Desert: scorpions, cobras, vultures, clay guardians, and the Scorpion Queen ═════════
-const SCORP = { R: ramp(['#3a1408', '#7a2c10', '#b8521c', '#e88a38', '#ffd088'], { spec: '#fff4d0', gloss: 0.96 }), dark: ramp(['#240c06', '#4e1c0c', '#7a3414', '#a85a24']), sting: glowing(['#a01860', '#ff4a9a', '#ffd0e8'], 1), eye: glowing(['#b89010', '#ffd030', '#fff4a0'], 0.9) };
+const SCORP = { R: ramp(['#1e0806', '#4a140c', '#7e2a14', '#b85424', '#f09c58'], { spec: '#fff4d0', gloss: 0.96 }), dark: ramp(['#240c06', '#4e1c0c', '#7a3414', '#a85a24']), sting: glowing(['#a01860', '#ff4a9a', '#ffd0e8'], 1), eye: glowing(['#b89010', '#ffd030', '#fff4a0'], 0.9) };
 const QUEEN = { R: ramp(['#1a1030', '#3a2462', '#6a44a0', '#a478d8', '#e0c4ff'], { spec: '#ffffff', gloss: 0.955 }), dark: ramp(['#100a20', '#241840', '#422c6a', '#6a4a9a']), sting: glowing(['#b87a10', '#ffc030', '#fff4b0'], 1), eye: glowing(['#c02040', '#ff5070', '#ffd0d8'], 1), queen: true };
 function scorpion(g, p, L = SCORP) {
   const R = L.R, bob = p.bob || 0, cr = p.crouch || 0, strike = p.snarl ? 1 : 0, by = -4.8 + bob + cr * 0.9, ph = p.step != null ? p.step : p.run != null ? p.run : null, fast = p.run != null ? 1.5 : 1;
@@ -647,8 +654,8 @@ function cobra(g, p, L = COBRA) {
   for (const x of [-5, -2.4, 0.4, 3.2]) g.line(x, -4.4, x + 0.8, -0.6, L.hood, 2, 0.42);
   const top = g.chain([[-3.8, -5.2, 2.2], [0.6, -5.7, 2.5], [4, -5, 2]]); g.put(top, R, { cast: false }); for (const x of [-3, -0.4, 2.2]) g.line(x, -7.2, x + 0.7, -3.6, L.hood, 2, 0.42);
   const hx = 0.6 + sway + puff * 4.2, hy = -18.4 + bob + puff * 3.6;
-  g.put(g.ell(hx - 1.2, hy + 3.8, 5 + puff * 0.9, 4.9), L.hood, { cast: false, bias: -0.15, hi: 3 });                                          // the hood, spread
-  for (const s of [-1, 1]) g.put(g.ell(hx - 1.2 + s * 2.5, hy + 3.2, 1.15, 1.7), L.mark, { cast: false, flat: 1 });                           // the mark on it
+  g.put(g.ell(hx - 1.2, hy + 3.6, 6.3 + puff * 0.9, 5.4), L.hood, { cast: false, bias: -0.15, hi: 3 });                                          // the hood, spread
+  for (const s of [-1, 1]) g.put(g.ell(hx - 1.2 + s * 3.2, hy + 3.2, 1.3, 1.9), L.mark, { cast: false, flat: 1 });                           // the mark on it
   const neck = g.chain([[0.4, -6.4, 2.4], [-2.2 + sway * 0.4, -10.4, 2.15], [hx - 1.6, hy + 4, 2.2], [hx, hy, 2.4]]);
   g.put(neck, R, {});
   g.put(both(g.chain([[1.6, -6.4, 1.2], [-1 + sway * 0.4, -10.4, 1.1], [hx - 0.4, hy + 4, 1.15], [hx + 1.2, hy + 1.6, 1.1]]), neck), L.belly, { cast: false, same: true, hi: 1 });
@@ -667,8 +674,26 @@ function cobras() {
 }
 const VULTURE = { R: ramp(['#14101c', '#2c2436', '#4a3e54', '#6e607a', '#a090a8']), face: ramp(['#a03a3a', '#d86a5a', '#ffb0a0']), eye: glowing(['#b89010', '#ffe040', '#ffffd0'], 1), bald: true };
 const CLAY = { R: ramp(['#4a1e10', '#8a3c1e', '#c0623a', '#e89464', '#ffd0a8']), eye: ['#10a098', '#40f0e0', '#d0fffa'], head: 'helm', rune: true, bands: true };
+// A vulture: long broad wings with spread tips, a white ruff, and a bald pink head on a bent neck with a hooked beak
+function vulture(g, p, L = VULTURE) {
+  const R = L.R, fl = p.flap, y0 = p.bob || 0;
+  if (fl != null) for (const s of [-1, 1]) {
+    const a = lerp(-0.7, 0.5, fl), c = Math.cos(a), q = Math.sin(a), sx = s * 3, sy = -1 + y0;
+    g.put(g.limb(sx, sy, sx + s * c * 13, sy + q * 13, 3, 1.8), R, { cast: false });
+    for (let i = 0; i < 5; i++) { const d = 4.5 + i * 2.2; g.put(g.limb(sx + s * c * d, sy + q * d, sx + s * (c * d + 1.2), sy + q * d + 4.4 - i * 0.3, 1.4, 0.5), R, { cast: false, bias: -0.2, shade: (u) => (u > 0.75 ? 2 : 0) }); }
+    for (let i = 0; i < 3; i++) { const t = (i - 1) * 0.3; g.put(g.limb(sx + s * c * 12, sy + q * 12, sx + s * (c * 12 + Math.cos(a + t) * 4.4), sy + q * 12 + Math.sin(a + t) * 4.4 + 0.6, 0.8, 0.35), R, { cast: false, bias: -0.1 }); }
+  }
+  g.put(g.ell(0, 2 + y0, 4.2, 5), R, {});
+  if (fl == null) for (const s of [-1, 1]) g.put(g.ell(s * 3.6, 2.6 + y0, 2, 4.6, s * 0.12), R, { cast: false, bias: -0.2 });      // wings folded
+  for (const s of [-1, 1]) g.put(g.limb(s * 1.4, 6.4 + y0, s * 1.7, 7.6 + y0, 0.6), ANTLER, { cast: false, flat: 1 });
+  g.put(g.ell(0.4, -2.2 + y0, 4.2, 2), WHITE, { cast: false, hi: 2 });                             // a ruff of white feathers
+  g.put(g.chain([[0.6, -2.6 + y0, 1.5], [1.8, -5.4 + y0, 1.3], [3.6, -6.8 + y0, 1.2]]), L.face, { cast: false });
+  g.put(g.ell(4.4, -7.2 + y0, 2.5, 2.2), L.face, { cast: false, hi: 2 });
+  g.put(g.chain([[6.2, -7 + y0, 1.1], [7.8, -6.4 + y0, 0.8], [8, -5 + y0, 0.4]]), GOLD, { cast: false });
+  if (fl == null) g.line(3.6, -7.4 + y0, 5.4, -7.2 + y0, EYE_DARK, 0, 0.36); else { g.put(g.ell(4.8, -7.6 + y0, 0.95, 0.95), L.eye, { flat: 1, cast: false }); g.spot(5, -7.6 + y0, EYE_DARK, 0, 0.4); }
+}
 function desertFolk() {
-  sheet('vulture', 40, 30, 20, 15, 1, [{}, { flap: 0, bob: 0.8 }, { flap: 0.33, bob: 0.3 }, { flap: 0.66, bob: -0.4 }, { flap: 1, bob: -0.8 }, { flap: 0.5 }], (g, p) => owl(g, p, VULTURE), { hang: A([0]), fly: A([1, 2, 3, 4, 5, 2], 11) });
+  sheet('vulture', 56, 36, 28, 18, 1, [{}, { flap: 0, bob: 0.8 }, { flap: 0.33, bob: 0.3 }, { flap: 0.66, bob: -0.4 }, { flap: 1, bob: -0.8 }, { flap: 0.5 }], vulture, { hang: A([0]), fly: A([1, 2, 3, 4, 5, 2], 11) });
 }
 
 // ═════════ area four, the Cloud Fields: cloud sprites, sky rays, sparks, hail giants, and the Thunder Roc ═════════
@@ -732,7 +757,7 @@ function roc(g, p, L = ROC) {
   for (const s of [-1, 1]) { if (fl == null) g.line(s * 2 - 1.1, hy - 0.4, s * 2 + 1.1, hy - 0.4, EYE_DARK, 0, 0.4); else { g.put(g.ell(s * 2, hy - 0.6, 1.3, 1.1), L.eye, { flat: 2, cast: false }); g.spot(s * 2, hy - 0.6, EYE_DARK, 0, 0.42); g.line(s * 0.6, hy - 1.4, s * 3.6, hy - 2.6, R, 0, 0.5); } }
   g.put(g.poly([[-1.3, hy + 0.8], [1.3, hy + 0.8], [0.5, hy + 2.6], [0, hy + 4.2], [-0.5, hy + 2.6]], 0.3), GOLD, { cast: false, hi: 3 });      // a hooked beak
 }
-const HAIL = { R: ramp(['#16304e', '#3a6e9e', '#78b4de', '#bce0f8', '#ffffff'], { spec: '#ffffff', gloss: 0.95 }), eye: ['#b87a10', '#ffc030', '#fff4b0'], head: 'rock', rune: false, bands: true, cap: WHITE };
+const HAIL = { R: ramp(['#16304e', '#3a6e9e', '#78b4de', '#bce0f8', '#ffffff'], { spec: '#ffffff', gloss: 0.95 }), eye: ['#b87a10', '#ffc030', '#fff4b0'], head: 'rock', rune: false, bands: true, cap: WHITE, spikes: ramp(['#4a8ac8', '#9ad0f8', '#e4f6ff', '#ffffff']) };
 function skyFolk() {
   const pp = [{}, { bob: 0.5 }, { step: 0 }, { step: 0.25, bob: 0.4 }, { step: 0.5 }, { step: 0.75, bob: 0.4 }, { run: 0, snarl: 1 }, { run: 0.25, snarl: 1, bob: 0.6 }, { crouch: 1, snarl: 1 }];
   sheet('puffling', 36, 32, 16, 30, 1, pp, puffling, { idle: A([0, 0, 1, 1], 3), walk: A([2, 3, 4, 5], 8), charge: A([6, 7], 10), windup: A([8]) });
@@ -744,7 +769,7 @@ function skyFolk() {
 }
 
 // ═════════ area four, the Star Road: moon mites, star jellies, void eyes, the ship's drones, and the Warden ═════════
-const S_MITE = { R: ramp(['#141028', '#30285a', '#56508e', '#8880c0', '#c8c4f0'], { spec: '#ffffff', gloss: 0.95 }), dark: ramp(['#0c0a1c', '#1c183a', '#342e5e', '#504a86']), gem: glowing(['#1890a8', '#40e8ff', '#d0ffff'], 1), eye: glowing(['#c02060', '#ff50a0', '#ffd0e8'], 1) };
+const S_MITE = { R: ramp(['#1e1840', '#443a86', '#7468c0', '#a8a0ec', '#e6e2ff'], { spec: '#ffffff', gloss: 0.95 }), dark: ramp(['#0c0a1c', '#1c183a', '#342e5e', '#504a86']), gem: glowing(['#1890a8', '#40e8ff', '#d0ffff'], 1), eye: glowing(['#c02060', '#ff50a0', '#ffd0e8'], 1) };
 function moonmite(g, p, L = S_MITE) {
   const R = L.R, bob = p.bob || 0, cr = p.crouch || 0, ang = p.snarl ? 1 : 0, by = -5.4 + bob + cr * 1.1, ph = p.step != null ? p.step : p.run != null ? p.run : null, fast = p.run != null ? 1.5 : 1;
   const leg = (hx, k, far) => { const t = ph == null ? null : (ph + k * 0.33 + (far ? 0.5 : 0)) * TAU, s = t == null ? 0 : Math.sin(t), lift = t == null ? 0 : Math.max(0, Math.cos(t)) * 1.3, fx = hx + (k - 1) * 2.2 + s * 1.5 * fast, kx = (hx + fx) / 2 + (k - 1) * 1.1, ky = far ? by - 2.2 : by + 1.2, M = far ? L.dark : R, o = { cast: false, bias: far ? -0.3 : 0 };
@@ -781,7 +806,7 @@ function voideye(g, p, L = S_VOID) {
   const lx = Math.cos(t * TAU) * 0.9, ly = Math.sin(t * TAU) * 0.6;
   g.put(g.ell(lx, ly, 1.3, 2.9), EYE_DARK, { flat: 0, cast: false }); g.spot(lx - 1.5, ly - 1.7, WHITE, 2, 0.5);
 }
-const S_DRONE = { R: ramp(['#141c2c', '#30405c', '#5a708e', '#90a8c4', '#d0e0f0'], { spec: '#ffffff', gloss: 0.95 }), eye: ['#c01818', '#ff4030', '#ffc0b0'], head: 'helm', rune: true, bands: true, armour: true };
+const S_DRONE = { R: ramp(['#0e1220', '#262e44', '#444e6c', '#6c7a9c', '#aab8d4'], { spec: '#ffffff', gloss: 0.95 }), eye: ['#c01818', '#ff4030', '#ffc0b0'], head: 'dome', headK: 1.1, gem: true, bands: true };
 const S_WARDEN = { R: ramp(['#0a1420', '#1c3448', '#34607a', '#5a98b0', '#a8e0f0'], { spec: '#ffffff', gloss: 0.955 }), eye: ['#10a0c0', '#40e8ff', '#d0ffff'], head: 'helm', leg: 24, bands: true, gem: true, weapon: 'sword', armour: true };
 function starFolk() {
   const pp = [{}, { bob: 0.5 }, { step: 0 }, { step: 0.25, bob: 0.4 }, { step: 0.5 }, { step: 0.75, bob: 0.4 }, { run: 0, snarl: 1 }, { run: 0.5, snarl: 1, bob: 0.6 }, { crouch: 1, snarl: 1 }];

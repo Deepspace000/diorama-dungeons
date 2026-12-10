@@ -28,14 +28,14 @@ export const SPACE4 = {
     const basic = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, depthWrite: false, ...o });
 
     // ───────── the far dark: stars, clouds of gas, planets ─────────
-    const starField = (n, size, bright, z) => {
+    const starField = (n, size, bright, z, sharp = false) => {      // `sharp` ones are written to depth, so the blur leaves them as points
       const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), tints = [[1, 1, 1], [0.75, 0.85, 1], [1, 0.92, 0.7], [1, 0.75, 0.9]];
       for (let i = 0; i < n; i++) { pos[i * 3] = R(-90, W + 90); pos[i * 3 + 1] = R(-60, H + 70); pos[i * 3 + 2] = z + r() * 2; const t = pickOf(tints), b = bright * R(0.35, 1); col[i * 3] = t[0] * b; col[i * 3 + 1] = t[1] * b; col[i * 3 + 2] = t[2] * b; }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const p = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, depthWrite: false })); p.frustumCulled = false; group.add(p);
+      const p = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, depthWrite: sharp })); p.frustumCulled = false; group.add(p);
     };
     const sky = (W + 180) * (H + 130);
-    starField(Math.round(sky / 60), 5, 1, -64); starField(Math.round(sky / 36), 2, 1, -9); starField(Math.round(sky / 60), 2.6, 1, -5); starField(Math.round(sky / 400), 4, 1, -7);      // far ones are soft lights; the near ones stay sharp
+    starField(Math.round(sky / 110), 4, 0.8, -64); starField(Math.round(sky / 30), 2, 1, -3.2, true); starField(Math.round(sky / 90), 3, 1, -2.6, true); starField(Math.round(sky / 500), 4.5, 1, -3, true);      // far ones are soft lights; the near ones stay sharp
     const gasTex = (c) => { const cv = canvasOf(128, 128), g = cv.getContext('2d'), k = new THREE.Color(c), rgb = `${Math.round(k.r * 255)},${Math.round(k.g * 255)},${Math.round(k.b * 255)}`, gr = g.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, `rgba(${rgb},0.9)`); gr.addColorStop(0.35, `rgba(${rgb},0.4)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return textureOf(cv); };
     const gases = [0xff3a9a, 0x4a5aff, 0x20c8c0, 0x9a40ff, 0xff8a40].map((c) => keep(new THREE.MeshBasicMaterial({ map: gasTex(c), transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending })));
     for (let k = 0; k < (W + 180) / 34; k++) { const s = R(50, 130), m = new THREE.Mesh(new THREE.PlaneGeometry(s * R(1, 1.8), s), pickOf(gases)); m.position.set(R(-80, W + 80), R(-40, H + 50), -62); m.rotation.z = R(-0.6, 0.6); group.add(m); }
@@ -51,8 +51,8 @@ export const SPACE4 = {
 
     // ───────── the star ship, seen ahead from the last rock ─────────
     if (level.shipAhead) {
-      const hull = basic(0x2c3a54, { depthWrite: true }), hull2 = basic(0x40527a, { depthWrite: true }), lit = [basic(0xffe0a0), basic(0x80e8ff)], x0 = W - 78, y0 = surf[Math.max(0, W - 10)] - 8, z = -11;
-      const part = (m, w, h, x, y, zz = z) => add(m, new THREE.BoxGeometry(w, h, 2), x + w / 2, y + h / 2, zz);
+      const hull = basic(0x3a4c70, { depthWrite: true }), hull2 = basic(0x566c9c, { depthWrite: true }), edge = basic(0xa8d8ff), lit = [basic(0xffe0a0), basic(0x80e8ff)], x0 = W - 78, y0 = surf[Math.max(0, W - 10)] - 8, z = -11;
+      const part = (m, w, h, x, y, zz = z) => { add(m, new THREE.BoxGeometry(w, h, 2), x + w / 2, y + h / 2, zz); add(edge, new THREE.BoxGeometry(w, 0.35, 0.1), x + w / 2, y + h, zz + 1.1); };
       part(hull, 96, 20, x0, y0); part(hull2, 70, 7, x0 + 12, y0 + 20); part(hull, 30, 9, x0 + 30, y0 + 27); part(hull2, 8, 14, x0 + 44, y0 + 36); part(hull2, 60, 6, x0 + 6, y0 - 6); part(hull, 22, 12, x0 - 18, y0 + 4);
       add(hull, new THREE.ConeGeometry(10, 26, 4).rotateZ(Math.PI / 2).scale(1, 1, 0.1), x0 - 30, y0 + 10, z);
       for (let k = 0; k < 260; k++) { const wx = R(x0 - 14, x0 + 94), wy = Math.round(R(y0 + 1, y0 + 33) / 2) * 2, inBody = wy < y0 + 19 || (wx > x0 + 14 && wx < x0 + 80 && wy < y0 + 26) || (wx > x0 + 31 && wx < x0 + 59); if (inBody) add(pickOf(lit), new THREE.BoxGeometry(R(0.6, 2), 0.7, 0.1), wx, wy, z + 1.1); }
@@ -81,25 +81,25 @@ export const SPACE4 = {
 
     // ───────── a black hole: a dark ball in a turning ring of fire, and a twist of light to its twin ─────────
     const hole = (cx, y0, y1) => {
-      const dark = basic(0x000000, { depthWrite: true }), fire = basic(0xffa040, { transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }), glow = basic(0x9a50ff, { transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending }), thread = basic(0xb890ff, { transparent: true, opacity: 0.5 });
+      const dark = basic(0x000000, { depthWrite: true }), fire = basic(0xffb050, { depthWrite: true }), glow = basic(0x9a50ff, { transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending }), thread = basic(0xb890ff, { transparent: true, opacity: 0.5 });
       const rings = [], bits = [];
       for (const y of [y0 + 1.6, y1 + 1.6]) {
-        const ball = new THREE.Mesh(new THREE.SphereGeometry(1.15, 18, 12), dark); ball.position.set(cx, y, -0.9); group.add(ball);
-        const a = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.2, 6, 30), fire), b = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.34, 6, 30), glow);
-        for (const [m, tilt] of [[a, 1.25], [b, 1.32]]) { m.position.set(cx, y, -0.9); m.rotation.x = tilt; group.add(m); rings.push(m); }
-        for (let k = 0; k < 10; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), fire); group.add(m); bits.push([m, y, r() * 6.28, R(0.5, 1.3)]); }
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(1.45, 18, 12), dark); ball.position.set(cx, y, -0.9); group.add(ball);
+        const a = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.24, 6, 36), fire), b = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.42, 6, 36), glow);
+        for (const [m, tilt] of [[a, 1.05], [b, 1.12]]) { m.position.set(cx, y, -0.9); m.rotation.x = tilt; group.add(m); rings.push(m); }
+        for (let k = 0; k < 18; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), fire); group.add(m); bits.push([m, y, r() * 6.28, R(0.5, 1.3)]); }
       }
       const twist = []; for (let y = y0 + 3, j = 0; y < y1 + 0.4; y += 0.5, j++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.08), thread); group.add(m); twist.push([m, y, j]); }
       onFrame((t) => {
         rings.forEach((m, i) => { m.rotation.z = t * (i % 2 ? -0.7 : 1.4); });
-        for (const [m, y, a, sp] of bits) { const f = 1 - ((t * 0.3 * sp + a) % 1), rad = 0.9 + f * 2.2, ang = a + t * 3 * sp; m.position.set(cx + Math.cos(ang) * rad, y + Math.sin(ang) * rad * 0.32, -0.9 + Math.sin(ang) * rad * 0.6); }
+        for (const [m, y, a, sp] of bits) { const f = 1 - ((t * 0.3 * sp + a) % 1), rad = 1.2 + f * 3, ang = a + t * 3 * sp; m.position.set(cx + Math.cos(ang) * rad, y + Math.sin(ang) * rad * 0.5, -0.9 + Math.sin(ang) * rad * 0.6); }
         for (const [m, y, j] of twist) { const ang = t * 2.2 + j * 0.55; m.position.set(cx + Math.cos(ang) * 0.5, y, Math.sin(ang) * 0.5 - 0.4); m.rotation.y = -ang; }
       });
     };
 
     // ───────── what the rooms name ─────────
     const trailM = plain(0xc8f0ff, { emissive: 0x80d8ff, emissiveIntensity: 1.1 }), tailM = basic(0xa8d8ff, { transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending }), twinkles = [];
-    const planetMat = (P) => { const cv = canvasOf(64, 64), g = cv.getContext('2d'); for (let y = 0; y < 64; y++) { g.fillStyle = hex(P.bands[Math.floor(y / 64 * 8 + Math.sin(y * 0.45) * 0.7 + 8) % P.bands.length]); g.fillRect(0, y, 64, 1); } for (let k = 0; k < (P.craters ? 70 : 30); k++) { g.fillStyle = k % 2 ? 'rgba(0,0,20,0.28)' : 'rgba(255,255,255,0.18)'; if (P.craters) { g.beginPath(); g.arc(r() * 64, r() * 64, 1 + r() * 2.5, 0, 6.3); g.fill(); } else g.fillRect(r() * 64, r() * 64, 3 + r() * 9, 1); } return keep(plain(0xffffff, { map: textureOf(cv), roughness: 0.85, ...(P.glow ? { emissive: 0x802040, emissiveIntensity: 0.5 } : {}) })); };
+    const planetMat = (P) => { const cv = canvasOf(64, 64), g = cv.getContext('2d'); for (let y = 0; y < 64; y++) { g.fillStyle = hex(P.bands[Math.floor(y / 64 * 8 + Math.sin(y * 0.45) * 0.7 + 8) % P.bands.length]); g.fillRect(0, y, 64, 1); } for (let k = 0; k < (P.craters ? 70 : 30); k++) { g.fillStyle = k % 2 ? 'rgba(0,0,20,0.28)' : 'rgba(255,255,255,0.18)'; if (P.craters) { g.beginPath(); g.arc(r() * 64, r() * 64, 1 + r() * 2.5, 0, 6.3); g.fill(); } else g.fillRect(r() * 64, r() * 64, 3 + r() * 9, 1); } const sh = g.createLinearGradient(0, 0, 0, 64); sh.addColorStop(0, 'rgba(255,255,255,0.22)'); sh.addColorStop(0.3, 'rgba(0,0,30,0)'); sh.addColorStop(0.62, 'rgba(0,0,30,0.5)'); sh.addColorStop(1, 'rgba(0,0,30,0.92)'); g.fillStyle = sh; g.fillRect(0, 0, 64, 64); return keep(plain(0xffffff, { map: textureOf(cv), roughness: 0.85, ...(P.glow ? { emissive: 0x802040, emissiveIntensity: 0.5 } : {}) })); };
     for (const f of feats) {
       if (f.kind === 'tree') { const x = f.x + 0.5, z = R(-1.2, -0.85); if (f.sort === 1) coralTree(x, f.y, z, f.size); else spire(x, f.y, z, f.size * 0.8); }
       else if (f.kind === 'bridge' && f.star) {                 // a trail of stars: a ribbon of light, stars strewn along it, long pale tails behind
@@ -107,13 +107,13 @@ export const SPACE4 = {
           const x = f.x + k + 0.5; B(trailM, 1.02, 0.1, 1.5, x, h - 0.05, 0);
           for (let j = 0; j < 2; j++) add(gemMats[pickOf(['gold', 'ice', 'pink', 'cyan'])], new THREE.OctahedronGeometry(R(0.07, 0.16)), x + R(-0.5, 0.5), h + R(-0.5, 0.9), R(-1.3, 1.3));
           if (k % 3 === 0) { const len = R(2.5, 6), m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.07), tailM); m.position.set(x - len / 2, h + R(-0.3, 1.2) - len * 0.12, R(-2.4, -1.2)); m.rotation.z = 0.25; group.add(m); }
-          if (k % 4 === 1) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.26), basic(0xffffff)); m.position.set(x, h + R(0.9, 2), R(-1.6, -0.6)); group.add(m); twinkles.push([m, r() * 6.28, R(1.5, 3.5)]); }
+          if (k % 4 === 1) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.26), basic(0xffffff, { depthWrite: true })); m.position.set(x, h + R(0.9, 2), R(-1.6, -0.6)); group.add(m); twinkles.push([m, r() * 6.28, R(1.5, 3.5)]); }
         });
       } else if (f.kind === 'stone') { const x = f.x + 0.5, c = GLOW[f.x % GLOW.length]; add(gemMats[c], new THREE.OctahedronGeometry(1).scale(0.34, f.tall * 0.42, 0.34), x, f.y + f.tall * 0.6 + 0.5, -0.9); blob(pickOf(rockM), 0.6, 0.3, 0.5, x, f.y + 0.1, -0.9, 0); }
       else if (f.kind === 'fountain') {                      // a well of star water in a ring of rock
         const cx = (f.x + f.x1 + 1) / 2; add(water, new THREE.CylinderGeometry(1.4, 1.4, 0.24, 16).scale(1, 1, 0.6), cx, f.y + 0.12, -0.05);
         for (let k = 0; k < 12; k++) { const a = k / 12 * 6.28; blob(pickOf(rockM), 0.32, 0.26, 0.3, cx + Math.cos(a) * 1.55, f.y + 0.1, -0.05 + Math.sin(a) * 0.95, 0); }
-        for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), basic(0xd0f8ff)); m.position.set(cx + R(-1, 1), f.y + R(0.6, 2.2), R(-0.6, 0.4)); group.add(m); twinkles.push([m, r() * 6.28, R(1.5, 3)]); }
+        for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), basic(0xd0f8ff, { depthWrite: true })); m.position.set(cx + R(-1, 1), f.y + R(0.6, 2.2), R(-0.6, 0.4)); group.add(m); twinkles.push([m, r() * 6.28, R(1.5, 3)]); }
       } else if (f.kind === 'lamp') hang(f);
       else if (f.kind === 'cloudhop') { for (let k = 0; k < (f.x1 - f.x) / 2.5; k++) { const x = R(f.x, f.x1), y = f.y - R(4, 13), s = R(0.5, 1.6); for (let j = 0; j < 3; j++) blob(pickOf(rockM), s * R(0.5, 1), s * R(0.4, 0.8), s * R(0.4, 0.8), x + R(-1, 1) * s, y + R(-0.5, 0.5) * s, R(-2.4, -0.4), 0); } }      // small rocks adrift below
       else if (f.kind === 'skyfall') {                       // a long drift down: dust of stars in the fall, loose rock where it lands
@@ -123,6 +123,7 @@ export const SPACE4 = {
       else if (f.kind === 'planet') {
         const P = PLANETS[f.sort], cx = (f.x + f.x1 + 1) / 2, Rr = f.R + 0.12;
         add(planetMat(P), new THREE.SphereGeometry(Rr, 36, 24).scale(1, 1, 0.5), cx, f.base, 0);
+        { const air = new THREE.Mesh(new THREE.CircleGeometry(Rr * 1.09, 48), basic(P.bands[1], { transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending })); air.position.set(cx, f.base, -Rr * 0.5 - 0.3); group.add(air); }
         if (P.ring) for (const [rad, tube, op] of [[Rr * 1.45, 0.5, 0.6], [Rr * 1.72, 0.3, 0.4]]) { const m = new THREE.Mesh(new THREE.TorusGeometry(rad, tube, 4, 60).scale(1, 1, 0.06), basic(P.ring, { transparent: true, opacity: op })); m.position.set(cx, f.base, -2.5); m.rotation.x = 1.2; m.rotation.y = 0.18; group.add(m); }
         const moon = new THREE.Mesh(new THREE.SphereGeometry(R(0.7, 1.2), 12, 9), basic(0xd8d4f0, { depthWrite: true })); group.add(moon); const ph = r() * 6.28, sp = R(0.12, 0.25);
         onFrame((t) => { const a = t * sp + ph; moon.position.set(cx + Math.cos(a) * Rr * 1.7, f.base + Rr * 0.7 + Math.sin(a) * 2, -5 - Math.sin(a) * 2); });

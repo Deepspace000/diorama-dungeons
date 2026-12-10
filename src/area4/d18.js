@@ -52,7 +52,7 @@ export default {
     water: 'aqua', waterTint: 0x40c0c8,
     area4: {
       biome: 'desert', far: 'mesa', clouds: 0.25, glowSet: ['amber', 'pink', 'gold', 'violet', 'cyan'],
-      sky: [0x2a6ac8, 0x8ac0e8, 0xffe4b0], sun: 0xfff0c0, wash: 36, haze: [0xf0c8a8, 0xe0a078, 0xc87850, 0xa85a3a], gulf: 0xff9a5a,
+      sky: [0x2a6ac8, 0x8ac0e8, 0xffe4b0], sun: 0xfff0c0, wash: 36, back: [0.62, 0.5, 0.66], haze: [0xf0c8a8, 0xe0a078, 0xc87850, 0xa85a3a], gulf: 0xff9a5a,
       underLeaves: [0x0f3a3a, 0x146a5a, 0x1f9a7a, 0x38d0a0, 0x90ffd8],
     },
     mist: { color: 0xfff0d8, opacity: 0.03 }, motes: [0xfff0c0, 0xffe0a0, 0xffffff],

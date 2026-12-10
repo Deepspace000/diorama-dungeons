@@ -59,7 +59,7 @@ export default {
     statues: 0, dress: { pillars: 0, banners: 0, cloth: [0x2a7a4a], trim: 0xd8f0a0, lamps: 0, lampColors: ['lemon'], ledge: 'stone' },
     water: 'aqua', waterTint: 0x3ab0c8,
     area4: {
-      sky: [0x2f7fd0, 0x86c8ee, 0xf2f6d0], sun: 0xfff0c0, wash: 36, haze: [0xbcdcc8, 0x8cc0a0, 0x5e9e7a, 0x356f4c], gulf: 0x6ad0c0,
+      sky: [0x2f7fd0, 0x86c8ee, 0xf2f6d0], sun: 0xfff0c0, wash: 36, back: [0.6, 0.68, 0.86], haze: [0xbcdcc8, 0x8cc0a0, 0x5e9e7a, 0x356f4c], gulf: 0x6ad0c0,
       leaves: [0x1f5a34, 0x2f7a3a, 0x4a9a44, 0x78c058, 0xa8dc70], turning: [0xe0a040, 0xd8703a], turn: 0.015, bark: 0x6a4a30, blossom: [0xfff4f8, 0xffb0d0, 0xffe070, 0xb8a0ff],
     },
     mist: { color: 0xe8fff0, opacity: 0.04 }, motes: [0xfff0a0, 0xd8ffb0, 0xffffff],

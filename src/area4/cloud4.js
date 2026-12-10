@@ -41,7 +41,8 @@ export const CLOUD4 = {
       for (let k = 0; k < 2; k++) blob(pickOf(set), R(0.4, 0.7), R(0.24, 0.42), R(0.3, 0.5), x + r(), y - 0.12, 1.42 + R(-0.1, 0.12), 1);
       blob(pickOf(set), R(0.4, 0.75), R(0.3, 0.6), R(0.3, 0.5), x + r(), y - 0.05, -1.42 + R(-0.15, 0.1), 1);
       let t = 0; while (t < 3 && G.get(x, y - 1 - t) === '#') t++;      // how thick the cloud is here: its belly is heaped too
-      blob(pickOf(set), R(0.55, 0.95), R(0.35, 0.6), R(0.7, 1.3), x + r(), y - t - 0.15, R(-0.6, 0.6), 1); if (r() < 0.4) blob(pickOf(set), R(0.4, 0.7), R(0.3, 0.5), R(0.5, 0.9), x + r(), y - t - 0.6, R(-0.5, 0.5), 0);
+      const under = inStorm(x) ? set : shade;               // a belly in shadow, so the cloud has a top and a bottom
+      blob(pickOf(under), R(0.55, 0.95), R(0.35, 0.6), R(0.7, 1.3), x + r(), y - t - 0.15, R(-0.6, 0.6), 1); if (r() < 0.4) blob(pickOf(under), R(0.4, 0.7), R(0.3, 0.5), R(0.5, 0.9), x + r(), y - t - 0.6, R(-0.5, 0.5), 0);
       if (!inStorm(x)) {
         if (r() < 0.16) { const hgt = R(0.2, 0.45), z = r() < 0.5 ? R(1.0, 1.3) : R(-1.3, -0.8); B(puff[2], px(0.8), hgt, px(0.8), x + 0.5, y + hgt / 2, z); add(gemMats[pickOf(['gold', 'pink', 'lemon'])], new THREE.OctahedronGeometry(0.09), x + 0.5, y + hgt + 0.08, z); }      // a star flower
         if (r() < 0.05) add(gemMats[pickOf(GLOW)], new THREE.OctahedronGeometry(1).scale(0.14, 0.34, 0.14), x + r(), y + 0.3, R(-1.3, -0.9));
@@ -79,12 +80,12 @@ export const CLOUD4 = {
       onFrame((t) => { m.position.y = -((t * 11) % band); });
     };
     const lightningOver = (x0, x1, y0, y1, n) => {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xfffbe0, depthWrite: false }), glow = new THREE.MeshBasicMaterial({ color: 0x9a90ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      const mat = new THREE.MeshBasicMaterial({ color: 0xfffbe0 }), glow = new THREE.MeshBasicMaterial({ color: 0x9a90ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
       const sheet = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 30, y1 - y0 + 24), glow); sheet.position.set((x0 + x1) / 2, (y0 + y1) / 2, -3.4); group.add(sheet);
       const bolts = [];
       for (let b = 0; b < n; b++) {
-        const g = new THREE.Group(); let x = R(x0 + 2, x1 - 2), y = y1 + 1; const z = R(-1.7, -1.3);
-        while (y > y0 + R(0, 3)) { const nx = x + (r() < 0.5 ? -1 : 1) * R(0.5, 2.1), ny = y - R(0.5, 1.5), len = Math.hypot(nx - x, ny - y), m = new THREE.Mesh(new THREE.BoxGeometry(0.17, len + 0.1, 0.05), mat); m.position.set((x + nx) / 2, (y + ny) / 2, z); m.rotation.z = Math.atan2(ny - y, nx - x) - Math.PI / 2; g.add(m); if (r() < 0.25) { const fx = nx + R(-1.6, 1.6), fy = ny - R(0.6, 1.4), f = new THREE.Mesh(new THREE.BoxGeometry(0.07, Math.hypot(fx - nx, fy - ny), 0.05), mat); f.position.set((nx + fx) / 2, (ny + fy) / 2, z); f.rotation.z = Math.atan2(fy - ny, fx - nx) - Math.PI / 2; g.add(f); } x = nx; y = ny; }
+        const g = new THREE.Group(); let x = R(x0 + 2, x1 - 2), y = y1 + 1; const z = R(-1.15, -0.95);
+        while (y > y0 + R(0, 3)) { const nx = x + (r() < 0.5 ? -1 : 1) * R(0.5, 2.1), ny = y - R(0.5, 1.5), len = Math.hypot(nx - x, ny - y), m = new THREE.Mesh(new THREE.BoxGeometry(0.12, len + 0.1, 0.05), mat); m.position.set((x + nx) / 2, (y + ny) / 2, z); m.rotation.z = Math.atan2(ny - y, nx - x) - Math.PI / 2; g.add(m); if (r() < 0.25) { const fx = nx + R(-1.6, 1.6), fy = ny - R(0.6, 1.4), f = new THREE.Mesh(new THREE.BoxGeometry(0.07, Math.hypot(fx - nx, fy - ny), 0.05), mat); f.position.set((nx + fx) / 2, (ny + fy) / 2, z); f.rotation.z = Math.atan2(fy - ny, fx - nx) - Math.PI / 2; g.add(f); } x = nx; y = ny; }
         g.visible = false; group.add(g); bolts.push([g, R(0, 1), R(0.11, 0.2)]);
       }
       onFrame((t) => { let lit = 0; for (const [g, ph, sp] of bolts) { const f = (t * sp + ph) % 1; g.visible = !!globalThis.__bolts || f < 0.035 || (f > 0.06 && f < 0.085); if (g.visible) lit = 1; else if (f < 0.2) lit = Math.max(lit, 0.25 * (1 - f / 0.2)); } glow.opacity = globalThis.__bolts ? 0.05 : lit * 0.22; });

@@ -6,7 +6,7 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 ## PAUSED 10 December 2026: where the work stands, and the plan
 
-Paused at the user's request, picked up again the same day for step 1 and a speed pass. Everything below is on `main` and pushed. The last release is 0.0.35 (10 December 2026). 0.0.34 holds everything in this section; 0.0.35 followed within the hour with two things the release check of 0.0.34 turned up (see the end of the speed pass below). All checks pass (`npm test`).
+Paused at the user's request, picked up again the same day for step 1 and a speed pass. Everything below is on `main` and pushed. The last release is 0.0.36 (10 December 2026): the Guide, the new creature art and area four, the Far Wilds (see the sections below). Before it, 0.0.35 (10 December 2026). 0.0.34 holds everything in this section; 0.0.35 followed within the hour with two things the release check of 0.0.34 turned up (see the end of the speed pass below). All checks pass (`npm test`).
 
 ### Done since 0.0.33, released in 0.0.34
 - Newcomers come stronger at level 1 (`NEWCOMER_KIT`), and at higher levels only once a dungeon beyond the bridge is won (see the section below).
@@ -53,7 +53,7 @@ Left alone on purpose, worth a look one day: the blow's held breath is counted d
 6. Town levels, the counting house and the university with spells: on the branch `work/town-levels`, brought up to 0.0.29 but not to today's `main` (shop levels, tiredness and building time have all touched the same files since). Its own plan is at the top of `NEXT.md` on that branch.
 7. Smaller things said in passing: the level list in a shop can be cut off at the edge of the window when the card has been dragged there; the user sometimes needs several clicks to buy in a shop (no fault found; the wider buttons of 0.0.33 may have cured it: ask); the Kit page has no way yet to go to the next adventurer (asked for with town levels).
 
-## The Guide (built 10 December 2026, on main, NOT yet released: it needs a news.js entry and a version)
+## The Guide (built 10 December 2026, released in 0.0.36)
 
 A "Guide" button left of Menu on the town page opens a parchment card in the top right corner: the game's own wiki,
 18 topics and about 80 pages (Back, More, the mouse wheel, Contents). It can be dragged by its paper, cannot leave
@@ -88,7 +88,7 @@ closes the card under it first, then the Guide). The user asked for it to be "fu
   decorations have no pictures of their own (they borrow a shopkeeper, a flower or a coloured gem); the herbatorium's
   own shop text still says "draughts heal 22 / 32" (`UPGRADES.herbs[].gives`), from before draughts healed a share.
 
-## Built 10 December 2026, after the Guide (on main, NOT released): new enemy art, the creature note, weapons in hand, the orders mark, the belt
+## Built 10 December 2026, after the Guide (released in 0.0.36): new enemy art, the creature note, weapons in hand, the orders mark, the belt
 
 **Enemy art.** Every creature and boss (28 sheets) and the chest are now painted by `tools/creature-art.js` with the small
 painter in `tools/paint.js`: smooth shapes shaded in five tones from the top left, coloured outlines, twice as fine as
@@ -119,7 +119,7 @@ the secret is opened, and so on. The report card always has the row: a mark and 
 **The stout belt.** The first thing on the innkeeper's shelf from day one: 100 gold, +1 attack and +6 health, which is
 1 more power; one for each adventurer (`BELT` in `src/sim/gear.js`, `hero.belt`).
 
-## AREA 4 progress, 10 December 2026 (on main, NOT released): dungeon 17, The Tangled Wood, is built
+## AREA 4, 10 December 2026 (released in 0.0.36): all four dungeons are built
 
 Read `src/area4/README.md` first. It says how an outdoor dungeon is put together.
 
@@ -130,7 +130,8 @@ Read `src/area4/README.md` first. It says how an outdoor dungeon is put together
 - Built: dungeon 19, The Cloud Fields (`d19.js`, `cloud4.js`): floating land, rainbow bridges, leaps between small clouds, whirlwinds that lift, long safe falls onto deep cloud, storm floors with rain and lightning; cloud sprite, sky ray, spark, hail giant, boss The Thunder Roc (calls two sparks).
 - Built: dungeon 20, The Star Road (`d20.js`, `space4.js`): asteroids, star trails, small planets to climb over, black holes that carry up or down, long drifts; moon mite, star jelly, void eye, drone, boss The Warden of the Ship. Floors 6 and 7 are inside the star ship: area three's rooms in a theme of their own (`ship`, a floor's own `theme`).
 - All four dungeons of area 4 are built (10 December 2026). Left: a fourth island in the town; lines for the new creatures; sounds for thunder, wind and black holes.
-- Still to do for area 4: dungeon 20 (space), with rooms, creatures, mini bosses, a boss and
+- A critic looked at the levels and the creatures before the release (two reviewers, pictures only). Done from it: a vulture of its own (it was an owl in other colours), a drone with a round head and one red slit (it was the Warden in grey), ice spikes on the hail giant, a darker scorpion, a bigger cobra hood, a paler moon mite; the wall behind the path is darker and cooler in the wood and the desert (`area4.back`); planets are shaded and have a rim of air; black holes are bigger; stars, lightning and the black holes' rings are written to depth so the blur leaves them sharp (anything with `depthWrite: false` is blurred as if far away); warmer lamps in the star ship. Not done from it: the Scorpion Queen's frames barely differ, the four golems still share one body, the wood's soil is one flat brown.
+- OLD NOTE, kept for the record. Still to do for area 4 was: dungeon 20 (space), with rooms, creatures, mini bosses, a boss and
   a look of its own; new hazards (lightning, tornadoes, black holes); a fourth island in the town; lines for the new
   creatures in barks2.js; the critic has not scored the new creatures or the wood; power and pay were set by eye
   (power 34 to 54, tough 6.6); not tried on the laptop or iPad (floors are half as big again as area three's).
