@@ -1,4 +1,4 @@
-// Block pictures for dungeon 20, The Star Road: dark violet rock of the asteroids with pale dust on top (star_*),
+// Block pictures for dungeon 20, The Star Reaches: dark violet rock of the asteroids with pale dust on top (star_*),
 // and the steel plates of the star ship, with small lights in them (hull_*).
 module.exports = function (A) {
   const { hex, makeSurface, MOTIFS } = A, P = (list) => list.map(hex);

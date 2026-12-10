@@ -54,7 +54,7 @@ export const CREATURES = {
   starjelly: ['Star jelly', 'Floats in the dark and stings with its arms.'],
   voideye: ['Void eye', 'Closes and fades out, when nothing can hit it, then opens bright and strikes.'],
   drone: ['Drone', 'A guard of the star ship, made of steel. It stands still, then walks up and pounds the floor.'],
-  bossWarden: ['The Warden of the Ship', 'Boss of the Star Road. A giant of steel with a sword; slams the floor with both fists.'],
+  bossWarden: ['The Warden of the Ship', 'Boss of the Star Reaches. A giant of steel with a sword; slams the floor with both fists.'],
   bossStag: ['The Stag of the Old Wood', 'Boss of the Tangled Wood. Charges with its antlers down; calls two wolves at half health.'],
 };
 const MARK = {        // colours on the maps

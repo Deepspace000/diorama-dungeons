@@ -325,7 +325,7 @@ export const CLOUD = {
   },
 };
 
-// ───────── the Star Road ─────────
+// ───────── the Star Reaches ─────────
 // Floating land again (see the Cloud Fields): asteroids to walk and leap along, trails of stars to cross on, small planets
 // to climb over, and black holes that carry whoever steps in to another height (`lift`, as the whirlwind does).
 export const SPACE = {

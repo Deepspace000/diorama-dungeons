@@ -101,7 +101,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   const space = (x, y) => x >= 0 && x < W && y >= 0 && y < H && G.get(x, y) !== '#';     // a room, a step, a ladder, the secret wall
   // area four is outdoors: above the land there is sky, and nothing stands behind a block that is open to it (src/area4/props4.js draws what is seen there)
   // Floating land (a theme's area4.floating: n): under anything open only the top n blocks of rock are there at all, so paths
-  // are slabs hanging in the sky with sky under them too (the Cloud Fields, the Star Road). A roof over a room is one block thick.
+  // are slabs hanging in the sky with sky under them too (the Cloud Fields, the Star Reaches). A roof over a room is one block thick.
   const FLOAT = (T.area4 && T.area4.floating) || 0, isOpen = (x, y) => x >= 0 && x < W && y >= 0 && y < H && G.get(x, y) !== '#';
   const voids = FLOAT ? (level.feats || []).filter((f) => f.kind === 'void') : [];       // open sky right down: the bottom of such a gap is not drawn
   const nearOpen = (x, y) => { if (voids.some((f) => x >= f.x && x <= f.x1 && y < f.y && y >= f.y - FLOAT)) return false; for (let k = 1; k <= FLOAT; k++) if (isOpen(x, y + k)) return true; return isOpen(x, y - 1); };

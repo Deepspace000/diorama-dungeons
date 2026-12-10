@@ -768,7 +768,7 @@ function skyFolk() {
   sheet('bossRoc', 224, 124, 112, 56, 3, fly, roc, { hang: A([0]), fly: A([1, 2, 3, 4, 5, 2], 9) });
 }
 
-// ═════════ area four, the Star Road: moon mites, star jellies, void eyes, the ship's drones, and the Warden ═════════
+// ═════════ area four, the Star Reaches: moon mites, star jellies, void eyes, the ship's drones, and the Warden ═════════
 const S_MITE = { R: ramp(['#1e1840', '#443a86', '#7468c0', '#a8a0ec', '#e6e2ff'], { spec: '#ffffff', gloss: 0.95 }), dark: ramp(['#0c0a1c', '#1c183a', '#342e5e', '#504a86']), gem: glowing(['#1890a8', '#40e8ff', '#d0ffff'], 1), eye: glowing(['#c02060', '#ff50a0', '#ffd0e8'], 1) };
 function moonmite(g, p, L = S_MITE) {
   const R = L.R, bob = p.bob || 0, cr = p.crouch || 0, ang = p.snarl ? 1 : 0, by = -5.4 + bob + cr * 1.1, ph = p.step != null ? p.step : p.run != null ? p.run : null, fast = p.run != null ? 1.5 : 1;

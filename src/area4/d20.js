@@ -1,4 +1,4 @@
-// Dungeon 20, the last of area four: The Star Road. Asteroids hanging in the dark, trails of stars to walk along,
+// Dungeon 20, the last of area four: The Star Reaches. Asteroids hanging in the dark, trails of stars to walk along,
 // small planets to climb over, black holes that carry you up or down, and at the end a great star ship: its last two
 // floors are a maze of halls inside the ship (rooms of area three, in a theme of their own, `ship`).
 // Outside, the scenery is drawn by space4.js and the land floats (`floating`, world.js), as in the Cloud Fields.
@@ -43,9 +43,9 @@ const FLOORS = [
 
 export default {
   dungeon: {
-    id: 20, area: 4, level: 9, name: 'The Star Road', dangers: ['fall', 'trap', 'dark'], goldStack: 580, walk: 70, par: 4600, clearXp: 380, power: [52, 78], pop: 10600, armour: 8, tough: 8.8, theme: 'space',
+    id: 20, area: 4, level: 9, name: 'The Star Reaches', dangers: ['fall', 'trap', 'dark'], goldStack: 580, walk: 70, par: 4600, clearXp: 380, power: [52, 78], pop: 10600, armour: 8, tough: 8.8, theme: 'space',
     sprites: ['moonmite', 'starjelly', 'voideye', 'drone', 'bossWarden'],
-    blurb: 'A road through the stars. The adventurer walks along asteroids and leaps between them, crosses trails of stars, climbs over small planets, and steps into black holes that carry them up or down. The road ends at a great star ship, and the last two floors are a maze of halls inside it. The Warden of the ship waits on its bridge.',
+    blurb: 'The far reaches of space, among the stars. The adventurer walks along asteroids and leaps between them, crosses trails of stars, climbs over small planets, and steps into black holes that carry them up or down. At the end is a great star ship, and the last two floors are a maze of halls inside it. The Warden of the ship waits on its bridge.',
     build: () => FLOORS.map((F, i) => {
       const creatures = cycle(F.ship ? IN : OUT, F.creatures, i * 3);
       if (F.mini) creatures[Math.floor(creatures.length * 0.6)] = F.mini;

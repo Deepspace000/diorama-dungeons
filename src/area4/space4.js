@@ -1,4 +1,4 @@
-// The land of dungeon 20, the Star Road: asteroids hanging in the dark, trails of stars to walk along, small planets
+// The land of dungeon 20, the Star Reaches: asteroids hanging in the dark, trails of stars to walk along, small planets
 // to climb over, and black holes. Behind it all: stars, clouds of coloured gas, far planets, and (on the last floor
 // outside) the star ship itself. props4.js calls `lights` and `dress` (see desert4.js); the land floats (world.js).
 const PLANETS = [
