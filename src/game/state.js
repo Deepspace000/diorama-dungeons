@@ -228,6 +228,7 @@ export class Game {
   constructor(save, now) {
     const s = save && save.version === 2 ? save : Game.fromOldSave(save);
     Object.assign(this, { gold: 0, gems: 0, fame: 0, materials: {}, heroes: [], runs: [], clears: {}, built: { tavern: true }, nextId: 1, away: [], settings: { nudges: true, notify: null, muted: false }, lastSeen: now, hard: {}, found: [], quests: { active: [], done: {}, wait: {} }, goats: freshGoats(), pop: {}, caught: {}, villagers: {}, defs: {}, decor: {}, houses: 0, folk: null, pets: [], nextPet: 1 }, s); this.goats = allGoats(this.goats);
+    for (const [id, p] of Object.entries(this.pop || {})) { const max = (DUNGEONS[id] || {}).pop; if (p && max && p.n > max) p.n = max; }      // a dungeon that holds fewer monsters than it used to
     this.sims = new Map();                   // run id → the worked-out run so far (not saved)
     for (const h of this.heroes) Game.fit(h, now);
     this.folk = fitFolk(this.folk);      // older saves have no dungeon folk
