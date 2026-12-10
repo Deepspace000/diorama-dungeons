@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "art": "node tools/make-art.js",
+    "art": "node tools/make-art.js && node tools/creature-art.js",
     "serve": "node tools/serve.js",
     "test": "node tools/sim-test.mjs && node tools/game-test.mjs && node tools/area3-test.mjs && node tools/guide-text.mjs --check && node tools/guide-data.mjs --check",
     "site": "node tools/make-editor.mjs && node tools/make-site.js",

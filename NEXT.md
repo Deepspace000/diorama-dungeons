@@ -88,6 +88,37 @@ closes the card under it first, then the Guide). The user asked for it to be "fu
   decorations have no pictures of their own (they borrow a shopkeeper, a flower or a coloured gem); the herbatorium's
   own shop text still says "draughts heal 22 / 32" (`UPGRADES.herbs[].gives`), from before draughts healed a share.
 
+## Built 10 December 2026, after the Guide (on main, NOT released): new enemy art, the creature note, weapons in hand, the orders mark, the belt
+
+**Enemy art.** Every creature and boss (28 sheets) and the chest are now painted by `tools/creature-art.js` with the small
+painter in `tools/paint.js`: smooth shapes shaded in five tones from the top left, coloured outlines, twice as fine as
+before (`pxPerUnit: 32`; the adventurers and the folk are still 16). `npm run art` runs `make-art.js` and THEN
+`creature-art.js`, so the new sheets win; the old drawings of the same creatures are still in `make-art.js` and
+`tools/area3-art/` and are simply overwritten (they can be cut out one day). `node tools/creature-art.js slime bossBat`
+writes only those sheets. A boss is its creature drawn large through `pen(f, ox, oy, k)` with a crown or more detail
+where `g.k > 1.5`; the golem and the four lords are one posable figure, `titan(g, pose, LOOKS[id])`. Animation NAMES are
+what `src/view.js` asks for and must stay; frame counts and sizes are free (the sheet's `anchorX` / `baseline` say where
+the creature stands). Anything that draws a sheet in 2D must allow for `pxPerUnit` (the Guide's `paint` and the atlas do).
+The mimic's first frame is the chest's own drawing, so nothing gives it away.
+
+**The creature note.** Pointing at a creature in a dungeon (`creatureTip()` in `src/dungeon.js`, drawn by
+`creatureNote` in `src/hud.js`) shows its name, health, what it is weak to, what glances off, whether the adventurer
+knows it, and whether the right weapon is in hand, in the pack, or not carried. On a tablet a tap on a creature holds the
+note for 3.5 seconds. A mimic that has not woken has no note.
+
+**Weapons in hand.** Each adventurer look has two more sheets, `hero<look>_bash` and `_stab` (a club, a spear), made in
+`makeHero`; `dress()` in `src/view.js` swaps the sheet on the `'equip'` event. Changing weapon is always spoken
+(`weaponWords` in `src/sim/run.js` waits for a quiet moment so that it talks over nobody). They still change only for a
+creature they KNOW (or after a blow glances off): that is the learning system, left as it was.
+
+**Sticking to orders.** `run.orders = { given, kept }`. Every click of the god hand on a creature, a trap, a thing to
+look at, a secret, a potion, a weapon or "retreat" is an order; it is kept when the creature dies, the thing is reached,
+the secret is opened, and so on. The report card always has the row: a mark and "16 of 20 done", or "no orders given"
+(which weighs nothing).
+
+**The stout belt.** The first thing on the innkeeper's shelf from day one: 100 gold, +1 attack and +6 health, which is
+1 more power; one for each adventurer (`BELT` in `src/sim/gear.js`, `hero.belt`).
+
 ## NEXT BIG JOB, asked for on 10 December 2026: AREA 4, four outdoor dungeons (not started)
 
 The user's brief, in their words: "4 more beautiful stunning dungeons in an area 4. This time they are going to be

@@ -96,7 +96,7 @@ check('low morale weakens, high morale helps', heroPower({ ...kitted, mood: -0.2
 // ── the shop ──
 g = new Game(null, T0); const pim = g.addHero('Pim'); g.gold = 1000;
 const price = (id) => shopList(pim, g.gold, g.built).find((i) => i.id === id);
-{ const can = shopList(pim, 99999, { tavern: true }).filter((i) => i.ok).map((i) => i.id).sort().join(); check('with no shops built, the innkeeper has only draughts and a satchel', can === 'draught,pack,potion' && /blacksmith/.test(price('kit:atk').why) && /armourer/.test(price('kit:hp').why) && !g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'weapon:club'], T0), can); }
+{ const can = shopList(pim, 99999, { tavern: true }).filter((i) => i.ok).map((i) => i.id).sort().join(); check('with no shops built, the innkeeper has only a belt, draughts and a satchel', can === 'belt,draught,pack,potion' && /blacksmith/.test(price('kit:atk').why) && /armourer/.test(price('kit:hp').why) && !g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'weapon:club'], T0), can); }
 g.built.smith = g.built.armourer = g.built.trader = true;
 check('kit can be bought up to the cap for their level', g.act('buy', [pim.id, 'kit:atk'], T0) && g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'kit:atk'], T0) && pim.kit.atk === 2 && /level 2/.test(price('kit:atk').why), price('kit:atk').why);
 check('buying costs gold', g.gold === 1000 - KIT.atk.costs[0] - KIT.atk.costs[1], `gold ${g.gold}`);

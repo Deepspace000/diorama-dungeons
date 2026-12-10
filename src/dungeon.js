@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { getLevel } from './levels.js';
 import { webDesk } from './webdesk.js';
 import { DungeonRun, TICK, MOBS, heroStats, secretsOf, ratedOf, HARD } from './sim/run.js';
-import { CREATURE, CAST, KNOW_AT } from './sim/gear.js';
+import { CREATURE, CAST, KNOW_AT, WEAPONS } from './sim/gear.js';
 import { moraleChange, LOOKS, runOptions, againWhy, popOf } from './game/state.js';
 import { conduct } from './game/conduct.js';
 import { useWords } from './game/script.js';
@@ -331,6 +331,24 @@ function overThing(cx, cy) {
   return run.mobs.some((m) => !m.dead && Math.hypot(m.x - x, (m.span ? m.y + m.r * 0.7 : m.y) - y) < m.r + 0.7) || run.traps.some((q) => !q.spent && x > q.x0 - 0.7 && x < q.x1 + 1.7 && Math.abs(q.y - y) < 1.6)
     || [0, 1, -1].some((dy) => run.grid.ladder(gx, gy + dy)) || run.floor.stops.some((s) => s.standAt && Math.abs(s.standAt[0] + 0.5 - x) < 1.6 && Math.abs(s.standAt[1] - y) < 2);
 }
+// The creature the pointer is on, for the note of what hurts it and what glances off. (A mimic that has not stirred is still a chest.)
+// A finger has no hovering, so a tap on a creature holds its note up for a few seconds.
+let pointerOnHud = false, tipHold = null;
+function mobUnder(cx, cy) {
+  const [x, y] = worldAt(cx, cy); let m = null, md = Infinity;
+  for (const q of run.mobs) { if (q.dead || (q.mind === 'mimic' && !q.awake)) continue; const d = Math.hypot(q.x - x, (q.span ? q.y + q.r * 0.7 : q.y) - y); if (d < q.r + 0.6 && d < md) { md = d; m = q; } }
+  return m;
+}
+function creatureTip() {
+  if (!run || mode !== 'run' || run.ending) return null;
+  let m = null;
+  if (tipHold && performance.now() < tipHold.until) m = run.mobs.find((q) => q.id === tipHold.id && !q.dead) || null;
+  else if (!touch.on && !pointerOnHud && !holding) m = mobUnder(pointerAt.x, pointerAt.y);
+  if (!m) return null;
+  const d = MOBS[m.kind], h = run.hero, boss = d.rank === 'boss', called = CREATURE[m.kind] || (d.like && CREATURE[d.like] ? m.kind + 's' : m.kind + 's'), name = boss ? called : called.replace(/s$/, '');
+  return { name: name[0].toUpperCase() + name.slice(1), weak: d.weak || null, resist: d.resist || null, x: m.x, y: m.y + (m.span ? m.r : 0.1), r: m.r, heroX: h.x, hp: Math.max(0, Math.ceil(m.hp)), hpMax: Math.ceil(m.hpMax || m.hp),
+    known: run.knowsOf(m.kind), who: h.name || 'The adventurer', has: !!d.weak && h.weapons.some((w) => WEAPONS[w].blow === d.weak), wields: h.weapon };
+}
 // Where in the dungeon the pointer is: on the plane the adventurers walk in.
 function worldAt(cx, cy) {
   v3.set(cx / window.innerWidth * 2 - 1, -(cy / window.innerHeight) * 2 + 1, 0.5).unproject(camera); v3.sub(camera.position).normalize();
@@ -349,7 +367,7 @@ window.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'touch') { mouse.x = e.clientX / window.innerWidth * 2 - 1; mouse.y = e.clientY / window.innerHeight * 2 - 1; }
   if (pull && hud.report) { const R = hud.report, d = (e.clientY - pull.y) / hud.zoom; pull.y = e.clientY; hud.scrollReport(pull.bar && R.bar ? d * R.max / R.bar.travel : -d); }
   if (e.pointerType === 'touch') return;
-  const overButton = hud.hover(e.clientX, e.clientY); handOn = !overButton && nudges && mode === 'run' && !!run && !run.ending; handHot = handOn && overThing(e.clientX, e.clientY);
+  const overButton = hud.hover(e.clientX, e.clientY); pointerOnHud = !!overButton; handOn = !overButton && nudges && mode === 'run' && !!run && !run.ending; handHot = handOn && overThing(e.clientX, e.clientY);
   document.body.style.cursor = handOn ? handNow() : overButton || overSecretWall(e.clientX, e.clientY) >= 0 ? 'pointer' : 'default';
 });
 function leave(how) {                                 // done with this run: its window closes, or the town opens
@@ -360,6 +378,7 @@ function leave(how) {                                 // done with this run: its
 window.addEventListener('pointerdown', (e) => {
   const finger = e.pointerType === 'touch', before = hud.armed, hit = finger ? hud.tap(e.clientX, e.clientY) : hud.click(e.clientX, e.clientY);
   if (hit) sfx('click');
+  if (finger && run && mode === 'run') { const m = hit ? null : mobUnder(e.clientX, e.clientY); tipHold = m ? { id: m.id, until: performance.now() + 3500 } : null; }
   if (mode === 'naming') { if (hit === 'setoff') nameDone(); return; }
   if (mode === 'picking') { if (hit && hit.startsWith('voice:')) picked(hit.slice(6)); return; }
   hud.armed = null;
@@ -473,7 +492,7 @@ function frame(now) {
 
   veil = Math.max(0, veil - dt * 2.2);
   hud.draw(dt, { project, running: !!run && mode !== 'naming' && mode !== 'picking', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
-    floor: run ? run.floorIndex + 1 : 1, floors: level.floors.length, rated: run && level.power ? ratedOf(level, run.hardness, run.many) : level.power, hard: run ? HARD[run.hardness].name : '', quests: run ? run.quests : [], veil, drunk: !!run && mode === 'run' && run.drunk(), mates: run ? run.mates : [], goats: run ? run.goats : [], look: lookOpen && mode === 'run' ? look : null, power: run ? run.power : 0, monsters: monstersLeft() });
+    floor: run ? run.floorIndex + 1 : 1, floors: level.floors.length, rated: run && level.power ? ratedOf(level, run.hardness, run.many) : level.power, hard: run ? HARD[run.hardness].name : '', quests: run ? run.quests : [], tip: creatureTip(), veil, drunk: !!run && mode === 'run' && run.drunk(), mates: run ? run.mates : [], goats: run ? run.goats : [], look: lookOpen && mode === 'run' ? look : null, power: run ? run.power : 0, monsters: monstersLeft() });
   if (hud.hint && hud.hint.floating && hud.hint.typed > (hud.hint.ticked || 0) + 2) { hud.hint.ticked = hud.hint.typed; sfx('talk'); }
   if (hud.bubble && hud.bubble.typed > talked + 2) { talked = hud.bubble.typed; sfx('talk'); } else if (!hud.bubble || hud.bubble.typed < talked) talked = 0;
   placeNameBox();

@@ -95,7 +95,7 @@ out.append(el('p', '', 'Health and attack are the plain figures; each dungeon mu
 const table = el('table');
 table.append(el('tr', '', '<th></th><th>Name</th><th>Health</th><th>Attack</th><th>Blows</th><th>Gives</th><th>What it does</th><th>Found in</th>'));
 for (const [kind, d] of Object.entries(MOBS)) {
-  const meta = await (await fetch(`${ASSETS}sprites/${kind}.json`)).json(), scale = meta.frameW > 40 ? 2 : 3;
+  const meta = await (await fetch(`${ASSETS}sprites/${kind}.json`)).json(), fine = 16 / (meta.pxPerUnit || 16), scale = (meta.frameW * fine > 40 ? 2 : 3) * fine;      // the creatures are drawn twice as fine as the rest
   const pic = el('div', 'pic'), cv = el('canvas'); cv.width = meta.frameW; cv.height = meta.frameH; cv.style.width = meta.frameW * scale + 'px'; cv.style.height = meta.frameH * scale + 'px';
   const img = new Image(); img.src = `${ASSETS}sprites/${kind}.png`; await img.decode(); cv.getContext('2d').drawImage(img, -(kind === 'bat' ? meta.frameW : 0), 0); pic.append(cv);       // bats are shown flying, not folded up
   const where = Object.values(DUNGEONS).filter((dd) => getLevel(dd.id).floors.some((f) => f.mobs.some((m) => m.kind === kind) || (kind === 'slimelet' && f.mobs.some((m) => m.kind === 'slime' || m.kind === 'boss')))).map((dd) => dd.name).join(', ');

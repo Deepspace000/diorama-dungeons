@@ -260,6 +260,7 @@ const PAL = {
   p: '#3c4468', P: '#566392',                               // trousers
   o: '#5e3c26', O: '#84583a',                               // boots
   w: '#9c9aa6', W: '#d6d4dc', x: '#b05a28', X: '#7a3a1c',   // blade, rust
+  '<': '#4e3220', '=': '#7a5030', '>': '#a87444',           // the wood of a club or a spear shaft
   i: '#342e3e', I: '#5a5266', y: '#ffc85a', Y: '#fff0b8', f: '#ff8a2a', // lantern
   m: '#4f8060', M: '#7fb58a', n: '#7c5030', N: '#a47044',   // bedroll, pack
   A: '#52e0b2', a: '#2aa98c', c: '#1b7f70', L: '#d8fff0', E: '#0f2f2c', // slime
@@ -347,6 +348,30 @@ const SCARF = [
   [[9, 12, 'r'], [8, 12, 'R'], [7, 12, 'r'], [6, 11, 'q']],
 ];
 
+// What is in the sword hand when it is not a sword: a studded club for the weapons that bash, a spear for those that stab.
+// Each has the same three poses as the sword: carried, raised, and at the end of the blow.
+let HELD = 'slash';
+const HELD_PIX = {
+  bash: {
+    carry: [[15, 20, '<'], [16, 21, '='], [17, 21, '>'], [17, 22, '='], [18, 22, '>'], [18, 23, '='], [19, 23, '>'],
+      [18, 24, '<'], [19, 24, '='], [20, 24, '>'], [21, 24, '>'], [19, 25, '<'], [20, 25, 'w'], [21, 25, '>'], [22, 25, '>'], [20, 26, '<'], [21, 26, '='], [22, 26, '>'], [23, 26, 'w'],
+      [21, 27, '<'], [22, 27, '='], [23, 27, '>'], [24, 27, '>'], [22, 28, '<'], [23, 28, '=']],
+    up: [[9, 8, '='], [10, 8, '>'], [9, 7, '='], [10, 7, '>'], [9, 6, '='], [10, 6, '>'],
+      [8, 5, '<'], [9, 5, '='], [10, 5, '>'], [11, 5, '>'], [8, 4, '<'], [9, 4, 'w'], [10, 4, '>'], [11, 4, '>'], [8, 3, '<'], [9, 3, '='], [10, 3, '>'], [11, 3, '>'],
+      [8, 2, '<'], [9, 2, '='], [10, 2, 'w'], [11, 2, '>'], [8, 1, '<'], [9, 1, '='], [10, 1, '>'], [11, 1, '>'], [9, 0, '='], [10, 0, '=']],
+    strike: [[18, 20, '>'], [19, 20, '>'], [20, 20, '>'], [21, 20, '>'], [18, 21, '='], [19, 21, '='], [20, 21, '='], [21, 21, '='],
+      ...[22, 23, 24, 25, 26, 27].flatMap((x) => [[x, 19, '>'], [x, 20, x === 23 ? 'w' : '>'], [x, 21, x === 26 ? 'w' : '='], [x, 22, '<']]), [28, 20, '='], [28, 21, '=']],
+  },
+  stab: {
+    carry: [[8, 13, '<'], [9, 14, '='], [10, 15, '='], [11, 16, '='], [12, 17, '='], [13, 18, '='], [14, 19, '='], [15, 20, '='], [16, 21, '='], [17, 22, '='], [18, 23, '='], [19, 24, '='], [20, 25, '='],
+      [21, 26, 'W'], [22, 26, 'w'], [21, 25, 'w'], [22, 27, 'W'], [23, 27, 'w'], [23, 28, 'W']],
+    up: [[10, 13, '='], [10, 12, '='], [10, 11, '='], [10, 10, '='], [10, 9, '='], [10, 8, '='], [10, 7, '='], [10, 6, '='], [10, 5, '='], [10, 4, '='], [10, 3, '='],
+      [9, 2, 'w'], [10, 2, 'W'], [11, 2, 'w'], [10, 1, 'W'], [10, 0, 'W']],
+    strike: [...Array.from({ length: 16 }, (_, k) => [10 + k, 20, '=']), [26, 19, 'w'], [26, 20, 'W'], [26, 21, 'w'], [27, 19, 'w'], [27, 20, 'W'], [27, 21, 'w'], [28, 20, 'W'], [29, 20, 'W'], [30, 20, 'w']],
+  },
+};
+const ARM_ONLY = (list) => list.filter(([, , ch]) => 'uTtSsd'.includes(ch));      // the arm of a pose, without the sword that is typed in with it
+
 // ── heads, ten pixels square, facing right: hair j h H, skin d s S, eye e, lips &, tooth * ──
 // Each adventurer is put together from a head, a body and a pair of legs, then coloured.
 const HEADS = {
@@ -398,9 +423,10 @@ function heroFrame({ dy = 0, dx = 0, scarf = 0, near = 'stand', far = 'stand', a
   if (MANE[L.head]) stamp(f, MANE[L.head], 8 + dx, 12 + uy);
   stamp(f, hurt ? hurtOf(head) : head, 9 + dx, 2 + uy);
   if (BEARD[L.head]) stamp(f, BEARD[L.head], 9 + dx, 12 + uy);
-  if (pose === 'up') dots(f, ARM_UP, dx, uy);
-  else if (pose === 'strike') dots(f, ARM_STRIKE, dx, uy);
-  else { dots(f, SWORD, arm + dx, uy); stamp(f, NEAR_ARM, 12 + arm + dx, 13 + uy); }
+  const held = HELD_PIX[HELD];                                // null for a sword: the poses below have one typed in
+  if (pose === 'up') { if (held) dots(f, held.up, dx, uy); dots(f, held ? ARM_ONLY(ARM_UP) : ARM_UP, dx, uy); }
+  else if (pose === 'strike') { if (held) dots(f, held.strike, dx, uy); dots(f, held ? ARM_ONLY(ARM_STRIKE) : ARM_STRIKE, dx, uy); }
+  else { dots(f, held ? held.carry : SWORD, arm + dx, uy); stamp(f, NEAR_ARM, 12 + arm + dx, 13 + uy); }
   outline(f);
   return f;
 }
@@ -491,6 +517,7 @@ const boxed = (rows) => { const w = Math.max(...rows.map((r) => r.length)), l = 
 Object.assign(GOODS_SHAPE, Object.fromEntries(Object.entries({
   cloak: ['....2222....', '...233332...', '..23311332..', '..23111132..', '..22455422..', '.2334664332.', '.2332112332.', '.2332112332.', '233321123332', '233321123332', '232321123232', '232332132232', '122122112212'],
   patch: ['....2222....', '...233332...', '..23311332..', '..23111132..', '..22455422..', '.2554664332.', '.2552112662.', '.2332112662.', '233321123332', '277321125532', '277321125532', '233332133232', '122122112212'],
+  belt: ['................', '................', '................', '................', '.2222222222222..', '233333444433332.', '2322334554332322', '2322334554332332', '233333444433332.', '.2222222222222..', '................', '................', '................', '................', '................', '................'],
   horseshoe: ['..22222..', '.2333332.', '233222332', '237...732', '232...232', '232...232', '237...732', '.232.232.', '.232.232.', '.444.444.'],
   locket: ['..4.....4..', '.4.......4.', '.4.......4.', '..4.....4..', '...4.4.4...', '....454....', '...22222...', '..2373332..', '.237667332.', '.233666332.', '..2336332..', '...12321...', '....111....'],
   lockbox: ['.22222222222.', '2333333333332', '2373333333332', '4444455544444', '2333356533332', '2333355533332', '2333333333332', '2322222222232', '2111111111112', '44.........44'],
@@ -566,6 +593,7 @@ const GOODS = {
   bear: ['vial', ['#6a3a1c', '#a8622a', '#d89a50'], ['#8a5c38', '#b98652', '#6f94a8'], '#e6f6ff'], swift: ['vial', ['#1a8a8a', '#2ad6c8', '#9ff4ea'], ['#8a5c38', '#b98652', '#6f94a8'], '#e6f6ff'],
   clear: ['tea', ['#4a8a3a', '#74b85a', '#a8e08a'], ['#e6e2ee', '#c4c0d4', '#9a97ad'], '#d8d4e6'], calm: ['tea', ['#7a4fb0', '#a07adf', '#c8a8f4'], ['#f2dcc0', '#d8b48a', '#a87a50'], '#d8d4e6'],
   pack: ['pack', ['#5a4a20', '#8a7434', '#b89e54'], ['#54341e', '#f2c052', '#f2c052']],
+  belt: ['belt', ['#4a2a14', '#7a4a24', '#a8703c'], ['#8a5a10', '#f2c052', '#fff0b8']],
   // the monster hunter's: a hoop net, a cage with something in it, glowing pellets (new ones go on the end, so the others keep their places)
   net: ['net', ['#8a7a4a', '#c8b47a', '#f0e4b0'], ['#4a2c18', '#8a5c38', '#c0905c']],
   cage: ['cage', ['#3a3a4c', '#6a6a80', '#a8a8c0'], ['#2a7a3a', '#5ac85a', '#9af09a'], '#fff7d0'],
@@ -592,6 +620,8 @@ function makeHero(id = 'hero', colours = null, look = {}) {
   SWAP = colours && Object.fromEntries(Object.entries(colours).map(([k, v]) => [k, hex(v)]));
   LOOK = { head: 'plain', ...look };
   const drop = 11 - (LOOK.leg || LEG).length;
+  for (const held of ['slash', 'bash', 'stab']) {             // one sheet with the sword, and one each with a club and a spear: <id>_bash, <id>_stab
+  HELD = held;
   const frames = [
     heroFrame({ dy: 0, scarf: 0 }), heroFrame({ dy: 0, scarf: 1 }), heroFrame({ dy: 1, scarf: 0 }), heroFrame({ dy: 1, scarf: 1 }),
     heroFrame({ dy: 0, scarf: 0, near: 'fwd', far: 'back', arm: -1 }), heroFrame({ dy: -1, scarf: 1, near: 'stand', far: 'lift' }),
@@ -601,8 +631,7 @@ function makeHero(id = 'hero', colours = null, look = {}) {
     climbFrame(0), climbFrame(1),
     heroFrame({ scarf: 0, pose: 'up' }), heroFrame({ dy: -1, scarf: 1, pose: 'up', near: 'lift' }),
   ];
-  SWAP = null; LOOK = { head: 'plain' };
-  saveSheet(id, frames, {
+  saveSheet(held === 'slash' ? id : `${id}_${held}`, frames, {
     anchorX: 13, baseline: 30, light: [21, 17 + drop], pxPerUnit: Math.round(160 / (look.size || 1)) / 10,
     anims: {
       idle: { frames: [0, 1, 0, 1, 2, 3, 2, 3], fps: 4 }, guard: { frames: [2, 3], fps: 5 }, walk: { frames: [4, 5, 6, 7], fps: 11 },
@@ -610,6 +639,8 @@ function makeHero(id = 'hero', colours = null, look = {}) {
       climb: { frames: [12, 13], fps: 6, light: [19, 18 + drop] }, cheer: { frames: [14, 15], fps: 5 }, work: { frames: [2, 3], fps: 6 },
     },
   });
+  }
+  HELD = 'slash'; SWAP = null; LOOK = { head: 'plain' };
 }
 
 // ── creatures and things ──

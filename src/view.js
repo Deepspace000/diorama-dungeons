@@ -2,7 +2,7 @@
 // the simulation's events into sparks, sounds, numbers and speech.
 import { PETS } from './game/pets.js';
 import * as THREE from 'three';
-import { PixelSprite } from './sprite.js';
+import { PixelSprite, loadSprites, hasSheet } from './sprite.js';
 import { softTex, PX, ASSETS } from './assets.js';
 import { sfx, playMusic } from './audio.js';
 import { WEAPONS, CREATURE } from './sim/gear.js';
@@ -76,6 +76,13 @@ export class RunView {
     m.rotation.x = -Math.PI / 2; return m;
   }
 
+  // What an adventurer holds shows in their hand: the sword they are drawn with, or the same figure with a club or a spear.
+  // (Those sheets are fetched the first time somebody needs one.)
+  dress(sprite, look, wield) {
+    const base = look > 1 ? 'hero' + look : 'hero', blow = (WEAPONS[wield] || {}).blow, id = blow === 'bash' || blow === 'stab' ? `${base}_${blow}` : base;
+    sprite.wants = id;
+    if (hasSheet(id)) sprite.setSheet(id); else loadSprites([id]).then(() => { if (sprite.wants === id) sprite.setSheet(id); }).catch(() => {});
+  }
   // ── a fresh run: the right colours for this adventurer ──
   begin(run) {
     const look = run.hero.look > 1 ? 'hero' + run.hero.look : 'hero';
@@ -85,6 +92,7 @@ export class RunView {
     this.goats = (run.goats || []).map((g) => { const v = { sprite: new PixelSprite(g.coat, { glow: 0 }), shadow: this.shadow(1.2, 0.6), gone: 0 }; this.root.add(v.sprite.group, v.shadow); return v; });
     for (const v of this.mates || []) this.root.remove(v.sprite.group, v.shadow, v.slash.group);       // anyone who came along last time
     this.mates = (run.mates || []).map((c) => { const v = { sprite: new PixelSprite(c.look > 1 ? 'hero' + c.look : 'hero', { glow: 1.5 }), shadow: this.shadow(1.1, 0.65), attackT: 0, gone: 0, slash: new PixelSprite('slash', { lit: false, glow: 0.7 }) }; v.slash.group.visible = false; this.root.add(v.sprite.group, v.shadow, v.slash.group); return v; });
+    this.dress(this.hero, run.hero.look, run.hero.wield); (run.mates || []).forEach((c, i) => this.dress(this.mates[i].sprite, c.look, c.wield));
     this.hero.mesh.rotation.z = 0; this.hero.face(1, true); this.hero.play('climb');
     playMusic('cave');
   }
@@ -370,7 +378,8 @@ export class RunView {
       }
       case 'rise': sp.burst(e.x, e.y + 0.9, 0.3, SPARK.fire, { count: 40, speed: 2.6, up: 2.6, gravity: -1, life: 1.2, spread: 0.5 }); hud.float(`Back on their feet, +${e.amount} ♥`, e.x, e.y + 2.0, '#ffcb52', true); sfx('levelup'); this.shake = 0.2; break;
       case 'warn': hud.warn(); sfx('warn'); break;
-      case 'equip': hud.float(WEAPONS[e.weapon].short, e.x, e.y + 2.0, '#8fd0ff'); sp.burst(e.x, e.y + 1.0, 0.2, SPARK.white, { count: 5, speed: 1.4, life: 0.3 }); sfx('click'); break;
+      case 'equip': { const c = e.who ? (run.mates || [])[e.who - 1] : run.hero, v = e.who ? this.mates[e.who - 1] : null; if (c && (v || !e.who)) this.dress(v ? v.sprite : this.hero, c.look, e.weapon); }
+        hud.float(WEAPONS[e.weapon].short, e.x, e.y + 2.0, '#8fd0ff'); sp.burst(e.x, e.y + 1.0, 0.2, SPARK.white, { count: 5, speed: 1.4, life: 0.3 }); sfx('click'); break;
       case 'learned': hud.float(`Knows ${CREATURE[e.kind] || e.kind} now`, e.x, e.y + 2.3, '#b6f08a'); sp.burst(e.x, e.y + 1.4, 0.2, SPARK.teal, { count: 16, speed: 1.6, up: 1.6, gravity: -0.5, life: 1.0 }); sfx('chime'); break;
       case 'full': hud.float(e.lost ? `Pack full: left ${e.lost} ${e.what === 'gold' ? '●' : e.what === 'gems' ? '◆' : e.item}` : 'Pack full', e.x, e.y + 2.0, '#ff8a6a'); sfx('thud'); break;
       case 'tipped': hud.float(`Tipped out ${e.amount} ${e.item}`, e.x, e.y + 1.7, '#9aa0b8'); break;

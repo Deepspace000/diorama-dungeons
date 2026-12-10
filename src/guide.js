@@ -11,7 +11,7 @@
 //   a:<kind> a peaceful animal   fl:<kind> a flower   p:<kind> one of the dungeon folk   d:<colour> a plain coloured gem
 //   ps: how big the picture's box is, when not the usual size (bosses are big)
 // Write plainly and say exactly what happens. Numbers come from the tables, never typed in here.
-import { WEAPONS, WORN, TONICS, PACKS, DRAUGHT, GOD_HAND, KIT, TIERS, ITEM_LEVELS, LEVEL_PART, SKILLS, STYLES, KNOW_AT, PLACES, STACK, CREATURE, doesArm, doesWorn } from './sim/gear.js';
+import { BELT, WEAPONS, WORN, TONICS, PACKS, DRAUGHT, GOD_HAND, KIT, TIERS, ITEM_LEVELS, LEVEL_PART, SKILLS, STYLES, KNOW_AT, PLACES, STACK, CREATURE, doesArm, doesWorn } from './sim/gear.js';
 import { HARD, MOBS } from './sim/run.js';
 import { BUILDINGS, UPGRADES, SHOPS, TEAS, ACTIVITIES, HUNT, BREW, PLOTS, MATERIAL_PRICE, FOUND_AT, needsList, some } from './game/buildings.js';
 import { MORALE, TIRED, HEALTH, REWARD, BEDS, BED_COSTS, BUILD, CREEP, AWAY_CAP, AWAY_PAY, MAX_HEROES, AGAIN } from './game/state.js';
@@ -64,6 +64,7 @@ export const TOPICS = [
     { g: 'heroes' },
     { t: `New adventurers are on the notice board inside the tavern. Each needs a free bed. You can have ${MAX_HEROES} at most.` },
     { t: 'Power is one number for how strong an adventurer is: level, weapon, armour and mood together. Every dungeon shows the power it is rated for. Send somebody whose power is inside that range, or above it.' },
+    { n: BELT.name, c: gp(BELT.cost), p: 'g:belt', d: `From the innkeeper, from the first day. +${BELT.atk} attack and +${BELT.hp} health, which is 1 more power. One for each adventurer.` },
     { t: 'Send: choose a dungeon, and who goes along. Others can go with the leader as a party. The gold is shared between them.' },
     { t: 'Repeat: when it is on, the adventurer goes back to the same dungeon by themselves after each run, once they are fit.' },
     { t: `Health is kept from one run to the next. It comes back slowly about the village, faster in bed, and with a meal or a healing draught. Straight after a run they can be sent again only with more than ${pc(AGAIN)} of their health.` },
@@ -120,6 +121,7 @@ export const TOPICS = [
     { t: 'A dungeon has one or more floors. The last one has a boss and the dungeon\'s treasure. Reaching the treasure wins the run.' },
     { t: 'The top line of the dungeon window shows how many monsters are left in the whole dungeon. When the last one is beaten the run ends at once and the dungeon is settled.' },
     { t: 'The report card grades the run from S down to D: speed, health kept, treasure found, monsters beaten, style, good deeds, and sticking to orders.' },
+    { t: 'Sticking to orders: every click you make on something in the dungeon is an order. The mark is how many of your orders were carried out. If you gave none, that row does not count.' },
     { h: 'How hard' },
     { t: 'Once every dungeon has been settled at least once, you can choose how hard a dungeon is when you send somebody. Each setting opens when the one before it has been won there.' },
     ...HARD.map((h, i) => ({ n: h.name, d: h.tough === 1 ? 'As the dungeon is rated.' : `Monsters ${h.tough} times as tough. Gold ${h.pay} times, experience ${h.xp} times, finds ${h.finds} times.`, p: 'd:' + HARD_TINT[i] })),

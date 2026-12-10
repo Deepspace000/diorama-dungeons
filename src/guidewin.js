@@ -60,7 +60,8 @@ export function paint(c, spec, x, y, box, { backed = true, face = 1, snug = fals
     const s = sheetOf(id); if (!s) return; const m = s.meta, A = m.anims || {}, an = A.walk || A.fly || A.hop || A.idle || Object.values(A)[0] || { frames: [0], fps: 1 };
     const f = an.frames[Math.floor(t * (an.fps || 4)) % an.frames.length];
     const low = (m.baseline ?? m.frameH) >= m.frameH * 0.75 ? (m.baseline ?? m.frameH) + 1 : m.frameH;      // where its feet are; a flier's sheet has it hanging under the line, so the whole frame counts
-    const spare = snug ? 2 : 8, k = m.frameW <= box + spare && low <= box + spare ? 1 : m.frameW * 0.5 <= box + 4 && low * 0.5 <= box + 4 ? 0.5 : 1 / 3;      // whole steps only, so the pixels stay square
+    const fine = 16 / (m.pxPerUnit || 16), fw = m.frameW * fine, fl = low * fine;      // the creatures are drawn twice as fine as the rest
+    const spare = snug ? 2 : 8, k = (fw <= box + spare && fl <= box + spare ? 1 : fw * 0.5 <= box + 4 && fl * 0.5 <= box + 4 ? 0.5 : 1 / 3) * fine;      // whole steps only, so the pixels stay square
     const dw = Math.round(m.frameW * k), dh = Math.round(m.frameH * k), dx = x + Math.round((box - dw) / 2), dy = y + box - 2 - Math.round(low * k);
     c.save(); if (backed) { c.beginPath(); c.rect(x + 1, y + 1, box - 2, box - 2); c.clip(); }
     if (face < 0) { c.translate(dx + dw, dy); c.scale(-1, 1); c.drawImage(s.img, f * m.frameW, 0, m.frameW, m.frameH, 0, 0, dw, dh); }

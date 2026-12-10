@@ -142,6 +142,8 @@ export function doesWorn(o) {
 export function doesArm(o) { return o ? `${o.blow}` + (o.atk ? `, +${num(o.atk)} attack` : '') + (o.swing ? `, swings ${pct(1 - o.swing)} faster` : '') : ''; }
 
 // Everything worn, and any tonic waiting to be drunk, added up.
+// The innkeeper's one piece of kit, there from the first day: about one point of power. One for each adventurer.
+export const BELT = { name: 'Stout belt', cost: 100, atk: 1, hp: 6 };
 export function gearOf(hero) {
   const g = { hp: 0, atk: 0, def: 0, walk: 1, swing: 1, web: 1, luck: 0, learn: 1, fallFeel: 1, keep: 0.5, spots: false, sporeProof: false, mend: 0, rise: 0, keen: 0, guard: {} };
   for (const it of [...Object.values(hero.worn || {}).map((id) => wornOf(hero, id)), TONICS[hero.tonic]]) {
@@ -152,6 +154,7 @@ export function gearOf(hero) {
     for (const [k, v] of Object.entries(it.guard || {})) g.guard[k] = (g.guard[k] ?? 1) * v;
     g.keep = Math.max(g.keep, it.keep || 0); g.spots ||= !!it.spots; g.sporeProof ||= !!it.sporeProof;
   }
+  if (hero.belt) { g.atk += BELT.atk; g.hp += BELT.hp; }
   return g;
 }
 // Their kit with what they wear added in, ready for heroStats.
