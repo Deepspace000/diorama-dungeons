@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { DECOR, DEAR, decorPrice, decorOf, DECOR_SCORE } from '../src/game/decor.js';
 import { dressInside } from '../src/inside.js';
 import { villagersOf, houseCap, VILLAGE } from '../src/game/villagers.js';
-import { againWhy, startOver, Game, popOf, pelletOf, CREEP, hardestOpen, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
+import { TIRED, sleepNeed, sleepLeft, BED_COSTS, againWhy, startOver, Game, popOf, pelletOf, CREEP, hardestOpen, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS, PLOTS, HUNT } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
 import { SKILLS, gearOf, KIT } from '../src/sim/gear.js';
@@ -157,6 +157,19 @@ f = fallNow(g, h, { fall: 'rest' }, T0);
 check('a loss does not end a standing order', f && f.d.kind === 'failed' && h.repeat === 5, f && `repeat ${h.repeat}`);
 const goesOn = g.advance(f.at + 3600000);
 check('they rest until fit and keep going', h.repeat === 5 && goesOn.length >= 3, `${goesOn.length} more runs`);
+{ // tiredness: four hours of dungeons fill the bar, and then it is bed until it is all slept off
+  const q = new Game(null, T0), w = q.addHero('Tansy'), need = sleepNeed(w);
+  q.tire(w, 2 * 3600); const half = w.tired, free = q.canSend(w, 1, T0).ok; q.tire(w, 2 * 3600);
+  check('four hours down the dungeons wears them out', half === 50 && free && w.tired === 100 && w.weary && !q.canSend(w, 1, T0).ok && /sleep/.test(q.canSend(w, 1, T0).why), q.canSend(w, 1, T0).why);
+  q.advance(T0 + 1000); const abed = w.doing && w.doing.what === 'rest'; q.advance(T0 + need * 1800e3);
+  check('they take themselves to bed, and half the sleep takes half of it off', abed && Math.abs(w.tired - 50) < 1 && w.weary && !q.canSend(w, 1, T0 + need * 1800e3).ok, `in bed: ${abed}, tired ${Math.round(w.tired)} after ${need / 2} hours`);
+  q.advance(T0 + need * 3600e3 + 5000);
+  check('and when they have had all their sleep they are fresh, and can go', w.tired === 0 && !w.weary && q.canSend(w, 1, T0 + need * 3600e3 + 5000).ok, `needs ${need} hours`);
+  check('everybody has their own need of sleep, and the seasoned need a little less', TIRED.sleep.includes(w.sleep) && sleepNeed({ sleep: 8, level: 8 }) === 7 && sleepNeed({ sleep: 7, level: 30 }) === TIRED.least && sleepLeft({ sleep: 8, level: 1, tired: 25 }) === 2);
+  const z = new Game(null, T0), y = z.addHero('Pim'); z.tire(y, 4 * 3600); z.advance(T0 + 1000); const kept = JSON.parse(JSON.stringify(z)), back = new Game(kept, T0 + 12 * 3600e3); back.advance(T0 + 12 * 3600e3);
+  check('sleep counts in full while the game is closed', back.heroes[0].tired === 0 && !back.heroes[0].weary && back.canSend(back.heroes[0], 1, T0 + 12 * 3600e3).ok, `tired ${Math.round(back.heroes[0].tired)} after 12 hours away`);
+  const r2 = new Game(null, T0), v = r2.addHero('Vesper'); v.kit = { ...STRONG }; const rec = r2.send(v.id, 1, T0); let done = null; for (let t = T0; t < T0 + 900000 && !done; t += 1000) done = r2.advance(t)[0] || null;
+  check('a run tires them by as long as it took', done && Math.abs(v.tired - Game.play(rec, 3600).run.result.time / (TIRED.hours * 36)) < 0.01 && v.tired > 0.3, `tired ${v.tired.toFixed(2)}`); }
 check('try again lasts up to four hours, and no longer', PLANS.some((p) => p.fall === 'retry' && p.minutes === 240) && !PLANS.some((p) => p.minutes > 240));
 check('plans are listed for the player', PLANS.length >= 4 && g.act('plan', [h.id, PLANS.findIndex((p) => p.fall === 'retry')], sec(3600)) && h.plan.fall === 'retry');
 
@@ -224,7 +237,8 @@ check('no pastime without its building', !g.act('treat', [h.id, 'read'], T0) && 
 h.morale = 50; h.moraleAt = T0; g.advance(sec(250));
 check('a walk in the park lifts morale', !h.doing && h.morale > 62, `morale ${Math.round(h.morale)}`);
 g.gold = 50000; for (const id of ['library', 'green', 'trader', 'smith', 'herbs', 'loft']) g.act('build', [id], sec(250));
-check('the loft adds two beds: five adventurers at most', g.beds() === 5 && MAX_HEROES === 5 && g.canHire().ok);
+{ const four = g.beds(), paid = g.gold; g.act('build', ['loft'], sec(250));
+  check('beds are bought one at a time: four, then five, and no more', four === 4 && g.beds() === 5 && MAX_HEROES === 5 && g.gold === paid - BED_COSTS[1] && !g.act('build', ['loft'], sec(250)) && g.canHire().ok); }
 g.act('treat', [h.id, 'read'], sec(260)); g.advance(sec(600));
 check('reading teaches about a creature', h.read && h.knows[h.read] >= 2, `${h.read} ${h.knows[h.read]}`);
 g.act('treat', [h.id, 'sketch'], sec(610)); g.advance(sec(950));
@@ -269,7 +283,7 @@ check('a new building raises the score and brings new faces', g.score() === 2 &&
 check('one of them has a skill nobody had before, and one is a level up', g.offers.some((o) => o.traits.includes('Strong')) && g.offers.some((o) => o.level === 2) && g.act('seenboard', [], sec(11)) && g.newFaces === 0, g.offers.map((o) => `${o.name} L${o.level} ${o.traits} ${o.cost}g`).join(', '));
 const seasoned = g.hire(sec(12), g.offers.find((o) => o.level === 2).id);
 check('a seasoned newcomer starts at their level', seasoned && seasoned.level === 2 && seasoned.xp === xpForLevel(2) && g.power(seasoned) > 5, seasoned && `power ${g.power(seasoned)}`);
-g.gold = 90000; for (const id of ['green', 'trader', 'smith', 'armourer', 'herbs', 'library', 'loft']) g.act('build', [id], sec(20));
+g.gold = 90000; for (const id of ['green', 'trader', 'smith', 'armourer', 'herbs', 'library', 'loft', 'loft']) g.act('build', [id], sec(20));
 check('a full town scores nine, and draws old hands', g.score() === 9 && g.offers.every((o) => o.level >= 3) && Object.values(SKILLS).every((k) => (k.score || 1) <= 9), g.offers.map((o) => `L${o.level} ${o.traits}`).join(', '));
 const base = heroStats(1, []), reader = g.addHero('Quill', { traits: ['Scholar', 'Packhorse'] });
 check('the new skills do something', heroStats(1, ['Strong']).atk === base.atk + 1 && heroStats(1, ['Veteran']).def === base.def + 1 && reader.knows.slime >= 3 && !reader.knows.boss && slotsOf(reader) === 5 && shopList(reader, 0, g.built).find((i) => i.id === 'potion').ok === false);

@@ -218,9 +218,18 @@ export class Hud {
   }
   // A click, in screen pixels. Returns the name of the button hit, if any.
   click(cssX, cssY) {
-    const x = cssX / this.zoom, y = cssY / this.zoom;
-    for (const b of this.buttons) if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b.id;
-    return null;
+    const x = cssX / this.zoom, y = cssY / this.zoom, PAD = 3;      // PAD: how far outside a button (in lettering pixels) still counts as on it
+    const direct = this.buttons.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+    if (direct && direct.id !== 'nothing' && direct.id !== 'hintbox') return direct.id;
+    // just off the edge of a button: the nearest one within reach, so long as it is drawn on whatever the pointer is over
+    let best = null, bd = Infinity;
+    for (const b of this.buttons) {
+      if (b.id === 'nothing' || b.id === 'hintbox' || b.w > 200 || b.h > 40) continue;      // only real buttons grow: a whole card or list box does not
+      if (direct && !(b.x + b.w / 2 >= direct.x && b.x + b.w / 2 <= direct.x + direct.w && b.y + b.h / 2 >= direct.y && b.y + b.h / 2 <= direct.y + direct.h)) continue;      // over a card: only that card's own buttons, never one hidden behind it
+      const dx = Math.max(b.x - x, x - b.x - b.w, 0), dy = Math.max(b.y - y, y - b.y - b.h, 0), d = Math.hypot(dx, dy);
+      if (dx <= PAD && dy <= PAD && d < bd) { bd = d; best = b; }
+    }
+    return best ? best.id : direct ? direct.id : null;
   }
   // A finger, which is wider than a pointer: whatever it lands on, or else the nearest button whose
   // edge it is close to, as if every button were at least 44 screen pixels each way.

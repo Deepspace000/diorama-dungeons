@@ -4,6 +4,16 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 
 
+## Not released yet: tiredness, beds one at a time, the tavern upstairs, easier clicking
+
+- Tiredness (`TIRED`, `sleepNeed`, `sleepLeft`, `Game.tire`, `Game.sleepOff` in `src/game/state.js`): four hours down the dungeons fill `hero.tired` (0 to 100). A full bar makes them `weary`: they take themselves to bed and cannot be sent until it is all slept off, which takes their own `hero.sleep` hours (7 to 9, by name), a quarter of an hour less for each level past 4, never under 5. Any time in bed before that brings it down at the same rate, and being sent to bed by the player keeps them there until fresh. Sleep is real time: what the 4-hour cap on time away leaves out still counts in bed. A standing order waits for them to wake.
+- On screen (`tiredBar` in `src/townwin.js`): a sliver under each morale bar in the list, a full bar on the Kit page; pointing at either says how much longer they can go and how much sleep they need. A weary adventurer has no Send button and reads "Asleep, worn out".
+- Beds: the loft is gone as a single purchase. `act('build', ['loft'])` buys the next bed (`BED_COSTS` 1,000 then 1,500; `bedsBought`; `nextBed` and `extraBeds` go to the pages). The first builds the upstairs. A loft from an older save counts as both beds.
+- The tavern (`src/tavern.js`): with an upstairs the two beds in the corner of the room below give way to a staircase (`inside.upstairs(on)`), and `buildTavernUpstairs` is a room under the roof with five beds where everybody resting sleeps. In `src/townwin.js` `floor` is 0 or 1 inside the tavern; an Upstairs/Downstairs button at the top, and the staircase and the stairwell are places to click. `?place=inside&floor=1` opens it for a picture. Seen in the rig, both floors.
+- Clicking: a place's name tag is now somewhere to click (`siteTags`, `siteUnder`), places reach a little beyond their edge, and every button counts for 3 lettering pixels round it (`Hud.click`), but never a button hidden behind the card the pointer is on.
+- Pace with tiredness (`tools/playthrough.mjs`): alone, armourer at 6.9 hours and little more in 16; three adventurers, the whole town by 17 hours (10 without tiredness).
+- The rig: the town page can take three or four minutes to give its first picture when the user's own game is running. Give `timeout` 280 seconds, not 60.
+
 ## Version 0.0.32: levels for everything in the shops
 
 The user chose: lots of separate things, each with its own levels, dear, and slow to climb.
