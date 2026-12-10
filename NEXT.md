@@ -6,7 +6,7 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 ## PAUSED 10 December 2026: where the work stands, and the plan
 
-Paused at the user's request, picked up again the same day for step 1 and a speed pass. Everything below is on `main` and pushed. The last release is 0.0.34 (10 December 2026): it holds everything in this section. All checks pass (`npm test`).
+Paused at the user's request, picked up again the same day for step 1 and a speed pass. Everything below is on `main` and pushed. The last release is 0.0.35 (10 December 2026). 0.0.34 holds everything in this section; 0.0.35 followed within the hour with two things the release check of 0.0.34 turned up (see the end of the speed pass below). All checks pass (`npm test`).
 
 ### Done since 0.0.33, released in 0.0.34
 - Newcomers come stronger at level 1 (`NEWCOMER_KIT`), and at higher levels only once a dungeon beyond the bridge is won (see the section below).
@@ -40,6 +40,8 @@ Measured with the new `--profile=<file>` flag of the test rig (main.js), and wit
 - A dungeon or village shown in a frame over the town now stops listening to the desk and gives back its graphics when the frame is shut (`__bye`, `hear`; `onChange` now returns a way to stop). Before, every frame ever opened was called twice a second for as long as the town stayed open, and its scenery was never freed.
 - Sprites, shadows and threads give their shapes back when a creature dies or the floor changes (`PixelSprite.dispose`).
 - The title page no longer builds the whole post-processing chain, loads six sprite sheets, or carries two empty full-window canvases, none of which it used.
+- Found by the packed app's smoke test, and in 0.0.35: a big dungeon opened on a black screen saying "Floor 1" for about 15 seconds. The first frame after a long load can carry a time from before the load, so the time step came out as minus 15 seconds and the fade-in veil went up to 34 (`dt` in the four frame loops is now never below 0). It had been so since the High Crags were added. Pictures of area 3 from the test rig before this fix are all black: do not trust them.
+- The stored light for each brick corner asks only the lights near it (`lightsNear` in `src/world.js`). The Obsidian Spire took 16 seconds to build and now takes 4; every floor change is quicker by the same share.
 Left alone on purpose, worth a look one day: the blow's held breath is counted down twice a frame (`src/dungeon.js` and `src/view.js`), so it lasts half as long as written, and mending it would change the feel; `src/gemtitle.js` is no longer used by anything (ask before deleting); a few unused imports and copied helpers (`cycle`, `shorten`, `rngOf`); the town page moves 1,100 objects' matrices each frame though most never move.
 
 ### The plan: what the user has asked for and is still to do, in the order I would do it
