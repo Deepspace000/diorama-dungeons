@@ -17,7 +17,7 @@ import { DUNGEONS, AREAS, sizeFeel } from './levels.js';
 import { PITCHES, POSTER_STYLE, STRENGTHS } from './game/posters.js';
 import { ASSETS } from './assets.js';
 import { webDesk } from './webdesk.js';
-import { VOICE_LINES, tongue, talkNow } from './sim/barks.js';
+import { VOICE_LINES, BARKS, tongue, talkNow } from './sim/barks.js';
 import { useWords } from './game/script.js';
 import { progress, ready, painted } from './loading.js';
 import { GOATS, GOAT, goatGoes, goatWell } from './game/goats.js';
@@ -299,6 +299,7 @@ function moveActors(dt) {
     if (!indoors && a.shown) s.setLight(town.spriteLight(a.sx, 0.8, a.sz, lightBuf)); else if (indoors) s.setLight(noLight);      // out of doors they stand in the stored lamplight
     s.group.visible = a.shown; a.shadow.visible = a.shown && !lying;
     s.group.position.set(a.sx, lying ? 0.68 : 0, a.sz); a.shadow.position.set(a.sx, 0.03, a.sz);
+    if (lifted === a) { const [gx, gz] = groundAt(mouse.cx, mouse.cy); const lt = performance.now() / 1000; s.group.position.set(gx, 0.9 + 0.12 * Math.sin(lt * 9), gz); s.mesh.rotation.z = Math.sin(lt * 19) * 0.32; s.play('hurt'); }      // in the hand, wriggling: they go back where they stood
     s.update(dt);
     if (a.line) { a.line.age += dt; if (a.line.age > a.line.hold) a.line = null; }
   }
@@ -395,6 +396,9 @@ function actorUnder(cx, cy) {                              // the adventurer und
   }
   return best;
 }
+let lifted = null, liftTimer = null;                        // the adventurer picked up by the pointer in the village, and the wait before a press counts as picking up
+function groundAt(cx, cy) { v3.set(cx / window.innerWidth * 2 - 1, -(cy / window.innerHeight) * 2 + 1, 0.5).unproject(camera); v3.sub(camera.position).normalize(); const k = (0.9 - camera.position.y) / v3.y; return [camera.position.x + v3.x * k, camera.position.z + v3.z * k]; }
+const linesFor = (heroId, kind) => { const h = state.heroes.find((q) => q.id === heroId), own = h && VOICE_LINES[h.voice] && VOICE_LINES[h.voice][kind]; return own && own.length ? own : BARKS[kind] || []; };
 let cardDrag = null;                                        // the card being dragged, and where it and the pointer were when that began
 let customer = null;                                        // who you last bought for
 const shopAt = (shop, heroId, from) => { const h = state.heroes.find((q) => q.id === (heroId || customer)) || state.heroes.find((q) => !q.runId) || state.heroes[0]; customer = h ? h.id : null; return { id: 'shop', name: SHOPS[shop].name, shop, heroId: customer, from: from || '', page: 0, at: town.sites[0].at }; };
@@ -1190,6 +1194,7 @@ window.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'touch' && !(e.buttons & 1)) cardDrag = null;
     else { const W = hud.canvas.width, H = hud.canvas.height, c = cardDrag.of; c.dx = Math.max(-W * 0.45, Math.min(W * 0.45, cardDrag.dx + (e.clientX - cardDrag.x) / hud.zoom)); c.dy = Math.max(-H * 0.45, Math.min(H * 0.45, cardDrag.dy + (e.clientY - cardDrag.y) / hud.zoom)); document.body.style.cursor = 'grabbing'; return; }
   }
+  if (lifted) { document.body.style.cursor = 'grabbing'; return; }
   if (drag) {
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > (finger ? 12 : 6)) drag.moved = true;
     if (drag.moved || !finger) slide(drag.px, drag.pz, e.clientX - drag.x, e.clientY - drag.y, scaleAt(zoom));
@@ -1204,7 +1209,12 @@ window.addEventListener('pointerdown', async (e) => {
   if (e.button === 2) { if (place !== 'inside') { spin = { x: e.clientX, yaw }; drag = null; document.body.style.cursor = 'ew-resize'; } return; }
   if (e.button > 0) return;
   const hit = e.pointerType === 'touch' ? hud.tap(e.clientX, e.clientY) : hud.click(e.clientX, e.clientY);
-  if (!hit) { drag = { x: e.clientX, y: e.clientY, px: pan.x, pz: pan.z, moved: false }; return; }
+  if (!hit) {
+    drag = { x: e.clientX, y: e.clientY, px: pan.x, pz: pan.z, moved: false };
+    const who = actorUnder(e.clientX, e.clientY);            // held down on an adventurer: up they come
+    if (who && !who.within) liftTimer = setTimeout(() => { liftTimer = null; if (drag && drag.moved) return; lifted = who; drag = null; sfx('jump'); const pool = linesFor(who.id, 'lifted'); if (pool.length) say(who, pool[Math.floor(Math.random() * pool.length)]); }, 280);
+    return;
+  }
   if (hit === 'nothing') { const off = hud.outside(e.clientX, e.clientY); if (off) press(off); else if (chosen) cardDrag = { x: e.clientX, y: e.clientY, dx: chosen.dx || 0, dy: chosen.dy || 0, of: chosen }; return; }      // the parchment itself, not the town behind it; but beside a box on top of it closes that box
   press(hit);
 });
@@ -1298,6 +1308,8 @@ async function press(hit) {
 }
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('pointerup', (e) => {
+  if (liftTimer) { clearTimeout(liftTimer); liftTimer = null; }
+  if (lifted) { const a = lifted; lifted = null; sfx('land'); sparks.burst(a.x, 0.2, a.z, [1.1, 1.0, 0.8], { count: 10, speed: 1.2, up: 0.8, life: 0.5 }); const pool = linesFor(a.id, 'dropped'); if (pool.length && Math.random() < 0.6) say(a, pool[Math.floor(Math.random() * pool.length)]); document.body.style.cursor = 'default'; return; }
   if (cardDrag) { cardDrag = null; document.body.style.cursor = 'default'; return; }
   if (e.button === 2) { spin = null; document.body.style.cursor = 'default'; return; }
   const off = drag && !drag.moved && hud.outside(e.clientX, e.clientY), big = state.away.length || (chosen && ['sheet', 'shop', 'quests', 'where', 'board', 'hall', 'critters', 'garden'].includes(chosen.id));

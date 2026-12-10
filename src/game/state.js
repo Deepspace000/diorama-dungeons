@@ -614,7 +614,7 @@ export class Game {
         this.sims.set(rec.id, sim);
         const h = sim.run.hero;
         const floors = sim.run.level.floors.length, stops = Math.max(1, sim.run.floor.stops.length);
-        rec.status = { t: sim.run.t, hp: h.hp, hpMax: h.hpMax, state: h.state, floor: sim.run.floorIndex + 1, floors, progress: (sim.run.floorIndex + Math.min(1, sim.run.stopAt / stops)) / floors, mates: sim.run.mates.map((c) => ({ hp: c.hp, hpMax: c.hpMax, out: c.out })) };      // progress: how far through the whole dungeon
+        rec.status = { t: sim.run.t, hp: h.hp, hpMax: h.hpMax, state: h.state, floor: sim.run.floorIndex + 1, floors, progress: (sim.run.floorIndex + Math.min(1, sim.run.stopAt / stops)) / floors, mates: sim.run.mates.map((c) => ({ hp: c.hp, hpMax: c.hpMax, out: c.out })), kills: sim.run.stats.kills || 0 };      // progress: how far through the whole dungeon
         sim.run.mates.forEach((c, i) => { if (c.out && !(rec.gone || []).includes(rec.party[i])) this.leave(rec, i, c, rec.startedAt + (c.outAt ?? sim.run.t) * 1000); });      // whoever dropped out is home already
         if (sim.run.finished) { done.push(this.finish(rec, sim.run.result, rec.startedAt + sim.run.t * 1000)); again = true; }
       }

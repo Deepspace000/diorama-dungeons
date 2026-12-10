@@ -22,7 +22,8 @@ const LEAD_PULL = 2.8, LEAD_SHARE = 0.45;
 // In a party anyone may say these; the rest belong to whoever it happened to. Lines never run into each other:
 // after one, the others wait until it has been read. Now and then somebody answers with a word (BARKS.reply).
 const CHATTER = new Set(['idle', 'idleHills', 'kill', 'cleanFight', 'deeper', 'place', 'arrive', 'stairs', 'treasure', 'bossHalf', 'bossSplit', 'trapSee', 'splash', 'mateOut', 'mateMissed']);
-const SPEAK_ANYWAY = new Set(['fall', 'rise', 'mateOut', 'levelUp', 'retreat', 'tooHard', 'pointed', 'pointTrap', 'pointBoss', 'pointMob', 'pointThing', 'pointArrive', 'smite']), REPLY = { chance: 0.3, after: 0.3 };
+const SPEAK_ANYWAY = new Set(['fall', 'rise', 'mateOut', 'levelUp', 'retreat', 'tooHard', 'poked', 'lifted', 'dropped', 'pointed', 'pointTrap', 'pointBoss', 'pointMob', 'pointThing', 'pointArrive', 'smite']), REPLY = { chance: 0.3, after: 0.3 };
+const LIFT = { most: 5, again: 10 };      // how long the hand may hold the adventurer up, and how long before it may again (seconds)
 const MATE_GAP = 10;      // steps of the leader's trail between one member of a party and the next
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -397,6 +398,7 @@ export class DungeonRun {
   point(x, y) {
     const h = this.hero; if (!Number.isFinite(x) || !Number.isFinite(y) || this.t < this.pointedAt + 1.2) return false;
     this.pointedAt = this.t; this.nudgesUsed++;
+    if (Math.abs(x - h.x) < 0.7 && y > h.y - 0.3 && y < h.y + 2.1) { this.say('poked'); h.hurt = Math.max(h.hurt, 0.12); return true; }      // a tap on the adventurer themself
     const calm = !this.fight && !h.act && !h.attack && !h.falling && !h.leap && !h.dodge && !h.downed && h.node && h.node.floor && !h.node.ladder && !this.nearestThreat();
     const stop = (sec) => { if (calm) { h.face = Math.sign(x - h.x) || h.face; this.doAct('muse', sec, () => {}); } };
     let m = null, md = Infinity;
@@ -421,6 +423,13 @@ export class DungeonRun {
     this.say(to ? 'pointThing' : 'pointed'); stop(to ? 0.6 : 0.9);
     return true;
   }
+  // The hand picks the adventurer up. They hang there wriggling, safe from harm, while the clock runs on; set down, they
+  // are back exactly where they were. Never for longer than LIFT.most seconds, nor again within LIFT.again.
+  lift() {
+    const h = this.hero; if (h.lifted || this.t < (this.liftedAt ?? -99) + LIFT.again || h.downed || h.falling || h.leap || h.dodge || !h.node || h.state === 'climb' || h.state === 'descend') return false;
+    h.lifted = { t: 0 }; h.attack = null; this.liftedAt = this.t; this.nudgesUsed++; this.emit('lift', { x: h.x, y: h.y }); this.say('lifted'); return true;
+  }
+  setDown() { const h = this.hero; if (!h.lifted) return false; h.lifted = null; h.cd = Math.max(h.cd, 0.4); this.emit('land', { x: h.x, y: h.y, fall: 2 }); this.say('dropped'); return true; }
   // ── nudges from the player ──
   nudge(kind) {
     const pack = kind === 'potion' || kind === 'auto' || kind.startsWith('equip:');      // the player's own hand in the pack is always allowed, nudges or no
@@ -430,6 +439,7 @@ export class DungeonRun {
     if (kind === 'potion') { if (!this.drink()) return false; this.nudgesUsed++; return true; }
     if (kind === 'auto') { this.hero.auto = !this.hero.auto; this.armedFor = null; this.emit('auto', { on: this.hero.auto }); return true; }
     if (kind.startsWith('equip:')) { const w = kind.slice(6), h = this.hero; if (w === h.wield || !h.weapons.includes(w)) return false; this.equip(w, 'told'); this.nudgesUsed++; return true; }
+    if (kind === 'lift') return this.lift(); if (kind === 'drop') return this.setDown();
     if (kind.startsWith('point:')) { const [, x, y] = kind.split(':'); return this.point(Number(x), Number(y)); }      // the hand points at a place
     if (kind === 'secret' || kind.startsWith('secret:')) {      // 'secret:1' is the second hidden room of the floor
       const s = this.secrets[Number(kind.slice(7)) || 0];
@@ -475,6 +485,7 @@ export class DungeonRun {
   // ── the adventurer ──
   tickHero(dt) {
     const h = this.hero;
+    if (h.lifted) { h.lifted.t += dt; h.state = 'lifted'; h.hurt = Math.max(0, h.hurt - dt); if (h.lifted.t >= LIFT.most || this.ending) this.setDown(); return; }      // held up by the player's hand
     h.cd = Math.max(0, h.cd - dt); h.hurt = Math.max(0, h.hurt - dt);
     if (h.web > 0) h.web = Math.max(0, h.web - dt);
 
@@ -654,7 +665,7 @@ export class DungeonRun {
     if (aimed && from.mind && from.rank === 'boss' && how !== 'charge') for (const p of this.party()) if (p !== from.prey && Math.abs(p.x - from.x) < from.r + BOSS.reach && Math.abs(p.y - from.y) < from.r + 1.6) this.hurtHero(atk, { kind: from.kind, rank: 'boss', prey: p }, how, raw);      // a boss's blow catches everyone standing close, unless it has put its head down and gone for one of them
     if (this.ending) return true;
     if (aimed && from.prey.mate) return from.prey.out || from.prey.dodge ? false : this.hurtMate(from.prey, atk, from, how, raw);
-    if (h.dodge || h.downed) return false;
+    if (h.dodge || h.downed || h.lifted) return false;
     if (from && this.goats.length) { for (const g of this.goats) if (!g.out && Math.abs(g.x - h.x) < 3 && Math.abs(g.y - h.y) < 1 && this.rand() < g.cover) return this.hurtGoat(g, atk, from, how); }      // the goat got in the way
     const up = this.mates.filter((c) => !c.out);
     if (!aimed && up.length && this.rand() < 1 - LEAD_SHARE) return this.hurtMate(up[Math.floor(this.rand() * up.length)], atk, from, how, raw);      // a companion takes this one

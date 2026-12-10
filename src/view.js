@@ -164,7 +164,8 @@ export class RunView {
     hero.group.position.set(hx, hy, 0);
     this.attackT = Math.max(0, this.attackT - dt);
     let anim = { walk: 'walk', climb: 'climb', fall: 'fall', guard: 'guard', idle: 'idle', cheer: 'cheer', retreat: 'walk', down: 'hurt', loot: 'work', reach: 'work', drink: 'work',
-      gather: 'work', rest: 'idle', descend: 'climb', attack: 'attack', bash: 'attack', cut: 'attack', muse: 'idle' }[h.state] || 'idle';
+      gather: 'work', rest: 'idle', descend: 'climb', attack: 'attack', bash: 'attack', cut: 'attack', muse: 'idle', lifted: 'fall' }[h.state] || 'idle';
+    if (h.state === 'lifted') { const at = this.liftAt || [hx, hy + 2.2]; hero.group.position.set(at[0], at[1] - 1.0, 0.4); }      // in the player's hand: wherever the pointer is, or just overhead
     if (h.state === 'bash') {                              // hammering at the cracked wall
       this.bashT -= dt;
       if (this.bashT <= 0) { this.bashT = 0.36; hero.play('attack', true); sfx('thud'); this.sparks.burst(hx + h.face * 0.8, hy + 0.9, 0.6, SPARK.stone, { count: 6, speed: 2 }); }
@@ -174,7 +175,8 @@ export class RunView {
     if (anim !== 'attack' || hero.anim !== 'attack') hero.play(anim);
     const ladder = h.state === 'climb' || h.state === 'descend';
     hero.face(ladder ? 1 : h.state === 'retreat' ? -h.face : h.face, ladder);
-    hero.mesh.rotation.z += ((h.state === 'down' ? -Math.PI / 2 : 0) - hero.mesh.rotation.z) * Math.min(1, dt * 8);
+    if (h.state === 'lifted') hero.mesh.rotation.z = Math.sin(t * 19) * 0.32;      // wriggling
+    else hero.mesh.rotation.z += ((h.state === 'down' ? -Math.PI / 2 : 0) - hero.mesh.rotation.z) * Math.min(1, dt * 8);
     hero.flash = h.hurt > 0.14 ? 0.8 : 0;
     hero.update(dt);
     hero.setLight(this.world.spriteLight(hx, hy + 0.8, this.tmp));
