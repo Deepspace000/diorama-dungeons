@@ -340,6 +340,7 @@ export class RunView {
       case 'slam': sp.burst(e.x, e.y + 0.05, 0.4, SPARK.dust, { count: 26, speed: 4, up: 1.2, life: 0.6, spread: 1.6 }); sfx('slam'); this.shake = 0.42; break;
       case 'bossSplit': sp.burst(e.x, e.y + 0.8, 0.3, SPARK.white, { count: run.many > 1 ? 10 : 24, speed: 4 }); sfx('pop'); break;
       case 'cloud': sp.burst(e.x, e.y, 0.3, SPARK.spores, { count: 26, speed: 1.6, up: 0.4, gravity: 0, life: 1.4, spread: e.r, size: 2 }); sfx('hiss'); break;
+      case 'smite': sp.burst(e.x, e.y, 0.4, [2.6, 0.7, 1.8], { count: 34, speed: 4.4, up: 1.2, life: 0.7, spread: 0.5, size: 2 }); hud.float(`God hand! -${e.dmg}`, e.x, e.y + 1.2, '#ff8ad0', true); sfx('slam'); this.shake = Math.max(this.shake, 0.22); break;      // the player's own hand comes down
       case 'heal': sp.burst(e.x, e.y + 0.8, 0.3, SPARK.heal, { count: 22, speed: 1.4, up: 2.2, gravity: -1, life: 1.1, spread: 0.7 }); hud.float(`+${e.amount} ♥`, e.x, e.y + 1.6, '#7dffb0'); sfx('heal'); break;
       case 'levelUp': {                                    // rare, so make a show of it
         sp.burst(e.x, e.y + 0.9, 0.3, SPARK.gold, { count: 40, speed: 3.4, up: 2.6, gravity: 2, life: 1.0 });

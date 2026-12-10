@@ -289,6 +289,23 @@ function overWall(secret, cx, cy) {
   const near = touch.on ? 20 : 8;
   return cx > x0 - near && cx < x1 + near && cy > y0 - near && cy < y1 + near;
 }
+// ── the player's hand ──  With nudges on, the pointer over the dungeon is a pink hand that taps the air. A click with it
+// points at a place: the adventurer answers, may stop or walk over, and a creature is struck if there is god hand left.
+const HAND = ['........11......', '.......1221.....', '.......1221.....', '.......1221.....', '.......1221.....', '.......122111...', '....11.12212211.', '...121.122122121', '...1221222222221', '....122222222221', '....122222222221', '.....12222222221', '.....1222222221.', '......122222221.', '.......1222221..', '.......1111111..'];
+const handFrames = [0, 1, 2, 1].map((lift) => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 40; const g = cv.getContext('2d'), s = 2;
+  HAND.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = ch === '1' ? '#5a1038' : y < 6 ? '#ff9ad0' : '#ff5fb4'; g.fillRect(x * s, (y + lift) * s + 2, s, s); }));
+  if (lift === 0) { g.fillStyle = '#fff2a8'; for (const [x, y] of [[4, 1], [12, 1], [2, 5]]) g.fillRect(x * s, y * s, s, s); }      // a twinkle as the finger comes down
+  return `url(${cv.toDataURL()}) ${8 * s + 1} ${2 + lift * s}, pointer`;
+});
+let handOn = false;
+const handNow = () => handFrames[Math.floor(performance.now() / 170) % handFrames.length];
+setInterval(() => { if (handOn) document.body.style.cursor = handNow(); }, 170);
+// Where in the dungeon the pointer is: on the plane the adventurers walk in.
+function worldAt(cx, cy) {
+  v3.set(cx / window.innerWidth * 2 - 1, -(cy / window.innerHeight) * 2 + 1, 0.5).unproject(camera); v3.sub(camera.position).normalize();
+  const k = (0.3 - camera.position.z) / v3.z; return [camera.position.x + v3.x * k, camera.position.y + v3.y * k];
+}
 let pull = null;                                             // the report card being dragged up or down
 window.addEventListener('wheel', (e) => { if (mode === 'report' && shutAt) shutAt = Date.now() + SHUT_AFTER * 1000; if (mode === 'report' && hud.scrollReport(e.deltaY * 0.3)) return; zoomTo = clamp(zoomTo - e.deltaY * 0.0012, 0, 1); }, { passive: true });
 onPinch(() => { pull = null; }, (ratio) => { zoomTo = clamp(zoomTo + Math.log(ratio) * 0.9, 0, 1); });       // two fingers zoom, as the wheel does
@@ -297,7 +314,8 @@ window.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'touch') { mouse.x = e.clientX / window.innerWidth * 2 - 1; mouse.y = e.clientY / window.innerHeight * 2 - 1; }
   if (pull && hud.report) { const R = hud.report, d = (e.clientY - pull.y) / hud.zoom; pull.y = e.clientY; hud.scrollReport(pull.bar && R.bar ? d * R.max / R.bar.travel : -d); }
   if (e.pointerType === 'touch') return;
-  document.body.style.cursor = hud.hover(e.clientX, e.clientY) || overSecretWall(e.clientX, e.clientY) >= 0 ? 'pointer' : 'default';
+  const overButton = hud.hover(e.clientX, e.clientY); handOn = !overButton && nudges && mode === 'run' && !!run && !run.ending;
+  document.body.style.cursor = handOn ? handNow() : overButton || overSecretWall(e.clientX, e.clientY) >= 0 ? 'pointer' : 'default';
 });
 function leave(how) {                                 // done with this run: its window closes, or the town opens
   if (framed) window.parent.__closeFrame(window.frameElement);
@@ -331,6 +349,10 @@ window.addEventListener('pointerdown', (e) => {
   else if (!hit) {
     const i = overSecretWall(e.clientX, e.clientY);
     if (i >= 0 && nudge(i ? 'secret:' + i : 'secret')) { const [wx, wy] = secretsOf(run.floor)[i].wall[0]; sfx('click'); sparks.burst(wx + 0.5, wy + 1, 1.6, [2.2, 2.0, 1.2], { count: 12, speed: 1.6, life: 0.6 }); }
+    else if (i < 0 && nudges && run && mode === 'run') {      // the hand points: wherever it is, the adventurer is told
+      const [wx, wy] = worldAt(e.clientX, e.clientY);
+      if (nudge(`point:${wx.toFixed(1)}:${wy.toFixed(1)}`)) { sfx('click'); sparks.burst(wx, wy, 0.6, [2.4, 0.7, 1.6], { count: 10, speed: 1.4, up: 0.6, life: 0.5 }); }
+    }
   }
 });
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { pull = null; sliding = null; });

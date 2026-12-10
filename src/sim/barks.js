@@ -171,6 +171,15 @@ export const BARKS = {
   notDead: ["{who} isn't dead, how dare you."],
   mateOut: ['Poor {who}.', 'They tried so hard.', "It's a shame about {who}.", '{who} is dead.', "We'll see {who} again.", '{who} will be in town, having a drink most likely.', 'Aw, I miss {who}.', 'One of us is down! Go back up and wait.', 'That is one fewer. Close up!', 'Get clear, we will manage.', 'Back up the ladder with you. We go on.', 'Down! Somebody is down!',
     'Wait at the entrance. We will fetch you.', 'They are out of it. Keep moving.', 'One of us is out. Stay close!', 'Go and sit down. That is an order.', 'We will finish this for you.'],
+  // the player's hand, pointing: at nothing much, at a trap, at the boss, at some other creature, at something worth a look,
+  // on getting there, and when the hand itself strikes a creature (the god hand, from the trader)
+  pointed: ['Huh? Yes?', 'Yes?', 'Oh, OK.', 'Thank you for alerting me.', 'Are you showing me something?', 'Yes, what is it?', 'Oh, thank you for showing me.'],
+  pointTrap: ['Thank you for showing me.', 'Oh! I would have walked right into that.', 'I see it now. Thank you.'],
+  pointBoss: ["Yes, that's the boss. I'll do my best.", 'I had noticed, yes. It is rather large.', 'The big one. I know. I am working up to it.'],
+  pointMob: ['Yes, I see it.', 'That one? I am on it.', 'It has seen me too, I think.'],
+  pointThing: ['Oh? Let me have a look.', 'That does look interesting.', 'Over there? All right.'],
+  pointArrive: ['Hm. So that is what it is.', 'Well spotted.', 'I see. Thank you for showing me.'],
+  smite: ['Was that you?', 'Thank you! Whoever you are.', 'A hand from above. Good.', 'I will take the help.'],
   reply: ['Yes.', 'No.', 'Maybe.', 'I agree.', 'Such insight.', 'You think?', 'OK already.', 'Enough!', 'Whatever.', 'Bro...', 'If you think so...', 'Hmmm.'],
   together: ['Stay close, all of you.', 'Company, for once. Good.', 'Mind where you swing that.', 'Stick together. No wandering.', 'I lead. You follow. Simple.', 'More of us this time. Good.', 'Keep up back there.',
     'Watch each other. I will watch the front.', 'Nobody gets left behind. Not for long, anyway.', 'Right, you lot. Down we go.'],
@@ -180,6 +189,7 @@ export const BARKS = {
 // How often each kind of line may come up: seconds before the same kind can be said again,
 // and the chance it is said at all when its moment arrives. Urgent lines skip the general pause.
 const RULES = {
+  pointed: { urgent: true }, pointTrap: { urgent: true }, pointBoss: { urgent: true }, pointMob: { urgent: true }, pointThing: { urgent: true }, pointArrive: { urgent: true }, smite: { urgent: true, chance: 0.7 },
   start: { urgent: true }, startAgain: { urgent: true }, arrive: { wait: 999 },
   see: { urgent: true }, seeAgain: { chance: 0.4, wait: 11 },
   kill: { chance: 0.38, wait: 8.5 }, weakHit: { chance: 0.5, wait: 30 }, crit: { chance: 0.42, wait: 14 },
@@ -533,7 +543,7 @@ export function tongue(kin, text, name = 'Me') {
 addLines(BARKS, HILL_BARKS); addLines(VOICE_LINES, HILL_VOICES); addLines(KIN_LINES, HILL_KIN); Object.assign(RULES, HILL_RULES);
 addLines(BARKS, QUEST_BARKS); addLines(VOICE_LINES, QUEST_VOICES); Object.assign(RULES, QUEST_RULES);
 
-const ALWAYS_SAID = { tooHard: 1, retreat: 1, see: 1, treasure: 1, questFind: 1, questRescue: 1, questHunt: 1, rise: 1 };      // even the quiet ones say these
+const ALWAYS_SAID = { pointed: 1, pointTrap: 1, pointBoss: 1, pointMob: 1, pointThing: 1, pointArrive: 1, tooHard: 1, retreat: 1, see: 1, treasure: 1, questFind: 1, questRescue: 1, questHunt: 1, rise: 1 };      // even the quiet ones say these
 // A line is remembered as a short number worked out from its words, so the memory stays small
 // and lines can be added or reworded freely.
 const mark = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } h >>>= 0; return (h ^ (h >>> 20)) & 0xfffff; };
@@ -547,7 +557,7 @@ let talkLevel = 10;
 export const setTalk = (n) => { talkLevel = Math.max(0, Math.min(10, Number(n ?? TALK))); };
 export const talkNow = () => talkLevel;
 const quietSpell = () => 60 * ((10 - talkLevel) / 10) ** 2;
-const MUST_SAY = new Set(['tooHard', 'levelUp', 'retreat', 'fall']);
+const MUST_SAY = new Set(['tooHard', 'levelUp', 'retreat', 'fall', 'pointed', 'pointTrap', 'pointBoss', 'pointMob', 'pointThing', 'pointArrive', 'smite']);
 
 // Lines that would be out of place in a dungeon, going by what they mention: the hollow is Glowcap
 // Hollow, the Painted Hills are built of brick and are no caves, and not every dungeon has slimes.

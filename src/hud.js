@@ -419,6 +419,7 @@ export class Hud {
     drawText(c, label, x0, y - 10, full ? '#ff8a6a' : '#cfc8e8');
     if (can) { const text = h.auto ? 'auto' : 'by hand'; this.button('pack:auto', text, x0 - textWidth(text) - 12, y, h.auto ? undefined : { fill: 'rgba(90,60,20,0.92)', edge: '#ffcb52', color: '#fff2a8' }); }
     if (tip) drawText(c, tip, Math.max(4, W - 8 - textWidth(tip)), y - 22, '#fff2a8');
+    else if (h.handsMax) { const t = `God hand ${h.hands}/${h.handsMax}`; drawText(c, t, Math.max(4, W - 8 - textWidth(t)), y - 11, h.hands ? '#ff8ad0' : '#8f88aa'); }      // strikes of the god hand left this run
   }
   // shut: what closing it does. It puts a red cross on the corner, and a click outside does the same.
   panel(x, y, w, h, shut = null) {

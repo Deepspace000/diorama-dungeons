@@ -13,7 +13,7 @@ import { decorOf, decorTotal } from './decor.js';
 import { useWords } from './script.js';
 import { GOAT, GRAZE, freshGoats, allGoats, goatOf, goatGoes } from './goats.js';
 import { PETS, PET_TAGS, PET_LIMIT, PET_XP, PET_REST, petWell, nameFor, companionsOf, hasRoom } from './pets.js';
-import { WEAPONS, PACKS, KIT, POTION, draughtOf, roman, STYLES, CAST, NAMES, KIN, DRUNK, KNOW_AT, SKILLS, WORN, TONICS, kitCap, kitOf, gearOf, ITEM_LEVELS, levelled, lvOf, levelCost, armAt, armOf, wornAt, wornOf, doesArm, doesWorn, DRAUGHT, draughtLv, OLD_PACKS } from '../sim/gear.js';
+import { WEAPONS, PACKS, KIT, POTION, draughtOf, roman, STYLES, CAST, NAMES, KIN, DRUNK, KNOW_AT, SKILLS, WORN, TONICS, kitCap, kitOf, gearOf, ITEM_LEVELS, levelled, lvOf, levelCost, armAt, armOf, wornAt, wornOf, doesArm, doesWorn, DRAUGHT, draughtLv, OLD_PACKS, GOD_HAND } from '../sim/gear.js';
 import { MOBS, HARD } from '../sim/run.js';
 import { QUESTS, QUESTS_AT_ONCE, ASK_AGAIN, PLACES_HIDDEN, askOf, payOf, questsFor } from './quests.js';
 import { DEF, defOf, span, overrunIn, priceOf, wageOf, TRAP, WARN_HOURS } from './defences.js';
@@ -172,6 +172,8 @@ export function shopList(hero, gold, built = { tavern: true }, finds = {}, world
     const have = world.have || 0, held = world.owned || 0, pens = PET_LIMIT * (world.heroes || 1);
     add('pet:' + kind, P.name, `${PET_TAGS[kind] || "Bites"}. Eats ${P.keep} ● a run`, P.price, wants('pets') || (hero.level < P.need ? `Needs level ${P.need}` : have >= PET_LIMIT ? `Has ${PET_LIMIT} companions` : held >= pens ? 'The stable is full' : ''), { at: ['pets'], icon: 'pet:' + kind, keep: P.keep });
   }
+  { const L = hero.hand || 0, to = Math.min(GOD_HAND.most, L + 1), top = L >= GOD_HAND.most;      // the god hand: your own hand strikes a creature, so many times a run
+    add('hand', `God hand ${roman(to)}`, `click a creature to strike it yourself, ${GOD_HAND.strikes(to)} times a run`, GOD_HAND.costs[to], top ? 'Top level' : wants('trader'), { at: ['trader'], icon: 'gloves', have: top, owned: L > 0, lv: L, to, now: L ? `${GOD_HAND.strikes(L)} strikes a run` : '', steps: Array.from({ length: GOD_HAND.most }, (_, i) => ({ level: i + 1, does: `${GOD_HAND.strikes(i + 1)} strikes a run`, cost: GOD_HAND.costs[i + 1] })) }); }
   const next = PACKS[(hero.pack || 0) + 1];
   if (next) add('pack', `${next.name}, ${next.slots} slots`, `one more slot (now ${pack.slots})`, next.cost, next.slots > 5 ? wants('trader') || level('trader', next) : '', { needs: next.needs, at: next.slots > 5 && built.trader ? ['trader'] : ['tavern', 'trader'], icon: 'pack', owned: true, lv: hero.pack || 0, to: (hero.pack || 0) + 1, now: `${pack.slots} slots`, steps: PACKS.slice(1).map((P, i) => ({ level: i + 1, does: `${P.slots} slots`, cost: P.cost })) });
   return out;
@@ -191,6 +193,7 @@ export function giveTo(hero, id) {
     if (was === name) hero.lv[name] = Math.min(ITEM_LEVELS, lvOf(hero, name) + 1); else { delete hero.lv[was]; hero.worn[place] = name; hero.lv[name] = 1; }
   }
   else if (kind === 'draught') hero.draught = Math.min(DRAUGHT.most, draughtLv(hero) + 1);
+  else if (kind === 'hand') hero.hand = Math.min(GOD_HAND.most, (hero.hand || 0) + 1);
   else if (kind === 'tonic') hero.tonic = name;
   else if (kind === 'tea') { if (name === 'clear') hero.drunkUntil = 0; else hero.morale = Math.max(hero.morale, MORALE.steady); }
   else if (kind === 'potion') hero.potions++;
@@ -539,7 +542,7 @@ export class Game {
     const snap = (h) => ({
       name: h.name, level: h.level, xp: h.xp, traits: h.traits, look: h.look, voice: h.voice, style: h.style, kin: h.kin, voiceKnown: !!h.last || h.heard || h.id === this.heroes[0].id,
       health: h.health, drunk: Math.max(0, (h.drunkUntil - now) / 1000), limber: h.limberUntil > now,
-      kit: { ...h.kit }, worn: { ...h.worn }, tonic: h.tonic || null, mood: moodOf(h), weapons: [...h.weapons], potions: h.potions, nets: h.nets || 0, cages: h.cages || 0, lv: h.lv ? { ...h.lv } : null, draught: h.draught || 1, heals: Math.max(1, Math.round(this.stats(h).hpMax * draughtOf(this.built, h).share)), slots: slotsOf(h), knows: { ...h.knows }, auto: h.auto, said: h.said || null,
+      kit: { ...h.kit }, worn: { ...h.worn }, tonic: h.tonic || null, mood: moodOf(h), weapons: [...h.weapons], potions: h.potions, nets: h.nets || 0, cages: h.cages || 0, lv: h.lv ? { ...h.lv } : null, draught: h.draught || 1, ...(h.hand ? { hand: h.hand } : {}), heals: Math.max(1, Math.round(this.stats(h).hpMax * draughtOf(this.built, h).share)), slots: slotsOf(h), knows: { ...h.knows }, auto: h.auto, said: h.said || null,
     });
     for (const h of crew) { h.doing = null; h.treat = null; if (!own) h.tryingSince = now; if (mates.length) h.repeat = null; }      // a standing order is for someone going alone
     const rec = {
