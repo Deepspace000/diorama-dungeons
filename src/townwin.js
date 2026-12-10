@@ -55,7 +55,7 @@ const desk = params.has('sample') ? { state: async () => sample, onChange() {}, 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = true; window.__gl = renderer; window.__scene = () => scene;      // testing aids
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = Number(params.get('exposure') || 1.15);
 const scene = new THREE.Scene();
@@ -351,7 +351,7 @@ function goatUnder(cx, cy) {
 
 // ── plots ──  With the pot's card open, every plot there is gold enough to build on lights up with the outline of a house.
 const ghosts = town.sites.filter((q) => (q.plot && q.building) || q.house).map((site) => {
-  const g = new THREE.Group(), m = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffcb52, opacity: 0, side: THREE.DoubleSide, ...o }), line = new THREE.LineBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0 });
+  const g = new THREE.Group(), m = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffcb52, opacity: 0, side: THREE.DoubleSide, forceSinglePass: true, ...o }), line = new THREE.LineBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 3.5), m()), walls = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 3), m()), top = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.3, 4), m()); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.06; walls.position.y = 1.05; top.position.y = 2.7; top.rotation.y = Math.PI / 4;
   const e1 = new THREE.LineSegments(new THREE.EdgesGeometry(walls.geometry), line), e2 = new THREE.LineSegments(new THREE.EdgesGeometry(top.geometry), line); e1.position.copy(walls.position); e2.position.copy(top.position); e2.rotation.copy(top.rotation);
   g.add(floor, walls, top, e1, e2); g.position.set(site.at.x, 0, site.at.z); g.visible = false; scene.add(g);
@@ -1409,11 +1409,11 @@ function openFrame(runId, mode = 'float', visit = 0) {
   Object.assign(box, { mode, side, big, who: rec ? rec.hero.name : 'Your adventurer', float: { width: bw, height: bh, left: Math.max(4, Math.min(W - bw - 6, Math.round(W * 0.4) + n * 26)), top: Math.max(4, Math.min(H - bh - 6, headRoom() + n * 26)) } });
   if (touch.on && upright()) box.float = { width: W - 24, height: Math.min(bh, Math.round(H * 0.5)), left: 12, top: Math.max(4, H - Math.min(bh, Math.round(H * 0.5)) - 58 - n * 26) };       // a tablet held upright: across the foot of the page
   name.textContent = visit ? `A visit to ${DUNGEONS[visit].name}` : rec ? runTitle(rec) : 'A dungeon run';
-  frame.src = new URL((visit ? `./visit.html?dungeon=${visit}` : `./dungeon.html?run=${runId}`) + (params.get('slot') ? `${visit ? '&' : '&'}slot=${params.get('slot')}` : ''), location.href).href;
+  frame.src = new URL((visit ? `./visit.html?dungeon=${visit}` : `./dungeon.html?run=${runId}`) + (params.get('slot') ? `&slot=${params.get('slot')}` : ''), location.href).href;
   if (visit) small.style.display = 'none';
   tools.append(small, side, big, shut); bar.append(name, tools); box.append(bar, frame); document.body.append(box); frames.set(runId, box);
   const idOf = () => [...frames].find(([, v]) => v === box)[0];
-  const close = () => { box.remove(); frames.delete(idOf()); layout(); };
+  const close = () => { try { if (frame.contentWindow && frame.contentWindow.__bye) frame.contentWindow.__bye(); } catch { /* it has gone already */ } box.remove(); frames.delete(idOf()); layout(); };
   shut.addEventListener('click', close);
   small.addEventListener('click', () => { const was = box.mode; minis.set(idOf(), {}); setMode(box, 'min'); box.was = was; });
   side.addEventListener('click', () => setMode(box, box.mode === 'dock' ? 'float' : 'dock'));

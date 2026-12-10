@@ -94,7 +94,7 @@ export class RunView {
     this.world = world; this.floor = f;
     for (const v of this.mobs.values()) this.dropMob(v);
     this.mobs.clear();
-    for (const p of this.props) this.root.remove(p.sprite.group);
+    for (const p of this.props) { this.root.remove(p.sprite.group); p.sprite.dispose(); }
     for (const p of this.wanted || []) this.dropWanted(p);
     for (const w of this.webs || []) { this.root.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.map.dispose(); w.mesh.material.dispose(); }
     this.props = []; this.webs = []; this.wanted = [];
@@ -102,7 +102,7 @@ export class RunView {
     f.stops.forEach((s, i) => {
       if (s.type === 'web') {                                // a curtain from floor to roof
         const tall = Math.max(2, (s.roof ?? s.y + 2) + 1 - s.y), light = world.spriteLight(s.x, s.y + tall / 2, this.tmp), k = 0.35 + 0.25 * Math.min(2, Math.max(light[0], light[1], light[2]));
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.25, tall), new THREE.MeshBasicMaterial({ map: webTexture(tall), transparent: true, depthWrite: false, color: new THREE.Color(k, k, k * 1.08), side: THREE.DoubleSide }));
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.25, tall), new THREE.MeshBasicMaterial({ map: webTexture(tall), transparent: true, depthWrite: false, color: new THREE.Color(k, k, k * 1.08), side: THREE.DoubleSide, forceSinglePass: true }));
         mesh.position.set(s.x, s.y + tall / 2, 0.35); mesh.visible = !run.done[i];
         this.root.add(mesh); this.webs.push({ stop: i, mesh });
         return;
@@ -138,7 +138,7 @@ export class RunView {
     }
     this.wanted.push(p);
   }
-  dropWanted(p) { this.root.remove(p.halo); p.halo.material.dispose(); if (p.sprite) this.root.remove(p.sprite.group); if (p.mesh) { this.root.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.map.dispose(); p.mesh.material.dispose(); } }
+  dropWanted(p) { this.root.remove(p.halo); p.halo.material.dispose(); if (p.sprite) { this.root.remove(p.sprite.group); p.sprite.dispose(); } if (p.mesh) { this.root.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.map.dispose(); p.mesh.material.dispose(); } }
   propFor(stop) { return this.props.find((p) => p.stop === stop); }
   addMob(m) {
     if (this.mobs.has(m.id)) return;
@@ -154,7 +154,7 @@ export class RunView {
     sprite.group.position.set(m.x, m.y, big ? -0.25 : 0.1 + (m.id % 5) * 0.03);
     this.root.add(sprite.group); this.mobs.set(m.id, v);
   }
-  dropMob(v) { this.root.remove(v.sprite.group); if (v.shadow) this.root.remove(v.shadow); if (v.thread) this.root.remove(v.thread); }
+  dropMob(v) { this.root.remove(v.sprite.group); v.sprite.dispose(); if (v.shadow) { this.root.remove(v.shadow); v.shadow.geometry.dispose(); } if (v.thread) { this.root.remove(v.thread); v.thread.geometry.dispose(); } }
 
   // ── every frame: put everything where the simulation says it is ──
   frame(run, alpha, dt, t) {

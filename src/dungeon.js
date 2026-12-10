@@ -46,7 +46,7 @@ const canvas = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = true; window.__gl = renderer; window.__scene = () => scene;      // testing aids
 renderer.toneMapping = { aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping }[params.get('tone')] || THREE.NeutralToneMapping;
 renderer.toneMappingExposure = Number(params.get('exposure') || 1.0);
 
@@ -81,7 +81,7 @@ scene.add(world.group);
 function showFloor() {
   world.dispose();
   world = buildWorld(showOnly || run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0, theme: level.theme });
-  scene.add(world.group);
+  scene.add(world.group); lens.warm();
   view.setFloor(world, run);
   shownFloor = run.floorIndex; needFloor = false; veil = 1;
   follow.set(run.floor.start.x + 0.5, world.size.h - 2, 0);
@@ -111,7 +111,13 @@ function slide(cssX) { const k = sliding.slice(5), n = hud.slideAt(sliding, cssX
 // how many monsters live in this dungeon right now: the count the town keeps, less the ones beaten on this run so far
 function monstersLeft() { if (!game || !game.pop || !run || !run.stats) return null; const p = popOf(game, level.id, Date.now()), others = (game.runs || []).filter((r) => r.levelId === level.id && (!record || r.id !== record.id)).reduce((a, r) => a + ((r.status || {}).kills || 0), 0);      // everyone down here just now counts, so two windows on one dungeon agree
   return p.settled ? null : { left: Math.max(0, p.left - (run.stats.kills || 0) - others), max: p.max }; }
-if (desk) desk.onChange((s) => { game = s; useWords(s.settings); if (!sliding) { const l = lookOf(s.settings); if (JSON.stringify(l) !== JSON.stringify(look)) { look = l; applyLook(renderer, lens, EXPOSURE, look); } } });
+// A page shown in a frame over the town listens to the town's own desk. When the frame is shut it must stop listening and give its
+// graphics back: left alone, the desk kept calling every shut frame twice a second for as long as the town stayed open, and held
+// on to all of its scenery (every dungeon window opened and shut cost memory that never came back).
+const heard = []; let gone = false;
+const hear = (fn) => { const off = desk.onChange((s) => { if (!gone) fn(s); }); if (typeof off === 'function') heard.push(off); };
+if (framed) { window.__bye = () => { if (gone) return; gone = true; for (const off of heard) off(); try { renderer.dispose(); renderer.forceContextLoss(); } catch { /* already lost */ } }; window.addEventListener('pagehide', window.__bye); }
+if (desk) hear((s) => { game = s; useWords(s.settings); if (!sliding) { const l = lookOf(s.settings); if (JSON.stringify(l) !== JSON.stringify(look)) { look = l; applyLook(renderer, lens, EXPOSURE, look); } } });
 
 // camera state: mouse wheel zooms between the whole cross-section and a close view of the adventurer
 let zoom = clamp(Number(params.get('zoom') ?? 0.05), 0, 1), zoomTo = zoom;
@@ -252,7 +258,6 @@ async function again() {
   if (out) attach(out.rec); else hud.say('Not just now.');
 }
 
-window.__hud = hud;                                  // testing aid
 let aside = 0;
 const mouse = { x: 0, y: 0 }, follow = new THREE.Vector3(level.floors[0].start.x + 0.5, level.floors[0].grid.h - 2, 0), focusPoint = new THREE.Vector3(), v3 = new THREE.Vector3();
 function placeCamera(t, dt) {
@@ -332,9 +337,9 @@ function worldAt(cx, cy) {
   const k = (0.3 - camera.position.z) / v3.z; return [camera.position.x + v3.x * k, camera.position.y + v3.y * k];
 }
 // Holding the button down on the adventurer picks them up: they hang from the hand, wriggling, and go back where they were when let go.
-let holdTimer = null, holding = false; const pointerAt = { x: 0, y: 0 };
+let holdTimer = null, holdTap = null, holding = false; const pointerAt = { x: 0, y: 0 };
 function overHero(cx, cy) { if (!run || !nudges || mode !== 'run') return false; const h = run.hero, a = project(h.x, h.y, 0.3), b = project(h.x, h.y + 1.9, 0.3), tall = Math.max(24, a[1] - b[1]); return Math.abs(cx - a[0]) < tall * 0.45 && cy < a[1] + 6 && cy > b[1] - 6; }
-function letGo() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } if (holding) { holding = false; nudge('drop'); return true; } return false; }
+function letGo() { holdTap = null; if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } if (holding) { holding = false; nudge('drop'); return true; } return false; }
 let pull = null;                                             // the report card being dragged up or down
 window.addEventListener('wheel', (e) => { if (mode === 'report' && shutAt) shutAt = Date.now() + SHUT_AFTER * 1000; if (mode === 'report' && hud.scrollReport(e.deltaY * 0.3)) return; zoomTo = clamp(zoomTo - e.deltaY * 0.0012, 0, 1); }, { passive: true });
 onPinch(() => { pull = null; }, (ratio) => { zoomTo = clamp(zoomTo + Math.log(ratio) * 0.9, 0, 1); });       // two fingers zoom, as the wheel does
@@ -381,13 +386,13 @@ window.addEventListener('pointerdown', (e) => {
     if (i >= 0 && nudge(i ? 'secret:' + i : 'secret')) { const [wx, wy] = secretsOf(run.floor)[i].wall[0]; sfx('click'); sparks.burst(wx + 0.5, wy + 1, 1.6, [2.2, 2.0, 1.2], { count: 12, speed: 1.6, life: 0.6 }); }
     else if (i < 0 && nudges && run && mode === 'run') {      // the hand points: wherever it is, the adventurer is told
       pointerAt.x = e.clientX; pointerAt.y = e.clientY;
-      if (overHero(e.clientX, e.clientY)) { const x0 = e.clientX, y0 = e.clientY; holdTimer = setTimeout(() => { holdTimer = null; if (nudge('lift')) { holding = true; sfx('jump'); } }, 260); holdTimer.tap = () => { const [px, py] = worldAt(x0, y0); if (nudge(`point:${px.toFixed(1)}:${py.toFixed(1)}`)) sfx('click'); }; return; }      // a quick tap pokes them; holding lifts them
+      if (overHero(e.clientX, e.clientY)) { const x0 = e.clientX, y0 = e.clientY; holdTimer = setTimeout(() => { holdTimer = null; holdTap = null; if (nudge('lift')) { holding = true; sfx('jump'); } }, 260); holdTap = () => { const [px, py] = worldAt(x0, y0); if (nudge(`point:${px.toFixed(1)}:${py.toFixed(1)}`)) sfx('click'); }; return; }      // a quick tap pokes them; holding lifts them
       const [wx, wy] = worldAt(e.clientX, e.clientY);
       if (nudge(`point:${wx.toFixed(1)}:${wy.toFixed(1)}`)) { sfx('click'); sparks.burst(wx, wy, 0.6, [2.4, 0.7, 1.6], { count: 10, speed: 1.4, up: 0.6, life: 0.5 }); }
     }
   }
 });
-for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { pull = null; sliding = null; if (holdTimer && holdTimer.tap) { const tap = holdTimer.tap; clearTimeout(holdTimer); holdTimer = null; tap(); } else letGo(); });
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { pull = null; sliding = null; if (holdTimer && holdTap) { const tap = holdTap; clearTimeout(holdTimer); holdTimer = null; holdTap = null; tap(); } else letGo(); });      // the tap is kept beside the timer: in a browser a timer is a number, and a number cannot carry it
 // a name can be typed straight in, or in the text box a tablet needs before it will show its keyboard
 const nameBox = document.getElementById('name');
 function nameDone() { const name = hud.key({ key: 'Enter' }); nameBox.blur(); nameBox.style.display = 'none'; window.scrollTo(0, 0); if (name) { sfx('click'); named(name); } }

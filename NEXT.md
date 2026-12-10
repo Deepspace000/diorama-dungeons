@@ -6,7 +6,7 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 ## PAUSED 10 December 2026: where the work stands, and the plan
 
-Paused at the user's request. Everything below is on `main` and pushed. The last release is 0.0.33; nothing after it has been released. All checks pass (`npm test`).
+Paused at the user's request, picked up again the same day for step 1 and a speed pass. Everything below is on `main` and pushed. The last release is 0.0.33; nothing after it has been released. All checks pass (`npm test`).
 
 ### Done since 0.0.33, not released
 - Newcomers come stronger at level 1 (`NEWCOMER_KIT`), and at higher levels only once a dungeon beyond the bridge is won (see the section below).
@@ -20,11 +20,30 @@ Paused at the user's request. Everything below is on `main` and pushed. The last
 - The last monster of a dungeon ends the run there and then (`rec.left`, `popLeft`, `settledHere`), and the report card opens with DUNGEON SETTLED, fireworks, and what can now be done there. Less than one monster counts as none (`lower`).
 - Building takes time (`BUILD` in `src/game/state.js`: 300 seconds with the game open, 12 times as long closed; `game.works`, `begun`, `raise`). The plot's name tag counts down, and the plot card and the Beds card say how long is left. The checks set `BUILD.seconds = 0` except for the one that tests it. Shop improvements and residents' houses still go up at once.
 
-### NOT seen on screen (only checked in simulated runs)
-The pink hand and its two animations; pointing, poking and lifting in a real window; the god hand's strike and its counter; the DUNGEON SETTLED card and fireworks; the building countdown on a plot; the poster's power label; the Kit page with levels and the tiredness bar; the armourer, trader and herbatorium shelves with levels. The rig's town page takes three or four minutes to give its first picture while the user's own game is running: use `timeout 280`.
+### Seen on screen on 10 December 2026, and what was put right (step 1 of the plan is done)
+Everything in the old "not seen" list has now been looked at in a real window (the hand itself is a mouse pointer, which a screenshot cannot hold: its frames were drawn out to a picture instead). Put right:
+- The notice board's ribbons were blank: the line that draws a newcomer's name and power had slipped into the comment before it (`src/townwin.js`).
+- A plot being built showed no countdown unless the pointer was on it; the tag now always shows ("Library: building 2:25").
+- A worn-out sleeper's time read "539:18"; times of an hour or more now read "8:59:19" (`clock`).
+- The top buttons (Menu, Quests, Go to, sound) were drawn over an open card and hid its close cross; they are left out while a big card is open.
+- The Kit page was cut off at the foot on a window about 825 to 1010 pixels tall; it now drops the lettering one size when it does not fit (`sheetSmall`).
+- "God hand 2/3" was drawn on top of "Pack 2/3"; it sits a line higher (`src/hud.js`).
+- A run that settles a dungeon graded "Monsters beaten 2/8  D"; it now reads "3, the last of them" and scores full marks. Its report card no longer offers Send again (it says "Settled: no monsters left").
+- A tap on the adventurer never poked them: it lifted them and left them hanging until the next click (the tap was hung on the timer, and in a browser a timer is a number). Fixed with `holdTap`.
+
+### The speed and tidiness pass, 10 December 2026
+Measured with the new `--profile=<file>` flag of the test rig (main.js), and with `window.__gl`, `window.__scene()` in the dungeon and town pages.
+- Lettering is painted once per string into a small canvas and stamped after that (`drawText` in `src/hud.js`, `inked`). Work for one frame: town 4.0 ms down to 2.2 ms, first dungeon 1.7 ms down to 1.1 ms.
+- The dungeon's stone is built in pieces 16 blocks square (`CHUNK` in `src/world.js`) so only what is on screen or in the lantern's reach is drawn. The Obsidian Spire drew 3,000,000 triangles a frame; it now draws 290,000. The picture is the same to the pixel.
+- The first frame of a scene draws everything, in view or not (`lens.warm()` in `src/post.js`), behind the loading screen. Before, 15 shaders were built in the first second of play in an area 3 dungeon, which was a stutter.
+- See-through flat sheets (sprite glows, light rays, cobwebs, mist) are drawn in one pass, `forceSinglePass`: three.js drew each twice and re-keyed its shader each time.
+- A dungeon or village shown in a frame over the town now stops listening to the desk and gives back its graphics when the frame is shut (`__bye`, `hear`; `onChange` now returns a way to stop). Before, every frame ever opened was called twice a second for as long as the town stayed open, and its scenery was never freed.
+- Sprites, shadows and threads give their shapes back when a creature dies or the floor changes (`PixelSprite.dispose`).
+- The title page no longer builds the whole post-processing chain, loads six sprite sheets, or carries two empty full-window canvases, none of which it used.
+Left alone on purpose, worth a look one day: the blow's held breath is counted down twice a frame (`src/dungeon.js` and `src/view.js`), so it lasts half as long as written, and mending it would change the feel; `src/gemtitle.js` is no longer used by anything (ask before deleting); a few unused imports and copied helpers (`cycle`, `shorten`, `rngOf`); the town page moves 1,100 objects' matrices each frame though most never move.
 
 ### The plan: what the user has asked for and is still to do, in the order I would do it
-1. Look at everything in the list above on screen, and fix what is wrong.
+1. DONE 10 December: look at everything in the list above on screen, and fix what is wrong.
 2. A game wiki that opens in a corner of the game: the settled-dungeon notes, every shop and every item with an explanation (build it from `BUILDINGS`, `WEAPONS`, `WORN`, `TONICS`, `PACKS`, `DRAUGHT`, `GOD_HAND`, `doesArm`, `doesWorn`), tiredness, morale, the hand. A "Guide" button by Menu, a card with pages; cards can already be dragged.
 3. Rename "Nudges on": the user finds it makes no sense. Suggested "Step in: on/off" or "Help: on/off", with a line saying what it allows; not yet chosen by the user.
 4. A ceremony stage with flags: awards for adventurers who have served so many hours, given at a small public ceremony that lifts morale. Needs hours served kept for each adventurer.
