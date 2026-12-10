@@ -808,13 +808,29 @@ function voideye(g, p, L = S_VOID) {
 }
 const S_DRONE = { R: ramp(['#0e1220', '#262e44', '#444e6c', '#6c7a9c', '#aab8d4'], { spec: '#ffffff', gloss: 0.95 }), eye: ['#c01818', '#ff4030', '#ffc0b0'], head: 'dome', headK: 1.1, gem: true, bands: true };
 const S_WARDEN = { R: ramp(['#0a1420', '#1c3448', '#34607a', '#5a98b0', '#a8e0f0'], { spec: '#ffffff', gloss: 0.955 }), eye: ['#10a0c0', '#40e8ff', '#d0ffff'], head: 'helm', leg: 24, bands: true, gem: true, weapon: 'sword', armour: true };
+// A star moth: broad wings that glow, each with a gold eye spot; it hangs in the air with its wings shut, then flies
+const S_MOTH = { R: ramp(['#1a1440', '#3a2c80', '#6a54c0', '#a48cf0', '#e0d4ff']), wing: ramp(['#0c3050', '#14688a', '#20a8c0', '#70e0e8', '#d8ffff'], { glow: 0.35 }), spot: glowing(['#c08010', '#ffd040', '#fff8c0'], 1), eye: glowing(['#c02060', '#ff50a0', '#ffd0e8'], 1) };
+function starmoth(g, p, L = S_MOTH) {
+  const fl = p.flap, y0 = p.bob || 0;
+  if (fl != null) for (const s of [-1, 1]) {
+    const a = lerp(-0.85, 0.45, fl), c = Math.cos(a), q = Math.sin(a);
+    g.put(g.poly([[s * 1.2, -2.4 + y0], [s * (1.5 + c * 5.5), -1.5 + y0 + q * 5.5 - 3.2 * c], [s * (1.5 + c * 9), -1.5 + y0 + q * 9], [s * (1.5 + c * 6), 2 + y0 + q * 6], [s * 1.2, 0.6 + y0]], 1.2), L.wing, { cast: false });
+    g.put(g.ell(s * (1.5 + c * 6.2), -1.2 + y0 + q * 6.2, 1.5, 1.5), L.spot, { cast: false, flat: 1 });
+    g.put(g.poly([[s * 1.1, 0.4 + y0], [s * (1.2 + c * 5.5), 2.2 + y0 + q * 4], [s * (1.2 + c * 3.6), 5.4 + y0 + q * 2], [s * 0.9, 3.4 + y0]], 1), L.wing, { cast: false, bias: -0.15 });
+    g.put(g.ell(s * (1.2 + c * 3.4), 2.8 + y0 + q * 2.4, 0.9, 0.9), L.spot, { cast: false, flat: 1 });
+  } else for (const s of [-1, 1]) g.put(g.poly([[s * 0.6, -2.6 + y0], [s * 3.4, -0.6 + y0], [s * 3, 5.6 + y0], [s * 0.6, 4.4 + y0]], 1), L.wing, { cast: false, bias: -0.1 });      // wings shut
+  g.put(g.chain([[0, -2.4 + y0, 1.5], [0, 0.6 + y0, 1.3], [0, 3.6 + y0, 0.9]]), L.R, {});
+  g.put(g.ell(0, -3.8 + y0, 1.7, 1.5), L.R, { cast: false, bias: 0.1 });
+  for (const s of [-1, 1]) { g.line(s * 0.7, -4.8 + y0, s * 2.6, -7.6 + y0, L.R, 3, 0.36); g.spot(s * 2.7, -7.8 + y0, L.spot, 2, 0.45); if (fl == null) g.line(s * 0.4, -3.8 + y0, s * 1.3, -3.7 + y0, EYE_DARK, 0, 0.36); else g.spot(s * 0.8, -3.9 + y0, L.eye, 1, 0.6); }
+}
 function starFolk() {
+  sheet('starmoth', 70, 58, 35, 30, 2.5, [{}, { flap: 0, bob: 0.8 }, { flap: 0.33, bob: 0.3 }, { flap: 0.66, bob: -0.4 }, { flap: 1, bob: -0.8 }, { flap: 0.5 }], starmoth, { hang: A([0]), fly: A([1, 2, 3, 4, 5, 2], 13) });
   const pp = [{}, { bob: 0.5 }, { step: 0 }, { step: 0.25, bob: 0.4 }, { step: 0.5 }, { step: 0.75, bob: 0.4 }, { run: 0, snarl: 1 }, { run: 0.5, snarl: 1, bob: 0.6 }, { crouch: 1, snarl: 1 }];
-  sheet('moonmite', 48, 32, 20, 30, 1, pp, moonmite, { idle: A([0, 0, 1, 1], 3), walk: A([2, 3, 4, 5], 9), charge: A([6, 7], 12), windup: A([8]) });
+  sheet('moonmite', 96, 64, 40, 60, 2, pp, moonmite, { idle: A([0, 0, 1, 1], 3), walk: A([2, 3, 4, 5], 9), charge: A([6, 7], 12), windup: A([8]) });
   const jp = [{ wing: 0, bob: 0.4 }, { wing: 1, bob: -0.4 }, { wing: 0.5 }, { wing: 0, sting: 0.5, bob: -1 }, { wing: 1, sting: 1 }, { wing: 0, sting: 1, bob: 0.5 }];
-  sheet('starjelly', 40, 44, 18, 18, 1, jp, starjelly, { idle: A([0, 2, 1, 2], 6), sting: A([3, 4, 5, 4], 12) });
+  sheet('starjelly', 80, 88, 36, 36, 2, jp, starjelly, { idle: A([0, 2, 1, 2], 6), sting: A([3, 4, 5, 4], 12) });
   const sp = [0, 0.25, 0.5, 0.75].map((t) => ({ t })).concat([0, 0.25, 0.5, 0.75].map((t) => ({ t, dim: 1 })));
-  sheet('voideye', 40, 40, 20, 20, 1, sp, voideye, { bright: A([0, 1, 2, 3], 8), faint: A([4, 5, 6, 7], 5) });
+  sheet('voideye', 80, 80, 40, 40, 2, sp, voideye, { bright: A([0, 1, 2, 3], 8), faint: A([4, 5, 6, 7], 5) });
 }
 
 const ALL = [slimes, chests, bats, slimeKing, spiders, beetles, sporelings, wasps, batKing, frogs, crabs, newts, wisps, titans, beasts, owls, scorpions, cobras, desertFolk, skyFolk, starFolk];
