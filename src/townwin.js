@@ -395,6 +395,7 @@ function actorUnder(cx, cy) {                              // the adventurer und
   }
   return best;
 }
+let cardDrag = null;                                        // the card being dragged, and where it and the pointer were when that began
 let customer = null;                                        // who you last bought for
 const shopAt = (shop, heroId, from) => { const h = state.heroes.find((q) => q.id === (heroId || customer)) || state.heroes.find((q) => !q.runId) || state.heroes[0]; customer = h ? h.id : null; return { id: 'shop', name: SHOPS[shop].name, shop, heroId: customer, from: from || '', page: 0, at: town.sites[0].at }; };
 const person = (id) => ({ id: 'person', name: 'Adventurer', heroId: id, at: town.sites[0].at });
@@ -532,7 +533,10 @@ class TownHud extends Hud {
       y += o.step;
     }
 
-    // the card for whatever is chosen
+    // the card for whatever is chosen. It can be dragged about by any empty part of it (chosen.dx, chosen.dy, in lettering pixels):
+    // it is drawn shifted, with the pointer shifted the other way while it draws, and its buttons moved after.
+    const cd = view.chosen, cdx = cd ? Math.round(cd.dx || 0) : 0, cdy = cd ? Math.round(cd.dy || 0) : 0, listBefore = this.buttons, countBefore = this.buttons.length, boxBefore = this.dialog;
+    if (cdx || cdy) { c.save(); c.translate(cdx, cdy); this.mouse.x -= cdx; this.mouse.y -= cdy; }
     if (view.chosen && view.chosen.id === 'board') this.posters(s, W, H);
     else if (view.chosen && view.chosen.id === 'sheet') this.sheet(view.chosen, s, now, W, H);
     else if (view.chosen && view.chosen.id === 'shop') this.shop(view.chosen, s, now, W, H);
@@ -546,6 +550,7 @@ class TownHud extends Hud {
     else if (view.chosen && view.chosen.id === 'garden') drawGarden(this, s, view.chosen, W, H, now, view.pot);
     else if (view.chosen && view.chosen.giver) this.giver(view.chosen, s, now, W, H);
     else if (view.chosen) this.card(view.chosen, s, now, W, H, view);
+    if (cdx || cdy) { c.restore(); this.mouse.x += cdx; this.mouse.y += cdy; for (let i = this.buttons === listBefore ? countBefore : 0; i < this.buttons.length; i++) { this.buttons[i].x += cdx; this.buttons[i].y += cdy; } if (this.dialog && this.dialog !== boxBefore) this.dialog = { ...this.dialog, x: this.dialog.x + cdx, y: this.dialog.y + cdy }; }
     // news from while the game was closed
     if (s.away.length) {
       const half = s.away.some((a) => a.halfPay), quietNow = [...new Set(s.away.flatMap((a) => a.settled || []))], w = 230, h = 44 + s.away.length * 22 + (half ? 12 : 0) + quietNow.length * 12, x = Math.round((W - w) / 2), yy = Math.round((H - h) / 2) - 10;
@@ -1181,6 +1186,10 @@ window.addEventListener('pointermove', (e) => {
   const finger = e.pointerType === 'touch';
   if (!finger) mouse.x = e.clientX / window.innerWidth * 2 - 1, mouse.y = e.clientY / window.innerHeight * 2 - 1, mouse.cx = e.clientX, mouse.cy = e.clientY;
   if (spin) { if (e.buttons & 2) turnTo(spin.yaw - (e.clientX - spin.x) * 0.008); else spin = null; return; }
+  if (cardDrag) {                                                    // a card being dragged by its parchment
+    if (e.pointerType !== 'touch' && !(e.buttons & 1)) cardDrag = null;
+    else { const W = hud.canvas.width, H = hud.canvas.height, c = cardDrag.of; c.dx = Math.max(-W * 0.45, Math.min(W * 0.45, cardDrag.dx + (e.clientX - cardDrag.x) / hud.zoom)); c.dy = Math.max(-H * 0.45, Math.min(H * 0.45, cardDrag.dy + (e.clientY - cardDrag.y) / hud.zoom)); document.body.style.cursor = 'grabbing'; return; }
+  }
   if (drag) {
     if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > (finger ? 12 : 6)) drag.moved = true;
     if (drag.moved || !finger) slide(drag.px, drag.pz, e.clientX - drag.x, e.clientY - drag.y, scaleAt(zoom));
@@ -1196,7 +1205,7 @@ window.addEventListener('pointerdown', async (e) => {
   if (e.button > 0) return;
   const hit = e.pointerType === 'touch' ? hud.tap(e.clientX, e.clientY) : hud.click(e.clientX, e.clientY);
   if (!hit) { drag = { x: e.clientX, y: e.clientY, px: pan.x, pz: pan.z, moved: false }; return; }
-  if (hit === 'nothing') { const off = hud.outside(e.clientX, e.clientY); if (off) press(off); return; }      // the parchment itself, not the town behind it; but beside a box on top of it closes that box
+  if (hit === 'nothing') { const off = hud.outside(e.clientX, e.clientY); if (off) press(off); else if (chosen) cardDrag = { x: e.clientX, y: e.clientY, dx: chosen.dx || 0, dy: chosen.dy || 0, of: chosen }; return; }      // the parchment itself, not the town behind it; but beside a box on top of it closes that box
   press(hit);
 });
 async function press(hit) {
@@ -1204,7 +1213,7 @@ async function press(hit) {
   const parts = hit.split(':'), [what, a, b] = parts;
   if (what === 'sheet') chosen = { id: 'sheet', name: 'Kit', heroId: Number(a), at: town.sites[0].at };
   else if (what === 'buy') { const shop = chosen; if (await desk.act('buy', Number(a), parts.slice(2).join(':'))) { sfx('coin'); if (shop && shop.id === 'shop') shop.sold = hud.time; } }
-  else if (what === 'shop') chosen = shopAt(a, Number(b), parts[3]);
+  else if (what === 'shop') { const was = chosen; chosen = shopAt(a, Number(b), parts[3]); if (was && was.id === 'shop') { chosen.dx = was.dx; chosen.dy = was.dy; } }      // another shop opens where this one was dragged to
   else if (what === 'shopfor') { if (chosen) { chosen.heroId = customer = Number(a); chosen.page = 0; } }
   else if (what === 'shoppage') { if (chosen) chosen.page = Number(a); }
   else if (what === 'closeshop') { const c = chosen; chosen = c && c.from === 'person' ? person(c.heroId) : c && c.from === 'sheet' ? { id: 'sheet', name: 'Kit', heroId: c.heroId, at: town.sites[0].at } : null; }
@@ -1289,6 +1298,7 @@ async function press(hit) {
 }
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('pointerup', (e) => {
+  if (cardDrag) { cardDrag = null; document.body.style.cursor = 'default'; return; }
   if (e.button === 2) { spin = null; document.body.style.cursor = 'default'; return; }
   const off = drag && !drag.moved && hud.outside(e.clientX, e.clientY), big = state.away.length || (chosen && ['sheet', 'shop', 'quests', 'where', 'board', 'hall', 'critters', 'garden'].includes(chosen.id));
   if (off && big) press(off);                                        // a click outside a big window only closes it; with a small card up it may also pick the next place or person
@@ -1317,7 +1327,7 @@ if (params.get('area') === '3') pan.z = areaCentre(3);
 if (params.has('at')) { const [ax, az] = params.get('at').split(',').map(Number); pan.set(ax - town.centre.x, 0, az - town.centre.z); }       // testing aid: look at this spot
 if (params.has('house')) { const hz = town.zones[Number(params.get('house')) - 1]; if (hz) { glide = { x: hz.px + 1.5 - town.centre.x, z: hz.pz + 1.5 - town.centre.z }; follow = null; } }       // testing aid: look at this residents' house
 if (params.has('choose')) chosen = sitesNow().find((s) => s.id === params.get('choose')) || null;       // testing aids
-if (params.has('shop')) chosen = shopAt(params.get('shop'), Number(params.get('for')));
+if (params.has('shop')) chosen = shopAt(params.get('shop'), Number(params.get('for'))); if (chosen && params.has('dx')) { chosen.dx = Number(params.get('dx')); chosen.dy = Number(params.get('dy') || 0); }      // testing aid: the card dragged to one side
 if (params.has('with') && chosen && chosen.dungeon) chosen.with = params.get('with').split(',').filter(Boolean).map(Number);
 if (params.has('see')) { const site = town.sites.find((k) => k.building === params.get('see')); if (site) showSite(site, false); }       // testing aid: look at a building
 if (params.has('folk')) { const [k, d] = params.get('folk').split(':'); chosen = { id: k, name: k, at: town.sites[0].at, tab: params.get('tab') || 'hire', dungeon: Number(d) || undefined, send: Number(params.get('send')) || null, pick: params.get('pick') || null, hue: Number(params.get('hue') || 0) }; }       // testing aid: hall, critters or garden:<dungeon>
