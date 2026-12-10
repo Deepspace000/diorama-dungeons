@@ -14,7 +14,7 @@ import { makeFloor } from '../src/sim/gen.js';
 import { tongue, misplaced, VOICES, VOICE_LINES } from '../src/sim/barks.js';
 import { GIVERS, QUESTS, PLACES_HIDDEN, QUESTS_AT_ONCE, askOf, payOf } from '../src/game/quests.js';
 import { UPGRADES, MATERIAL_PRICE } from '../src/game/buildings.js';
-import { WEAPONS, WORN, TIERS } from '../src/sim/gear.js';
+import { WEAPONS, WORN, TIERS, PACKS, DRAUGHT, levelCost, armAt, wornAt, armOf } from '../src/sim/gear.js';
 import { HARD, ratedOf } from '../src/sim/run.js';
 import { HOUSES, HOUSE_COUNT, residentsOf, populationOf, BASE_POPULATION } from '../src/game/houses.js';
 import { buildTown } from '../src/town.js';
@@ -95,7 +95,7 @@ check('low morale weakens, high morale helps', heroPower({ ...kitted, mood: -0.2
 // ── the shop ──
 g = new Game(null, T0); const pim = g.addHero('Pim'); g.gold = 1000;
 const price = (id) => shopList(pim, g.gold, g.built).find((i) => i.id === id);
-{ const can = shopList(pim, 99999, { tavern: true }).filter((i) => i.ok).map((i) => i.id).sort().join(); check('with no shops built, the innkeeper has only draughts and a satchel', can === 'pack,potion' && /blacksmith/.test(price('kit:atk').why) && /armourer/.test(price('kit:hp').why) && !g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'weapon:club'], T0), can); }
+{ const can = shopList(pim, 99999, { tavern: true }).filter((i) => i.ok).map((i) => i.id).sort().join(); check('with no shops built, the innkeeper has only draughts and a satchel', can === 'draught,pack,potion' && /blacksmith/.test(price('kit:atk').why) && /armourer/.test(price('kit:hp').why) && !g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'weapon:club'], T0), can); }
 g.built.smith = g.built.armourer = g.built.trader = true;
 check('kit can be bought up to the cap for their level', g.act('buy', [pim.id, 'kit:atk'], T0) && g.act('buy', [pim.id, 'kit:atk'], T0) && !g.act('buy', [pim.id, 'kit:atk'], T0) && pim.kit.atk === 2 && /level 2/.test(price('kit:atk').why), price('kit:atk').why);
 check('buying costs gold', g.gold === 1000 - KIT.atk.costs[0] - KIT.atk.costs[1], `gold ${g.gold}`);
@@ -157,7 +157,7 @@ f = fallNow(g, h, { fall: 'rest' }, T0);
 check('a loss does not end a standing order', f && f.d.kind === 'failed' && h.repeat === 5, f && `repeat ${h.repeat}`);
 const goesOn = g.advance(f.at + 3600000);
 check('they rest until fit and keep going', h.repeat === 5 && goesOn.length >= 3, `${goesOn.length} more runs`);
-check('try again lasts up to eight hours', PLANS.some((p) => p.fall === 'retry' && p.minutes === 480));
+check('try again lasts up to four hours, and no longer', PLANS.some((p) => p.fall === 'retry' && p.minutes === 240) && !PLANS.some((p) => p.minutes > 240));
 check('plans are listed for the player', PLANS.length >= 4 && g.act('plan', [h.id, PLANS.findIndex((p) => p.fall === 'retry')], sec(3600)) && h.plan.fall === 'retry');
 
 // ── health that carries over, recuperating, and drink ──
@@ -168,7 +168,7 @@ const hurt = h.health; g.advance(back + 90000);
 check('health comes back at the tavern', h.health > hurt + 0.15, `${Math.round(hurt * 100)}% then ${Math.round(h.health * 100)}%`);
 h.health = 0.2; { const g2 = new Game(JSON.parse(JSON.stringify(g)), back + 90000), sent = g2.send(h.id, 1, back + 90000), sim = Game.play(sent, 1);
   check('sent out hurt, they go in exactly as hurt: nothing tops them up', sent && Math.abs(sent.hero.health - 0.2) < 0.01 && sim.run.hero.hp <= Math.ceil(sim.run.hero.hpMax * 0.21), `${sim.run.hero.hp}/${sim.run.hero.hpMax}`); }
-h.potions = 1; check('a draught or a meal in town mends them', g.act('quaff', [h.id], back + 90000) && h.health > 0.5 && h.potions === 0 && (g.gold = 20, g.act('treat', [h.id, 'meal'], back + 90000)) && (g.advance(back + 155000), h.health > 0.9));
+h.potions = 1; h.draught = 4; check('a draught or a meal in town mends them', g.act('quaff', [h.id], back + 90000) && h.health > 0.5 && h.potions === 0 && (g.gold = 20, g.act('treat', [h.id, 'meal'], back + 90000)) && (g.advance(back + 155000), h.health > 0.9));
 g.advance(back + 200000); h.health = 0.3; g.gold = 50; const m0 = h.morale;
 check('a drink costs gold, and makes them drunk', g.act('treat', [h.id, 'drink'], back + 200000) && g.gold === 44 && h.drunkUntil > back + 200000 && h.heard === true);
 g.advance(back + 200000 + 125000);
@@ -359,13 +359,25 @@ check('you can look before it is built, but not buy', shelf('smith').every((i) =
 check('every building costs at least 1000 gold', Object.entries(BUILDINGS).every(([id, B]) => id === 'tavern' || B.cost >= 1000));
 for (const id of ['smith', 'armourer', 'trader', 'herbs']) g.built[id] = true;
 const plain = g.power(h), hpWas = g.stats(h).hpMax;
-check('a cap is worn, and adds health', buy('worn:cap') && h.worn.head === 'cap' && g.stats(h).hpMax === hpWas + 3 && ware('armourer', 'worn:cap').have && !buy('worn:cap'));
-{ const was = g.gold; check('another for the same place trades the old one in at half price', ware('armourer', 'worn:mask').cost === WORN.mask.cost - Math.floor(WORN.cap.cost / 2) && buy('worn:mask') && g.gold === was - (WORN.mask.cost - Math.floor(WORN.cap.cost / 2)) && h.worn.head === 'mask' && g.stats(h).hpMax === hpWas); }
+check('a cap is worn, and adds health', buy('worn:cap') && h.worn.head === 'cap' && g.stats(h).hpMax === hpWas + wornAt('cap', 1).hp && h.lv.cap === 1 && !ware('armourer', 'worn:cap').have);
+{ const was = g.gold; check('another for the same place trades the old one in at half price', ware('armourer', 'worn:mask').cost === levelCost(WORN.mask.cost, 1) - Math.floor(levelCost(WORN.cap.cost, 1) / 2) && buy('worn:mask') && g.gold === was - (levelCost(WORN.mask.cost, 1) - Math.floor(levelCost(WORN.cap.cost, 1) / 2)) && h.lv.cap === undefined && h.worn.head === 'mask' && g.stats(h).hpMax === hpWas); }
 check('the best things need a higher level', /level 2/.test(ware('armourer', 'worn:helm').why) && /level 3/.test(ware('smith', 'weapon:hammer').why) && !buy('worn:helm') && (h.level = 3, buy('worn:helm')) && (h.level = 1, true));
-check('a better sword takes the place of the old one in the pack', buy('weapon:ironSword') && h.weapons.join() === 'ironSword' && h.owned.join() === 'sword,ironSword' && g.power(h) > plain, `power ${plain} to ${g.power(h)}`);
+check('a better sword takes the place of the old one in the pack', buy('weapon:ironSword') && h.weapons.join() === 'ironSword' && h.owned.join() === 'sword,ironSword' && h.lv.ironSword === 1 && heroPower(h, true) > heroPower({ ...h, weapons: ['sword'] }, true), `power ${plain} to ${g.power(h)}`);
+{ // levels: each one of a thing costs more and does more, a plain club has none, and things from before levels are at full strength
+  const q = new Game(null, T0), w = q.addHero('Tansy'); q.gold = 1e7; w.level = 5; for (const id of ['smith', 'armourer', 'trader', 'herbs']) q.built[id] = 3;
+  const item = (id) => shopList(w, q.gold, q.built, {}).find((i) => i.id === id), take = (id) => q.act('buy', [w.id, id], T0), paid = [], did = [];
+  for (let l = 1; l <= 5; l++) { paid.push(item('weapon:steelSword').cost); take('weapon:steelSword'); did.push(armOf(w, 'steelSword').atk); }
+  check('a weapon has five levels, each dearer and stronger than the last', w.lv.steelSword === 5 && paid.every((c, i) => !i || c > paid[i - 1] * 2) && did.every((a, i) => !i || a > did[i - 1]) && did[3] === WEAPONS.steelSword.atk && item('weapon:steelSword').have && !take('weapon:steelSword'), `${paid.join(' ')} gold for ${did.join(' ')} attack`);
+  check('a plain club is bought once, with no levels', take('weapon:club') && !w.lv.club && !take('weapon:club') && item('weapon:club').why === 'Has one');
+  const hp0 = q.stats(w).hpMax; take('worn:helm'); const hp1 = q.stats(w).hpMax; take('worn:helm'); take('worn:helm'); take('worn:helm');
+  check('armour too: a little at first, all of it at level 4', hp1 - hp0 === wornAt('helm', 1).hp && hp1 - hp0 < WORN.helm.hp / 2 && q.stats(w).hpMax - hp0 === WORN.helm.hp && w.lv.helm === 4);
+  const s0 = slotsOf(w); take('pack'); check('a pack grows one slot at a time', slotsOf(w) === s0 + 1 && item('pack').cost > PACKS[1].cost);
+  const d1 = item('potion').gives; take('draught'); check('draughts heal a tenth of full health, and a tenth more for each level', /10%/.test(d1) && /20%/.test(item('potion').gives) && w.draught === 2 && q.send(w.id, 1, T0).hero.heals === Math.round(q.stats(w).hpMax * 0.2));
+  const old = new Game({ version: 2, heroes: [{ id: 1, name: 'Old', look: 1, level: 3, pack: 3, owned: ['sword', 'ironSword'], weapons: ['ironSword'], worn: { head: 'cap' } }], nextId: 2 }, T0), o = old.heroes[0];
+  check('whatever was owned before there were levels is at full strength', armOf(o, 'ironSword').atk === WEAPONS.ironSword.atk && old.stats(o).hpMax === heroStats(3).hpMax + WORN.cap.hp && slotsOf(o) === 12 && o.draught === 3); }
 check('two swords are not worth more than one', heroPower({ level: 1, weapons: ['sword', 'ironSword'] }) === heroPower({ level: 1, weapons: ['ironSword'] }));
 check('one tonic at a time', buy('tonic:stone') && h.tonic === 'stone' && !buy('tonic:fire'));
-{ const def = g.stats(h).def, rec = g.send(h.id, 1, T0), run = new DungeonRun(getLevel(1), rec.hero, rec.seed); check('a tonic is drunk on the way in, and is gone after', rec.hero.tonic === 'stone' && h.tonic === null && run.hero.def === def && g.stats(h).def === def - 1 && run.might(run.hero) === run.hero.atk + 1);
+{ const def = g.stats(h).def, rec = g.send(h.id, 1, T0), run = new DungeonRun(getLevel(1), rec.hero, rec.seed); check('a tonic is drunk on the way in, and is gone after', rec.hero.tonic === 'stone' && h.tonic === null && run.hero.def === def && g.stats(h).def === def - 1 && Math.abs(run.might(run.hero) - (run.hero.atk + armAt('ironSword', 1).atk)) < 1e-9);
   const a = Game.play(rec, 3600).run.result, b = Game.play(JSON.parse(JSON.stringify(rec)), 3600).run.result; check('a run with bought gear replays identically', JSON.stringify(a) === JSON.stringify(b)); }
 h = second3; h.morale = 30; h.shaken = true; h.drunkUntil = T0 + 200000;
 check('teas sober them up and calm them down, once', buy('tea:clear', T0) && h.drunkUntil === 0 && !buy('tea:clear', T0) && buy('tea:calm', T0) && h.morale === MORALE.steady && !h.shaken && !buy('tea:calm', T0));
@@ -453,7 +465,8 @@ check('the restless dead are terribly well spoken', deadTalk.length > 5 && deadT
   q.materials = Object.fromEntries(Object.keys(MATERIAL_PRICE).map((k) => [k, 99])); const was = q.materials['beetle shell'], U = UPGRADES.smith[0];
   check('with them it can, and they are used up', q.act('build', ['smith'], T0) && q.gold === 90000 - U.cost && q.materials['beetle shell'] === was - U.needs['beetle shell'] && sells());
   const item = shopList(h, q.gold, q.built, q.materials).find((i) => i.id.endsWith('fireSword')), gold = q.gold; check('and then the weapon can be bought', item.ok && q.act('buy', [h.id, item.id], T0) !== false && h.owned.includes('fireSword') && q.gold === gold - item.cost);
-  check('each tier is stronger than the last', heroPower({ ...h, weapons: ['sunSword'] }) > heroPower({ ...h, weapons: ['fireSword'] }) && heroPower({ ...h, weapons: ['fireSword'] }) > heroPower({ ...h, weapons: ['steelSword'] }) && heroPower({ ...h, weapons: ['steelSword'] }) > heroPower({ ...h, weapons: ['sword'] }));
+  { const full = { ...h, lv: null };      // each at full strength
+  check('each tier is stronger than the last', heroPower({ ...full, weapons: ['sunSword'] }) > heroPower({ ...full, weapons: ['fireSword'] }) && heroPower({ ...full, weapons: ['fireSword'] }) > heroPower({ ...full, weapons: ['steelSword'] }) && heroPower({ ...full, weapons: ['steelSword'] }) > heroPower({ ...full, weapons: ['sword'] })); }
 
   [q, h] = rich({}); Object.assign(h, { kit: { atk: 5, hp: 5, def: 5 } });
   check('every quest has somebody to ask it and somewhere to go', Object.values(QUESTS).every((k) => GIVERS[k.by] && DUNGEONS[k.level]) && Object.values(GIVERS).every((k) => !k.place || PLACES_HIDDEN[k.place]));

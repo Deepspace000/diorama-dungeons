@@ -4,6 +4,20 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 
 
+## Not released yet: levels for everything in the shops
+
+The user chose: lots of separate things, each with its own levels, dear, and slow to climb.
+
+- Every weapon with attack or speed of its own, and everything worn that is bought, has five levels (`src/sim/gear.js`: `LEVEL_PART` 0.4, 0.6, 0.8, 1, 1.25 of what it does; `LEVEL_COST` 0.3, 0.8, 2.2, 6, 16 times its price). Buying it gives level 1. `hero.lv = { ironSword: 2 }`; whatever has no level written down is at 4, full strength, so older saves lose nothing. `armAt`/`armOf`, `wornAt`/`wornOf` give a thing at its level; `doesArm`/`doesWorn` put that in words. A plain club or spear has no levels (`levelled`). Gifts from quests have none.
+- A pack grows a slot at a time (`PACKS` now has 18 entries, 3 to 20 slots; `OLD_PACKS` moves older saves across, `hero.slotPacks` marks it done). The innkeeper sells up to 5 slots.
+- A healing draught gives back a tenth of full health, and a tenth more for each level an adventurer buys (`DRAUGHT`, `hero.draught`, up to 50%; the herbatorium's own level limits how far). Somebody from an older save starts at 30%. A weak draught counts for less in the power number (`draughtWorth`).
+- The shop shows the next level of whatever they have, and pointing at it lists every level with what it does and costs (`steps` on each item of `shopList`; drawn in `shop` in `src/townwin.js`). Seen in the rig for the blacksmith.
+- "Try again for 8 hours" is gone; four hours is the most. The loading screen says "Can take a while after updates."
+- Pace (`tools/playthrough.mjs`, which now keeps half its next building's price back): much slower than 0.0.31. Alone: blacksmith at 4.2 hours (was 1.1), armourer 8.9 (3.0), trader 12.2 (5.5), and about half of all runs lost (was a third). Three adventurers: armourer 10.5 hours (3.3), trader 20.3 (4.0). The user asked for dear and slow, but this may be too slow: say so and offer to ease the first levels.
+- NOT seen on screen: the Kit page with levels (the rig hangs on `sheet=1` with a made-up save, in 0.0.31 as well, so it is the save, not the levels), the armourer, trader and herbatorium shelves, and the dungeon window's attack line.
+
+Still waiting, not started: tiredness (a bar; 4 hours of adventuring needs about 8 hours of sleep, less for some at higher levels; each has a "sleep needed" stat), a ceremony stage that gives awards for hours served, the tavern upstairs, the Suburb of Heroes with Dioramaikea.
+
 ## Version 0.0.31: four save slots, personalities, the morale bar
 
 Starting a new game asks which of four slots it goes in, and warns before starting over in one that holds a game; Load lists all four; Continue takes up the one last played. Slot 1 is the save there has always been (`save.json`, browser key `diorama-game`), so nobody loses a game; the others are `save2.json` to `save4.json` and `diorama-game.s2` to `.s4`, and `slot.json` / `diorama-game.slot` says which is being played. `desk.slots()`, `desk.newGame(n)`, `desk.loadSlot(n)` in `main.js`, `preload.js` and `src/webdesk.js`; the pages are `slots` and `load` in `src/title.js` (`window.__open('slots')` opens one for a test). Seen in the rig for both versions; switching slots in the Windows version (closing the other windows) has not been watched, only the browser one.

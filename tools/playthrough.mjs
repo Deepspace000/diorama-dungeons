@@ -1,7 +1,7 @@
 // Plays the whole game from the start with a simple, sensible player, and prints when each thing was reached.
 // Times are hours of the game's own clock with somebody there to send people out at once.
 //   node tools/playthrough.mjs [adventurers 1-5] [hours] [seed] [late]      late: hidden places are only explored after 3 hours
-import { Game, shopList, hardestOpen, popOf } from '../src/game/state.js';
+import { Game, shopList, hardestOpen, popOf, giveTo } from '../src/game/state.js';
 import { BUILDINGS, UPGRADES, MATERIAL_PRICE, FOUND_AT, upgradeOf } from '../src/game/buildings.js';
 import { GIVERS, QUESTS, PLACES_HIDDEN, askOf } from '../src/game/quests.js';
 import { WORN, WEAPONS, TIERS } from '../src/sim/gear.js';
@@ -19,7 +19,7 @@ const reserve = () => {                                   // finds still needed 
   return keep;
 };
 const KEEP = reserve(), first = ['smith', 'armourer', 'trader', 'herbs', 'loft'], order = [...first, ...Object.keys(BUILDINGS).filter((id) => id !== 'tavern' && !first.includes(id))];
-const worth = (hero, id) => { const c = JSON.parse(JSON.stringify(hero)), [k, n] = id.split(':'); if (k === 'kit') c.kit[n] = (c.kit[n] || 0) + 1; else if (k === 'weapon') c.weapons = [n, ...c.weapons.filter((w) => WEAPONS[w].blow !== WEAPONS[n].blow)]; else if (k === 'worn') c.worn[WORN[n].place] = n; return heroPower(c, false) - heroPower(hero, false); };
+const worth = (hero, id) => { const c = JSON.parse(JSON.stringify(hero)); giveTo(c, id); return heroPower(c, true) - heroPower(hero, true); };      // what the next level, or the new thing, adds
 
 while (now - T0 < hours * 3600e3) {
   for (const d of g.advance(now)) { tally[d.kind] = (tally[d.kind] || 0) + 1; tally.gold += d.gold || 0; if (process.env.PAY) { const k = `${d.levelId ?? d.levelName} ${d.hard || 0}`; (pays[k] = pays[k] || []).push(d.gold || 0); } if (d.level) note('lv' + d.level, `an adventurer is level ${d.level}`); }
@@ -34,7 +34,8 @@ while (now - T0 < hours * 3600e3) {
   for (const hero of g.heroes) {
     if (hero.runId || hero.haul) continue;
     for (let n = 0; n < 20; n++) {                        // whatever gives most power for its price
-      const list = shopList(hero, g.gold, g.built, g.materials).filter((i) => i.ok && !i.have && /^(kit|weapon|worn|pack)/.test(i.id)).map((i) => ({ ...i, v: i.id === 'pack' ? 1 : worth(hero, i.id) })).filter((i) => i.v > 0).sort((a, b) => b.v / (b.cost + 20) - a.v / (a.cost + 20));
+      const spare = g.gold - (goal ? BUILDINGS[goal].cost * 0.5 : 0);      // half the next building's price is kept back: there is always another level of something to buy
+      const list = shopList(hero, g.gold, g.built, g.materials).filter((i) => i.ok && !i.have && i.cost <= Math.max(spare, 150) && /^(kit|weapon|worn|pack|draught)/.test(i.id)).map((i) => ({ ...i, v: i.id === 'pack' ? 1 : i.id === 'draught' ? 0.6 : worth(hero, i.id) })).filter((i) => i.v > 0).sort((a, b) => b.v / (b.cost + 20) - a.v / (a.cost + 20));
       if (!list.length || !g.act('buy', [hero.id, list[0].id], now)) break;
       const T = (WEAPONS[list[0].id.split(':')[1]] || WORN[list[0].id.split(':')[1]] || {}).tier; if (T > 1) note('t' + T, `first ${TIERS[T].name.toLowerCase()} thing bought: ${list[0].name}`);
     }
