@@ -37,6 +37,15 @@ What is different outdoors:
   down there; rooms are told with `o.deep`. props4.js gives every covered path a lantern post where no lantern is near.
   A pool or pit in a room must be crossable both ways: the walk check visits stops out of order.
 
+- **Biomes.** A theme's `area4.biome` names a file that dresses the land itself (`desert4.js`, `cloud4.js`): `lights(ctx)` and
+  `dress(kit)`; props4.js still draws the sky and hands over its tools. `area4.far`: `'mesa'` or `'none'`; `area4.glowSet`.
+- **Floating land** (`area4.floating: n`, the Cloud Fields): world.js draws only the top n blocks of rock under anything open, so
+  paths hang in the sky. A `void` feat hides the bottom of a gap of open sky. A feat with `soft: true` is somewhere soft to land:
+  a fall of any height onto it is allowed (grid.js) and is slow. A feat with `lift: true` on a ladder column is a way up that is
+  no ladder (a whirlwind): no rope ladder is drawn and the adventurer is shown whirled. Recipe `openAir: true` lets fliers hang
+  in open air over ground; `storm: true` makes a floor a thunderstorm (`floor.storm`, `floor.dim`, the theme's `stormSky`).
+  The scenery may ask for things done every frame with `onFrame(fn)` (rain, lightning, whirlwinds).
+
 Checks: `tools/area3-test.mjs` covers every dungeon of area three and four (`node tools/area3-test.mjs 17 2` prints floor 2).
 After changing floors run `node tools/guide-data.mjs`.
 

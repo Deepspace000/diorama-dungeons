@@ -10,9 +10,10 @@ import { planHills } from '../hillprops.js';
 import { PX } from '../assets.js';
 import { rngOf, canvasOf, textureOf } from '../area3/paint3.js';
 import { DESERT4 } from './desert4.js';
+import { CLOUD4 } from './cloud4.js';
 // A dungeon whose theme names a `biome` dresses its own land (the sky, the lanterns and the helpers below are shared);
 // with none, the land is the Tangled Wood's.
-const BIOMES = { desert: DESERT4 };
+const BIOMES = { desert: DESERT4, cloud: CLOUD4 };
 const px = (n) => n / PX, E = (x, y, z) => new THREE.Euler(x, y, z), hexOf = (c) => '#' + new THREE.Color(c).getHexString();
 
 export function plan4(args) {
@@ -43,7 +44,7 @@ export function plan4(args) {
 
   // lantern posts: where a room asks for one, and along any covered path that has no lantern near (so no way underground is wholly dark)
   const posts = feats.filter((f) => f.kind === 'lamppost').map((f) => [f.x, f.y]), lit = [...posts, ...feats.filter((f) => f.kind === 'lamp').map((f) => [f.x, f.y - 3])];
-  for (const [x, y] of grounds.filter(([x, y]) => y < surf[x] && !busy.has(cellKey(x, y)) && upFrom(x, y) >= 4 && G.get(x, y) === '.' && G.get(x - 1, y) === '.' && G.get(x + 1, y) === '.').sort((p, q) => p[1] - q[1] || p[0] - q[0]))
+  for (const [x, y] of (A.floating ? [] : grounds).filter(([x, y]) => y < surf[x] && !busy.has(cellKey(x, y)) && upFrom(x, y) >= 4 && G.get(x, y) === '.' && G.get(x - 1, y) === '.' && G.get(x + 1, y) === '.').sort((p, q) => p[1] - q[1] || p[0] - q[0]))
     if (!lit.some(([lx, ly]) => Math.abs(lx - x) < 9 && Math.abs(ly - y) < 7)) { posts.push([x, y]); lit.push([x, y]); }
   for (const [x, y] of posts) { addLight('gold', x + 0.5, y + 2.3, 0.2, 7.5, 7.5); addLight('amber', x + 0.5, y + 1.4, 0.9, 2.6, 4); halos.push({ color: 'gold', x: x + 0.5, y: y + 2.3, z: 0, size: 3.2 }); }
 
@@ -71,7 +72,7 @@ export function plan4(args) {
     const farBatches = new Map(), far = (mat, geo, x, y, z) => { if (!farBatches.has(mat)) farBatches.set(mat, []); farBatches.get(mat).push(geo.translate(x, y, z)); };
     const unlit = (c) => new THREE.MeshBasicMaterial({ color: c });
     if (anyOpen) {                                           // the sky: one tall picture, and the sun low in it
-      const sky = A.sky || [0x3a8ad8, 0x8accf0, 0xe8f6d8], c = canvasOf(4, 256), g = c.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, 256);
+      const sky = (level.storm && A.stormSky) || A.sky || [0x3a8ad8, 0x8accf0, 0xe8f6d8], c = canvasOf(4, 256), g = c.getContext('2d'), grad = g.createLinearGradient(0, 0, 0, 256);
       grad.addColorStop(0, hexOf(sky[0])); grad.addColorStop(0.5, hexOf(sky[1])); grad.addColorStop(0.82, hexOf(sky[2])); grad.addColorStop(1, hexOf(sky[2]));
       g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
       const mat = new THREE.MeshBasicMaterial({ map: textureOf(c) }), dispose = mat.dispose.bind(mat); mat.dispose = () => { mat.map.dispose(); dispose(); };
@@ -80,12 +81,12 @@ export function plan4(args) {
       glow.addColorStop(0, 'rgba(255,252,230,1)'); glow.addColorStop(0.12, 'rgba(255,244,200,0.9)'); glow.addColorStop(0.4, 'rgba(255,236,170,0.25)'); glow.addColorStop(1, 'rgba(255,236,170,0)');
       sg.fillStyle = glow; sg.fillRect(0, 0, 128, 128);
       const smat = new THREE.MeshBasicMaterial({ map: textureOf(sc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), sd = smat.dispose.bind(smat); smat.dispose = () => { smat.map.dispose(); sd(); };
-      for (let x = 30; x < W + 40; x += 150) { const s = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), smat); s.position.set(x, surfAt(Math.min(W - 1, x)) + 26, -68); group.add(s); }
+      for (let x = 30; x < W + 40 && !level.storm; x += 150) { const s = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), smat); s.position.set(x, surfAt(Math.min(W - 1, x)) + 26, -68); group.add(s); }
       // clouds: soft white bars high up
       const cl = unlit(0xffffff); cl.transparent = true; cl.opacity = 0.55; cl.depthWrite = false;
       for (let k = 0; k < W / 9 * (A.clouds ?? 1); k++) { const x = R(-40, W + 40), y = surfAt(Math.max(0, Math.min(W - 1, x))) + R(20, 60), w = R(10, 26); for (let j = 0; j < 4; j++) far(cl, new THREE.IcosahedronGeometry(1, 1).scale(w * R(0.25, 0.5), R(1.2, 2.6), 1), x + R(-w, w) * 0.4, y + R(-1, 1), -62 + j * 0.2); }
     }
-    if (anyOpen) {                                           // far lines of land, paler the farther off, each with trees along its top
+    if (anyOpen && A.far !== 'none') {                       // far lines of land, paler the farther off, each with trees along its top
       const haze = A.haze || [0xb4d8c4, 0x86bc9c, 0x5a9a78, 0x35704e], wide = [0, 0, 0, 0];
       const smooth = (span, lift) => { const out = []; for (let x = -60; x <= W + 60; x += 2) { let s = 0, n = 0, top = 0; for (let k = -span; k <= span; k += 2) { const v = surfAt(x + k); s += v; n++; top = Math.max(top, v); } out.push([x, (s / n) * 0.6 + top * 0.4 + lift]); } return out; };
       haze.forEach((c, k) => {
@@ -154,7 +155,7 @@ export function plan4(args) {
       lanternAt(x, y, z, f.cold);
     };
     if (biome) {                                             // another land than the wood: it dresses itself with these tools
-      biome.dress({ THREE, A, T, level, G, W, H, feats, grounds, surf, surfAt, anyOpen, inGulf, roofOver, groundUnder, r, R, pickOf, E, px, lerp, add, B, cyl, blob, along, plain, soft, unlit, group, gemMats, capMats, propRock, takesBakedLight, iron, timber, flame, water, LEAFU, lanternAt, hang, canvasOf, textureOf, GLOW });
+      biome.dress({ THREE, A, T, level, G, W, H, feats, grounds, surf, surfAt, anyOpen, inGulf, roofOver, groundUnder, r, R, pickOf, E, px, lerp, add, B, cyl, blob, along, plain, soft, unlit, group, gemMats, capMats, propRock, takesBakedLight, iron, timber, flame, water, LEAFU, lanternAt, hang, canvasOf, textureOf, GLOW, onFrame: tools.onFrame });
       return;
     }
 

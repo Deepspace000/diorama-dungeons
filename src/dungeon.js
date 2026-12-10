@@ -62,7 +62,7 @@ useWords(game && game.settings);
 let record = desk && params.has('run') ? (await desk.run(Number(params.get('run'))) || {}).rec || null : null;
 const levelId = record ? record.levelId : Number(params.get('dungeon') || 1);
 const level = getLevel(levelId);
-const backdrop = () => { const A4 = THEMES[level.theme] && THEMES[level.theme].area4; if (A4) scene.background = new THREE.Color(world.openSky ? A4.sky[1] : 0x020106); };      // area four is outdoors, except its floors deep underground
+const backdrop = () => { const A4 = THEMES[level.theme] && THEMES[level.theme].area4; if (A4) scene.background = new THREE.Color(world.openSky ? world.skyTint : 0x020106); };      // area four is outdoors, except its floors deep underground
 if (level.area >= 3) { camera.far = 520; camera.updateProjectionMatrix(); }       // area three is wider and taller
 // testing aids: ?floor=N starts the run on floor N, ?cam=x,y holds the camera there
 const showOnly = null, holdCam = params.has('cam') ? params.get('cam').split(',').map(Number) : null;

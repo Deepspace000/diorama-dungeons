@@ -43,7 +43,8 @@ for (const d of three) {
   L.floors.forEach((f, i) => {
     const nav = new Nav(f.grid); let at = nav.node(f.start.x, f.grid.h - 1), ok = !!at; biggest = Math.max(biggest, f.grid.w * f.grid.h);
     for (const s of f.stops) { const to = nav.node(s.standAt[0], s.standAt[1]); if (ok && !(to && nav.path(at, to))) ok = false; at = to; }
-    for (const m of f.mobs) { const q = nav.nearestFloor(m.x, m.y); if (!q || Math.abs(q.x + 0.5 - m.x) > 4) ok = false; }
+    const over = (m) => f.openAir && [0, 1, 2, 3, 4, 5, 6, 7, 8].some((d) => { const n = nav.node(Math.floor(m.x), Math.floor(m.y) - d); return n && n.floor; });      // floating land: a flier in the open air over ground
+    for (const m of f.mobs) { const q = nav.nearestFloor(m.x, m.y); if ((!q || Math.abs(q.x + 0.5 - m.x) > 4) && !over(m)) ok = false; }
     if (!ok) bad.push(i + 1);
   });
   check(`${d.name}: every floor can be walked from top to exit, and no creature is in the rock`, !bad.length, bad.length ? 'floors ' + bad.join(', ') : `${L.floors.length} floors, up to ${biggest} blocks`);

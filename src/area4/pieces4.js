@@ -258,3 +258,69 @@ export const DESERT = {
     return { w, y };
   },
 };
+
+// ───────── the Cloud Fields ─────────
+// The land floats (the theme's `floating`): under a path only a few blocks of cloud are drawn, and sky below that.
+// A feat with `soft: true` is somewhere soft to land: a fall of any height onto it is safe (gen3.js, grid.js).
+// A `void` feat marks a gap that is open sky right down (its bottom is deep enough that nobody steps into it).
+const DEEP = 9;
+export const CLOUD = {
+  trail: WOOD.trail, glade: WOOD.glade, cliff: WOOD.cliff, stream: WOOD.stream, arena: WOOD.arena,
+
+  // a bridge of rainbow over open sky
+  rainbow(L, a, y, r) {
+    const w = pick(r, 24, 36), L0 = a + 4, R0 = a + w - 5;
+    L.air(a, a + w - 1, y, y + SKY + 3);
+    for (let k = a; k < a + w; k++) if (k < L0 || k > R0) stand(L, k, y, 3);
+    L.carve(L0, R0, y - DEEP, y - 1); L.plank(L0, R0, y);
+    L.place(a + 1, y, 7); L.place(a + w - 2, y, 7);
+    L.feat('log', L0 - 1, y, { i1: R0 }); L.feat('void', L0, y - DEEP, { i1: R0 });
+    return { w, y };
+  },
+
+  // small clouds in a row with open sky between them, to leap from one to the next (a leap of three is only made on the level)
+  cloudhop(L, a, y, r) {
+    const n = pick(r, 4, 6), spans = []; let i = a + 3, h = y;
+    for (let k = 0; k < n; k++) { const gap = pick(r, 2, 3), pw = pick(r, 3, 5); if (gap < 3) h = Math.max(y - 2, Math.min(y + 2, h + pick(r, -1, 1))); spans.push({ i0: i + gap, i1: i + gap + pw - 1, h }); i += gap + pw; }
+    const last = spans[spans.length - 1], gap = pick(r, 2, 3), w = i - a + gap + 3, end = last.h;
+    L.air(a, a + w - 1, y - 2, y + SKY + 3);
+    for (let k = a; k < a + 3; k++) stand(L, k, y, 3);
+    L.carve(a + 3, a + w - 4, y - DEEP - 2, y + 1);
+    for (const s of spans) { for (let k = s.i0; k <= s.i1; k++) { L.rock(k, k, s.h - 2, s.h - 1); L.carve(k, k, s.h, y + SKY + 3); } L.place(s.i0 + 1, s.h, 7); }
+    for (let k = a + w - 3; k < a + w; k++) { L.carve(k, k, end, y + SKY + 3); L.rock(k, k, end - 3, end - 1); }
+    L.feat('cloudhop', a + 3, y, { i1: a + w - 4, top: y + SKY }); L.feat('void', a + 3, y - DEEP - 2, { i1: a + w - 4 });
+    return { w, y: end };
+  },
+
+  // the edge of a cloud, and a long fall through the sky onto a deep one far below (a rope ladder hangs down for the way back)
+  skyfall(L, a, y, r) {
+    const w = pick(r, 18, 24), D = pick(r, 22, 34), f = y - D;
+    L.air(a, a + w - 1, f, y + SKY);
+    for (let k = a; k <= a + 4; k++) stand(L, k, y, 3);
+    L.ladder(a + 2, f, y);
+    for (let k = a; k < a + w; k++) stand(L, k, f, 3);
+    for (let k = a + 8; k < a + w - 1; k += 2) L.place(k, f, 7);
+    L.feat('skyfall', a + 5, f, { i1: a + w - 1, top: y, soft: true });
+    return { w, y: f };
+  },
+
+  // a whirlwind: step into it and it carries you up to a higher cloud
+  tornado(L, a, y, r) {
+    const w = pick(r, 14, 18), U = pick(r, 9, 14);
+    L.air(a, a + 4, y, y + U + SKY);
+    for (let k = a; k <= a + 4; k++) stand(L, k, y, 3);
+    L.ladder(a + 4, y, y + U);
+    for (let k = a + 5; k < a + w; k++) { L.air(k, k, y + U, y + U + SKY); stand(L, k, y + U, 3); if (k > a + 6 && k % 2 === 0 && k < a + w - 1) L.place(k, y + U, 7); }
+    L.place(a + 1, y, 7);
+    L.feat('tornado', a + 4, y, { top: y + U, lift: true });
+    return { w, y: y + U };
+  },
+
+  // a stretch under a thundercloud: rain, and lightning
+  stormcell(L, a, y, r) {
+    const w = pick(r, 22, 30), hump = pick(r, 6, w - 10);
+    for (let k = 0; k < w; k++) { const m = k - hump, h = m < 0 || m > 4 ? y : y + [0.5, 1, 1, 1, 0.5][m]; L.air(a + k, a + k, Math.ceil(h), y + SKY + 2); stand(L, a + k, h, 3); if (k > 0 && k < w - 1 && h === y && k % 2 === 0) L.place(a + k, y, 7); }
+    L.feat('storm', a, y, { i1: a + w - 1, top: y + SKY + 2 });
+    return { w, y };
+  },
+};

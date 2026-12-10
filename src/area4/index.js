@@ -2,8 +2,9 @@
 // { dungeon, theme, mouth }, as in area three (src/area3/index.js). To add one, import it and put it in the list.
 import d17 from './d17.js';
 import d18 from './d18.js';
+import d19 from './d19.js';
 
-export const MODULES = [d17, d18];
+export const MODULES = [d17, d18, d19];
 // what each of the four is called and meant to look like, whether or not it is built yet
 export const SLOTS = {
   17: { name: 'The Tangled Wood', hint: 'paths through a forest, drops to lower levels, vast chasms with logs over them' },

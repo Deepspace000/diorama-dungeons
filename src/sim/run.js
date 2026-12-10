@@ -115,6 +115,11 @@ export const MOBS = {
   cobra:      { hp: 10, atk: 2.9, r: 0.38, xp: 7, gold: 9, weak: 'slash', resist: 'bash', speed: 0.9, atkCd: 1.5, mind: 'sporeling' },
   clayman:    { hp: 20, atk: 3.9, r: 0.5, xp: 9, gold: 13, weak: 'bash', resist: 'stab', speed: 0.7, atkCd: 2.5, mind: 'golem' },
   bossScorpion: { hp: 125, atk: 5.2, r: 1.3, xp: 80, gold: 210, weak: 'bash', resist: 'slash', speed: 1.15, atkCd: 2.4, crush: 0.9, among: 1.2, rank: 'boss', mind: 'beetle', brood: 'scorpion' },
+  puffling:   { hp: 13, atk: 3.6, r: 0.45, xp: 8, gold: 11, weak: 'slash', resist: 'bash', speed: 1.25, atkCd: 1.4, mind: 'beetle' },
+  skyray:     { hp: 10, atk: 3.3, r: 0.42, xp: 8, gold: 11, weak: 'stab', resist: 'slash', atkCd: 1.4, mind: 'bat', flies: true },
+  spark:      { hp: 9, atk: 3.2, r: 0.36, xp: 8, gold: 11, weak: 'bash', resist: 'stab', atkCd: 1.5, mind: 'wisp', flies: true },
+  hailman:    { hp: 22, atk: 4.2, r: 0.5, xp: 10, gold: 14, weak: 'bash', resist: 'slash', speed: 0.7, atkCd: 2.5, mind: 'golem' },
+  bossRoc:    { hp: 80, atk: 3.2, r: 1.3, xp: 90, gold: 230, weak: 'stab', resist: 'bash', atkCd: 2.6, crush: 0.9, rank: 'boss', mind: 'bat', flies: true, brood: 'spark' },
   bossStag:   { hp: 110, atk: 4.8, r: 1.25, xp: 70, gold: 190, weak: 'stab', resist: 'bash', speed: 1.15, atkCd: 2.4, crush: 0.9, among: 1.2, rank: 'boss', mind: 'beetle', brood: 'wolf' },
 };
 
@@ -1034,7 +1039,8 @@ export class DungeonRun {
       }
       h.state = 'fall';
       h.x = Math.abs(bx - h.x) > mv ? h.x + dir * mv : bx;
-      h.vy -= GRAVITY * dt; h.y += h.vy * dt;
+      h.vy -= GRAVITY * dt; if (step.fall > 6) h.vy = Math.max(h.vy, -13);      // a long fall through the sky onto cloud is a slow one
+      h.y += h.vy * dt;
       if (h.y <= B.h) {
         h.y = B.h; h.falling = false; h.vy = 0;
         this.emit('land', { x: h.x, y: h.y, fall: step.fall });
@@ -1089,8 +1095,9 @@ export class DungeonRun {
     if (d.brood && !m.dead && m.awake && !m.brooded && m.hp <= m.hpMax / 2) {
       m.brooded = true;
       for (const s of [-1, 1]) {
-        if (d.brood === 'wasp' || d.brood === 'wisp') this.spawn(d.brood, m.x + s * 1.3, m.y + 0.3, { awake: true });
-        else if (d.brood === 'bat') this.spawn('bat', m.x + s * 1.4, m.y + 0.4, { awake: true, state: 'hover' });
+        const bm = MOBS[d.brood].mind;                       // what it calls comes as its kind does: fliers in the air beside it
+        if (bm === 'wasp' || bm === 'wisp') this.spawn(d.brood, m.x + s * 1.3, m.y + 0.3, { awake: true });
+        else if (bm === 'bat') this.spawn(d.brood, m.x + s * 1.4, m.y + 0.4, { awake: true, state: 'hover' });
         else if (d.brood === 'spider') this.spawn('spider', this.hero.x + s * 1.6, m.homeY, { awake: true, state: 'drop', dropTo: this.hero.y + 1.15 });
         else this.spawn(d.brood, clamp(m.x + s * 1.2, m.span[0] - 0.4, m.span[1] + 0.4), m.ground, { awake: true, vx: s * 2.4 });
       }

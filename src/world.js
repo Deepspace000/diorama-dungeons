@@ -100,12 +100,17 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   const T = THEMES[theme] || THEMES.glowcap, trand = rng(floorSeed * 77 + 5);       // the theme has dice of its own, so adding to it never disturbs the rest
   const space = (x, y) => x >= 0 && x < W && y >= 0 && y < H && G.get(x, y) !== '#';     // a room, a step, a ladder, the secret wall
   // area four is outdoors: above the land there is sky, and nothing stands behind a block that is open to it (src/area4/props4.js draws what is seen there)
-  const OUT = !!T.area4, skyFrom = OUT ? Array.from({ length: W }, (_, x) => { let y = H; while (!level.sunless && y > 0 && G.get(x, y - 1) !== '#') y--; return y; }) : null;
+  // Floating land (a theme's area4.floating: n): under anything open only the top n blocks of rock are there at all, so paths
+  // are slabs hanging in the sky with sky under them too (the Cloud Fields, the Star Road). A roof over a room is one block thick.
+  const FLOAT = (T.area4 && T.area4.floating) || 0, isOpen = (x, y) => x >= 0 && x < W && y >= 0 && y < H && G.get(x, y) !== '#';
+  const voids = FLOAT ? (level.feats || []).filter((f) => f.kind === 'void') : [];       // open sky right down: the bottom of such a gap is not drawn
+  const nearOpen = (x, y) => { if (voids.some((f) => x >= f.x && x <= f.x1 && y < f.y && y >= f.y - FLOAT)) return false; for (let k = 1; k <= FLOAT; k++) if (isOpen(x, y + k)) return true; return isOpen(x, y - 1); };
+  const OUT = !!T.area4, skyFrom = OUT ? Array.from({ length: W }, (_, x) => { let y = H; while (!FLOAT && !level.sunless && y > 0 && G.get(x, y - 1) !== '#') y--; return FLOAT ? 0 : y; }) : null;
   if (OUT) daylight = false;
-  const rock = (x, y) => y < H && !space(x, y) && !(OUT && (x < 0 || x >= W) && y >= skyFrom[x < 0 ? 0 : W - 1]);       // above the top row is open sky
+  const rock = (x, y) => y < H && !space(x, y) && !(OUT && (x < 0 || x >= W) && y >= skyFrom[x < 0 ? 0 : W - 1]) && !(FLOAT && !nearOpen(x, y));       // above the top row is open sky
   const gulfs = OUT ? (level.feats || []).filter((f) => f.kind === 'gulf') : [], pits = OUT ? (level.traps || []).filter((t) => t.roof === undefined) : [];
   const sunk = (x, y) => gulfs.some((f) => x >= f.x && x <= f.x1 && y < f.top) || pits.some((t) => x >= t.x0 - 1 && x <= t.x1 + 1 && y >= t.y && y < t.y + 6 && [1, 2, 3, 4, 5].some((d) => rock(x - d, y)) && [1, 2, 3, 4, 5].some((d) => rock(x + d, y)));
-  const openSky = (x, y) => OUT && y >= skyFrom[x] && !sunk(x, y);                       // a chasm or a pit still has earth behind it
+  const openSky = (x, y) => OUT && (FLOAT ? true : y >= skyFrom[x] && !sunk(x, y));                       // a chasm or a pit still has earth behind it
   // How much daylight reaches a block, 0 to 1: all of it under the open sky, less with every block walked in under the earth
   // (a tunnel is dark a few steps from its mouth), and the cut face of the ground is dimmer the deeper it lies.
   const dayIn = OUT ? (() => {
@@ -173,7 +178,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   else addLight(new THREE.Color(0x6a8cff), level.start.x + 0.5, H - 2, 0.6, 7, 9);                     // deeper down, only a cold glow from the shaft above
 
   const seenFrom = (L, cx, cy) => {
-    if (L.wash) return OUT ? dayAt(cx, cy) : 1;
+    if (L.wash) return OUT ? (level.dim ?? 1) * dayAt(cx, cy) : 1;
     if (!space(cx, cy)) return 0;
     const key = cy * W + cx; let v = L.seen.get(key);
     if (v === undefined) {
@@ -428,7 +433,8 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
     }
   }
 
-  if (furnish) furnish({ add, box, propRock, wood, rope, capMats, gemMats, group, takesBakedLight });
+  const frames = [];                                         // what the scenery wants done every frame (lightning, whirlwinds): functions of the time
+  if (furnish) furnish({ add, box, propRock, wood, rope, capMats, gemMats, group, takesBakedLight, onFrame: (fn) => frames.push(fn) });
   if (V) {                                                 // windows and lanterns of the little houses: they shine by themselves
     const glassMats = new Map();
     for (const g of V.glass) { if (!glassMats.has(g.color)) glassMats.set(g.color, takesBakedLight(new THREE.MeshStandardMaterial({ color: new THREE.Color(g.color).multiplyScalar(0.35), emissive: new THREE.Color(g.color), emissiveIntensity: 1.05, roughness: 0.3 }), true)); add(glassMats.get(g.color), new THREE.BoxGeometry(g.w, g.h, g.d), g.x, g.y, g.z); }
@@ -438,6 +444,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
     if (!G.ladder(x, y) || G.ladder(x, y - 1)) continue;
     let top = y; while (G.ladder(x, top + 1)) top++;
+    if ((level.feats || []).some((f) => f.lift && f.x === x && f.y <= top && f.top >= y)) continue;       // a way up that is no ladder (a whirlwind, a beam of light): its own scenery draws it
     const hi = top + 1 >= H ? H + 1.2 : top + 1, lo = y + 0.05, lx = x + 0.5, lz = -0.55;
     for (const dx of [-0.3, 0.3]) add(rope, new THREE.BoxGeometry(px(1), hi - lo, px(1)), lx + dx, (hi + lo) / 2, lz);
     for (let ry = lo + 0.3; ry < hi; ry += 0.5) add(wood, new THREE.BoxGeometry(0.66, px(1), px(1.5)), lx, ry, lz);
@@ -534,7 +541,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
     // throw the whole floor away when the adventurer goes down to the next
     dispose() { group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); }); if (group.parent) group.parent.remove(group); },
     // outdoors: how much daylight there is where somebody stands (1 under the sky, near 0 deep in a tunnel), and the light of the whole scene set to match
-    daylightAt: OUT ? (x, y) => dayAt(Math.floor(x), Math.floor(y)) : null, openSky: OUT && skyFrom.some((v) => v < H),
+    daylightAt: OUT ? (x, y) => (level.dim ?? 1) * dayAt(Math.floor(x), Math.floor(y)) : null, openSky: OUT && skyFrom.some((v) => v < H), skyTint: OUT ? ((level.storm && T.area4.stormSky) || T.area4.sky || [0, 0x8accf0])[1] : null,
     setDay(k) { if (!OUT) return; ambient.intensity = DAY.ambient[0] + (DAY.ambient[1] - DAY.ambient[0]) * k; fill.intensity = DAY.fill[0] + (DAY.fill[1] - DAY.fill[0]) * k; },
     spriteLight(x, y, out) {
       lightAt(x, y, 0.05, 0, 0, 1, out, true);
@@ -548,6 +555,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
       rays.forEach(({ m, o }, i) => { m.material.opacity = o * (0.8 + 0.2 * Math.sin(t * 0.4 + i * 2.1)); });
       for (const m of mists) { m.s.position.x = m.x + Math.sin(t * m.speed + m.phase) * 2.2; m.s.material.opacity = m.o * (0.7 + 0.3 * Math.sin(t * 0.31 + m.phase * 2)); }
       for (const q of drips) { const f = (t * q.speed + q.phase) % 1, fall = Math.min(1, f * 1.6); q.d.position.set(q.x, q.top - fall * fall * q.tall, q.z); q.d.visible = f < 0.62; }
+      for (const f of frames) f(t);
       motes.uniforms.uTime.value = t;
       motes.uniforms.uScale.value = viewHeightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2));
     },

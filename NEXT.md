@@ -126,7 +126,9 @@ Read `src/area4/README.md` first. It says how an outdoor dungeon is put together
 - Built: dungeon 17 (7 floors, up to 500 x 83 blocks, runs of about 35 minutes; with dark tunnels and caverns under the roots, lit by lanterns, asked for by Mirko on 10 December), creatures wolf, owl, toadstool, mossback,
   boss The Stag of the Old Wood (calls two wolves), five mini bosses (The Grey Mother, Old Lichenback, The Night Watcher,
   Redcap the Elder, The Pale Howler), outdoor look (sky, far tree lines, trees, logs, hollows, glades), area "The Far Wilds".
-- Still to do for area 4: dungeons 18 (desert), 19 (clouds), 20 (space), each with rooms, creatures, mini bosses, a boss and
+- Built: dungeon 18, The Wave Rock Desert (`d18.js`, `desert4.js`): scorpion, cobra, vulture, clay guardian, boss The Scorpion Queen; wave rock, clay city, buried city below.
+- Built: dungeon 19, The Cloud Fields (`d19.js`, `cloud4.js`): floating land, rainbow bridges, leaps between small clouds, whirlwinds that lift, long safe falls onto deep cloud, storm floors with rain and lightning; cloud sprite, sky ray, spark, hail giant, boss The Thunder Roc (calls two sparks).
+- Still to do for area 4: dungeon 20 (space), with rooms, creatures, mini bosses, a boss and
   a look of its own; new hazards (lightning, tornadoes, black holes); a fourth island in the town; lines for the new
   creatures in barks2.js; the critic has not scored the new creatures or the wood; power and pay were set by eye
   (power 34 to 54, tough 6.6); not tried on the laptop or iPad (floors are half as big again as area three's).

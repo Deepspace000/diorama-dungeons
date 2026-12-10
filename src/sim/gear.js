@@ -222,6 +222,7 @@ export const CREATURE = {
   bossMinotaur: 'the Brazen Minotaur', bossGarnet: 'the Garnet King',
   wolf: 'wolves', owl: 'owls', toadstool: 'toadstools', mossback: 'mossbacks', bossStag: 'the Stag of the Old Wood',
   scorpion: 'scorpions', vulture: 'vultures', cobra: 'cobras', clayman: 'clay guardians', bossScorpion: 'the Scorpion Queen',
+  puffling: 'cloud sprites', skyray: 'sky rays', spark: 'sparks', hailman: 'hail giants', bossRoc: 'the Thunder Roc',
 };
 
 // How an adventurer goes about the work, apart from how they talk. Each has an upside and a cost,

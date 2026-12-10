@@ -45,6 +45,11 @@ export const CREATURES = {
   cobra: ['Cobra', 'Stays where it is and spits venom when the adventurer is close.'],
   clayman: ['Clay guardian', 'A statue of baked clay. It stands still, then walks up and pounds the ground.'],
   bossScorpion: ['The Scorpion Queen', 'Boss of the Wave Rock Desert. Charges with her claws open; calls two scorpions at half health.'],
+  puffling: ['Cloud sprite', 'A small cloud on two feet. It turns dark, then runs straight at the adventurer.'],
+  skyray: ['Sky ray', 'Drifts asleep in the air. It wakes when the adventurer comes near and glides at them.'],
+  spark: ['Spark', 'A ball of lightning. It fades out, when nothing can hit it, then comes back bright and strikes.'],
+  hailman: ['Hail giant', 'A giant of ice. It stands still, then walks up and pounds the ground.'],
+  bossRoc: ['The Thunder Roc', 'Boss of the Cloud Fields. A huge bird that swoops hard; calls two sparks at half health.'],
   bossStag: ['The Stag of the Old Wood', 'Boss of the Tangled Wood. Charges with its antlers down; calls two wolves at half health.'],
 };
 const MARK = {        // colours on the maps
