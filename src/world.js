@@ -100,7 +100,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   const T = THEMES[theme] || THEMES.glowcap, trand = rng(floorSeed * 77 + 5);       // the theme has dice of its own, so adding to it never disturbs the rest
   const space = (x, y) => x >= 0 && x < W && y >= 0 && y < H && G.get(x, y) !== '#';     // a room, a step, a ladder, the secret wall
   // area four is outdoors: above the land there is sky, and nothing stands behind a block that is open to it (src/area4/props4.js draws what is seen there)
-  const OUT = !!T.area4, skyFrom = OUT ? Array.from({ length: W }, (_, x) => { let y = H; while (y > 0 && G.get(x, y - 1) !== '#') y--; return y; }) : null;
+  const OUT = !!T.area4, skyFrom = OUT ? Array.from({ length: W }, (_, x) => { let y = H; while (!level.sunless && y > 0 && G.get(x, y - 1) !== '#') y--; return y; }) : null;
   if (OUT) daylight = false;
   const rock = (x, y) => y < H && !space(x, y) && !(OUT && (x < 0 || x >= W) && y >= skyFrom[x < 0 ? 0 : W - 1]);       // above the top row is open sky
   const gulfs = OUT ? (level.feats || []).filter((f) => f.kind === 'gulf') : [], pits = OUT ? (level.traps || []).filter((t) => t.roof === undefined) : [];
@@ -114,7 +114,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
     while (edge.length) { const next = []; for (let i = 0; i < edge.length; i += 2) { const x = edge[i], y = edge[i + 1], v = e[y * W + x] - 0.17; if (v <= 0) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const qx = x + dx, qy = y + dy; if (qx < 0 || qx >= W || qy < 0 || qy >= H || G.get(qx, qy) === '#' || e[qy * W + qx] >= v) continue; e[qy * W + qx] = v; next.push(qx, qy); } } edge = next; }
     return e;
   })() : null;
-  const dayAt = (cx, cy) => { if (cx < 0 || cx >= W || cy >= H) return 1; if (cy < 0) return 0.3; if (cy >= skyFrom[cx]) return 1; if (G.get(cx, cy) !== '#') return Math.max(0.02, dayIn[cy * W + cx]); return Math.max(0.3, 1 - (skyFrom[cx] - cy) * 0.07); };
+  const dayAt = (cx, cy) => { if (cx < 0 || cx >= W || cy >= H) return 1; if (cy < 0) return 0.3; if (cy >= skyFrom[cx]) return 1; if (G.get(cx, cy) !== '#') return Math.max(0.02, dayIn[cy * W + cx]); return level.sunless ? 0.13 : Math.max(0.13, 1 - (skyFrom[cx] - cy) * 0.06); };
   const near = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (space(x + dx, y + dy)) return true; return false; };
 
   // ───────── where this kind of dungeon puts its own things ─────────
@@ -534,7 +534,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
     // throw the whole floor away when the adventurer goes down to the next
     dispose() { group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); }); if (group.parent) group.parent.remove(group); },
     // outdoors: how much daylight there is where somebody stands (1 under the sky, near 0 deep in a tunnel), and the light of the whole scene set to match
-    daylightAt: OUT ? (x, y) => dayAt(Math.floor(x), Math.floor(y)) : null,
+    daylightAt: OUT ? (x, y) => dayAt(Math.floor(x), Math.floor(y)) : null, openSky: OUT && skyFrom.some((v) => v < H),
     setDay(k) { if (!OUT) return; ambient.intensity = DAY.ambient[0] + (DAY.ambient[1] - DAY.ambient[0]) * k; fill.intensity = DAY.fill[0] + (DAY.fill[1] - DAY.fill[0]) * k; },
     spriteLight(x, y, out) {
       lightAt(x, y, 0.05, 0, 0, 1, out, true);

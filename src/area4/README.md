@@ -31,6 +31,12 @@ What is different outdoors:
   (`lamp` feats with `lantern: true`) light the rest. While the adventurer is under cover the scene's own light dims and
   the hand lantern comes back to full strength (`world.daylightAt`, `world.setDay`, `view.lampK`).
 
+- **Deep levels.** `deepFrom: n` in a recipe puts leg n and every later leg deep under the ground (`deepDrop` blocks
+  under the land above, 13 if not given); 0 makes the whole floor `sunless` (no sky is drawn, the backdrop is black).
+  The wood's deep rooms are `underwood` (a forest in a great cave, trees that glow) and `graveyard`. Any room works
+  down there; rooms are told with `o.deep`. props4.js gives every covered path a lantern post where no lantern is near.
+  A pool or pit in a room must be crossable both ways: the walk check visits stops out of order.
+
 Checks: `tools/area3-test.mjs` covers every dungeon of area three and four (`node tools/area3-test.mjs 17 2` prints floor 2).
 After changing floors run `node tools/guide-data.mjs`.
 

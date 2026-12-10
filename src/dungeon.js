@@ -62,7 +62,7 @@ useWords(game && game.settings);
 let record = desk && params.has('run') ? (await desk.run(Number(params.get('run'))) || {}).rec || null : null;
 const levelId = record ? record.levelId : Number(params.get('dungeon') || 1);
 const level = getLevel(levelId);
-if (THEMES[level.theme] && THEMES[level.theme].area4) scene.background = new THREE.Color(THEMES[level.theme].area4.sky[1]);      // area four is outdoors
+const backdrop = () => { const A4 = THEMES[level.theme] && THEMES[level.theme].area4; if (A4) scene.background = new THREE.Color(world.openSky ? A4.sky[1] : 0x020106); };      // area four is outdoors, except its floors deep underground
 if (level.area >= 3) { camera.far = 520; camera.updateProjectionMatrix(); }       // area three is wider and taller
 // testing aids: ?floor=N starts the run on floor N, ?cam=x,y holds the camera there
 const showOnly = null, holdCam = params.has('cam') ? params.get('cam').split(',').map(Number) : null;
@@ -80,10 +80,10 @@ let dayK = 1;                                                 // outdoors (area 
 // The scenery is built one floor at a time, and rebuilt when the adventurer goes down a ladder.
 progress(90); await painted();
 let world = buildWorld(showOnly || level.floors[0], { seed: level.id * 100, daylight: true, theme: level.theme }), shownFloor = -1, needFloor = false, veil = 0;
-scene.add(world.group);
+scene.add(world.group); backdrop();
 function showFloor() {
   world.dispose();
-  world = buildWorld(showOnly || run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0, theme: level.theme });
+  world = buildWorld(showOnly || run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0, theme: level.theme }); backdrop();
   scene.add(world.group); lens.warm();
   view.setFloor(world, run);
   shownFloor = run.floorIndex; needFloor = false; veil = 1;

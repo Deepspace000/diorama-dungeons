@@ -60,7 +60,7 @@ function tryCastle(o, fail) {
       const [name, opt] = Array.isArray(item) ? item : [item, {}];
       if (!kinds[name]) throw new Error('no room called ' + name);
       if (before && before !== 'hall' && name !== 'hall' && r() < (o.filler ?? 0.3)) { const h = kinds.hall(S, a, y, r, o); a += h.w; }
-      const made = kinds[name](S, a, y, r, { ...o, ...opt, want: opt.want ?? want(name, y, -14, 14) });
+      const made = kinds[name](S, a, y, r, { ...o, ...opt, deep: o.deepFrom !== undefined && b >= o.deepFrom, want: opt.want ?? want(name, y, -14, 14) });
       if (!made) { fail(name + ' would not fit'); return; }
       if (name === 'arena') S.arena = a;
       a += made.w; y = made.y; before = name;
@@ -77,11 +77,16 @@ function tryCastle(o, fail) {
     const up = new Map(), down = new Map();
     for (const [i, y, c] of S.cells.values()) { if (c === '#') continue; const cx = x + dir * i; up.set(cx, Math.max(up.get(cx) ?? -99, y)); down.set(cx, Math.min(down.get(cx) ?? 99, y)); }
     if (b > 0) {
-      const A = legs[b - 1]; S.y0 = A.y0 + A.end - 6;
+      const A = legs[b - 1], deep = o.deepFrom !== undefined && b >= o.deepFrom; S.y0 = A.y0 + A.end - (deep ? o.deepDrop ?? 13 : 6) - (deep && o.outdoor ? Math.max(...up.values()) - 4 : 0);
       if (!o.outdoor) for (const [cx, t] of up) for (const near of [cx - 1, cx, cx + 1]) if (bottom.has(near)) S.y0 = Math.min(S.y0, bottom.get(near) - ROCK - t);
+      if (o.deepFrom !== undefined && b >= o.deepFrom) {       // a leg deep underground (area four): the land above it goes on at the height it left, and the leg lies wholly beneath
+        if (b === o.deepFrom) o.surface = A.y0 + A.end;
+        if (o.deepFrom > 0) S.y0 = Math.min(S.y0, o.surface - (o.deepDrop ?? 13) - Math.max(...up.values()));
+      }
     }
     for (const [cx, d] of down) bottom.set(cx, Math.min(bottom.get(cx) ?? 999, S.y0 + d));
     const end = x + dir * S.len; lo = Math.min(lo, x, end); hi = Math.max(hi, x, end);
+    S.deep = o.deepFrom !== undefined && b >= o.deepFrom;
     S.xEnd = end; x = end; if (!o.outdoor) dir = -dir;         // outdoors (area four) the land runs on one way, each level lower than the last, under an open sky
   });
   let low = 999, high = -999;
@@ -111,7 +116,8 @@ function tryCastle(o, fail) {
   const last = legs[legs.length - 1]; let exit = null;
   if (!o.boss) { const cx = last.xEnd + sx, top = last.y0 + last.end + sy; column(cx, top - 6, top); for (let y = top + 1; y <= top + 3; y++) g.set(cx, y, '.'); exit = { x: cx, top }; }
 
-  if (o.outdoor) {                                             // open sky: nothing above the highest open block of each column, except where a room is covered over
+  if (o.outdoor && o.deepFrom !== 0) {                         // open sky: nothing above the highest open block of each column, except where a room is covered over
+    for (const S of legs) if (S.deep) feats.push({ kind: 'deep', x: S.x0 + sx, x1: S.xEnd + sx - 1, y: 0, cover: o.surface + sy - 1 });      // over a deep leg the sky starts at the land above it
     const cover = new Map(); for (const f of feats) if (f.cover !== undefined) for (let cx = f.x; cx <= (f.x1 ?? f.x); cx++) cover.set(cx, Math.max(cover.get(cx) ?? 0, f.cover));
     const sky = []; for (let cx = 0; cx < W; cx++) { let top = -1; for (let y = H - 1; y >= 0; y--) if (g.get(cx, y) !== '#') { top = y; break; } sky.push(top < 0 ? -1 : Math.max(top, cover.get(cx) ?? 0) + 1); }
     for (let cx = 1; cx < W; cx++) if (sky[cx] < 0 && sky[cx - 1] >= 0) sky[cx] = sky[cx - 1] + 2;                  // the land past either end: a bank a little higher than the path
@@ -159,6 +165,7 @@ function tryCastle(o, fail) {
   }
 
   const floor = { grid: g, start: { x: startX, y: H - 1 }, mobs, stops, secret: null, secrets: [], traps, decor: [], feats, shape: 'castle', calm: true };
+  if (o.outdoor && o.deepFrom === 0) floor.sunless = true;      // a floor of area four that lies wholly under the ground: no sky anywhere, though its way in comes down from above
   const walk = () => {                                         // every standing place on the way through, or null if the way is broken
     const nav = new Nav(floor.grid), seen = new Set(), used = { jump: 0, drop: 0, climb: 0, hop: 0 }; let at = nav.node(floor.start.x, H - 1);
     for (const s of floor.stops) {

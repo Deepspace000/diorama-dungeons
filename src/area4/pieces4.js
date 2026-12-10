@@ -167,12 +167,52 @@ export const WOOD = {
     return { w: c1 + 4 - a, y };
   },
 
+  // ── for the legs of a floor that lie deep underground (`deepFrom` in the recipe). The rooms above work there too: with no sky they are caves. ──
+  // A forest that grows in the dark: a great cavern with a rolling floor, tall pale trees that glow, a pool, lanterns on posts
+  // and on long chains, and two old trunks with a bough between them to climb along.
+  underwood(L, a, y, r) {
+    const w = pick(r, 60, 84), high = pick(r, 18, 22), roof = ragged(r, w, 0, 3), top = (k) => y + high - 1 - (k < 3 || k > w - 4 ? 8 - Math.min(k, w - 1 - k) * 2 : roof[k]);
+    for (let k = 0; k < w; k++) L.air(a + k, a + k, y, top(k));
+    const flat = new Array(w).fill(true), mound = (m) => { [0.5, 1, 1, 1, 0.5].forEach((d, j) => { stand(L, a + m + j, y + d, 3); flat[m + j] = false; }); L.place(a + m + 2, y + 1, 7); };
+    mound(pick(r, 5, 8)); mound(w - 10);
+    const pool = Math.floor(w * 0.36); L.air(a + pool, a + pool + 2, y - 1, y - 1); L.trap({ kind: 'water', i: a + pool, to: a + pool + 2, y: y - 1 }); for (let j = -1; j <= 3; j++) flat[pool + j] = false;      // shallow: one step in and one step out, either way
+    const t0 = Math.floor(w * 0.5), t1 = t0 + pick(r, 9, 12), up = 6;                    // the bough
+    L.ladder(a + t0, y, y + up); L.ladder(a + t1, y, y + up);
+    for (let i = t0 + 1; i < t1; i++) { L.put(a + i, y + up - 1, '-'); if ((i - t0) % 3 === 0) L.place(a + i, y + up, HEAD, true); }
+    L.feat('trunk', a + t0, y, { top: top(t0) - 1, under: true }); L.feat('trunk', a + t1, y, { top: top(t1) - 1, under: true }); L.feat('branch', a + t0 + 1, y + up, { i1: a + t1 - 1 });
+    for (let k = 2; k < w - 2; k += 2) if (flat[k] && k !== t0 && k !== t1) L.place(a + k, y, 7);
+    for (let k = 4; k < w - 4; k += pick(r, 4, 6)) if (flat[k] && Math.abs(k - t0) > 1 && Math.abs(k - t1) > 1) L.feat('tree', a + k, y, { size: 1.3 + r() * 0.9, sort: r() < 0.25 ? 1 : 0 });
+    for (let k = 7; k < w - 6; k += 11) { if (flat[k]) L.feat('lamppost', a + k, y, {}); const j = k + 5; if (j < w - 4) L.feat('lamp', a + j, top(j), { hang: 3 + r() * 3, lantern: true }); }
+    L.feat('underwood', a, y, { i1: a + w - 1, top: y + high });
+    return { w, y };
+  },
+
+  // A burial ground in the underground forest: rows of old stones on a low rise, an iron fence and a gate, a crypt at the back,
+  // dead trees, candles, and lanterns that burn cold.
+  graveyard(L, a, y, r) {
+    const w = pick(r, 36, 48), high = pick(r, 11, 13), roof = ragged(r, w, 0, 2), top = (k) => y + high - 1 - (k < 3 || k > w - 4 ? 6 - Math.min(k, w - 1 - k) * 2 : roof[k]);
+    for (let k = 0; k < w; k++) L.air(a + k, a + k, y, top(k));
+    const m = Math.floor(w / 2) - 5, rise = [0.5, 1, 1, 1, 1.5, 2, 2, 1.5, 1, 1, 0.5];          // the rise the oldest stones stand on
+    rise.forEach((d, j) => stand(L, a + m + j, y + d, 3));
+    L.place(a + m + 5, y + 2, 7); L.place(a + m + 2, y + 1, 7); L.place(a + m + 9, y + 1, 7);
+    for (let k = 2; k < w - 2; k += 2) if (k < m - 1 || k > m + rise.length) L.place(a + k, y, 7);
+    const ground = (k) => (k >= m && k < m + rise.length ? y + rise[k - m] : y);
+    for (let k = 4; k < w - 3; k += pick(r, 2, 3)) { const g = ground(k); if (g === Math.floor(g)) L.feat('grave', a + k, g, { sort: pick(r, 0, 4), candle: r() < 0.3 }); }
+    L.feat('crypt', a + (r() < 0.5 ? 6 : w - 12), y, {});
+    L.feat('gate', a + 2, y, {}); L.feat('gate', a + w - 3, y, {});
+    L.feat('fence', a + 3, y, { i1: a + m - 1 }); L.feat('fence', a + m + rise.length, y, { i1: a + w - 4 });
+    for (const k of [pick(r, 9, 12), w - pick(r, 10, 13)]) L.feat('tree', a + k, y, { size: 1.5, sort: 3 });
+    for (let k = 6; k < w - 5; k += 12) L.feat('lamp', a + k, top(k), { hang: 2.5 + r() * 2.5, lantern: true, cold: true });
+    L.feat('graveyard', a, y, { i1: a + w - 1, top: y + high });
+    return { w, y };
+  },
+
   // the heart of the wood, where its lord waits: a wide clearing under one enormous tree
-  arena(L, a, y) {
-    const w = 30;
-    L.air(a, a + w - 1, y, y + 15);
+  arena(L, a, y, r, o) {
+    const w = 30, deep = !!(o && o.deep);             // deep underground it is a hall of the dark forest, taller, with the great tree inside it
+    L.air(a, a + w - 1, y, y + (deep ? 21 : 15));
     L.place(a + 2, y, 7);
-    L.feat('greattree', a + 23, y, { top: y + 15 }); L.feat('glade', a, y, { i1: a + w - 1, top: y + 15 });
+    L.feat('greattree', a + 23, y, { top: y + 15 }); L.feat('glade', a, y, { i1: a + w - 1, top: y + 15 }); if (deep) for (const i of [4, 12, 19]) L.feat('lamp', a + i, y + 21, { hang: 5 + i % 3, lantern: true });
     for (const i of [a + 5, a + 11, a + 17]) L.feat('stone', i, y, { tall: 3 });
     return { w, y };
   },
