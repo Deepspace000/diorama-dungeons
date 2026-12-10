@@ -513,6 +513,7 @@ function titans() {
   const make = (id, w, h, ox, oy, k) => sheet(id, w, h, ox, oy, k, poses(!!LOOKS[id].weapon), (g, p) => titan(g, p, LOOKS[id]), anims);
   make('golem', 64, 60, 30, 58, 1);
   LOOKS.mossback = MOSSY; make('mossback', 64, 60, 30, 58, 1);
+  LOOKS.clayman = CLAY; make('clayman', 64, 60, 30, 58, 1);
   make('bossGolem', 128, 118, 60, 115, 1.95);
   make('bossGargoyle', 140, 120, 68, 116, 1.95);
   make('bossMinotaur', 156, 160, 66, 156, 2.1);
@@ -569,22 +570,24 @@ function beasts() {
 }
 // An owl: asleep upright on its perch, or on the wing.
 const OWL = ramp(['#2a1e16', '#5a4430', '#8e7250', '#c4a678', '#f0dcb4']), OWL_FACE = ramp(['#b89e78', '#e8d8b4', '#fffaea']), OWL_EYE = glowing(['#c87a10', '#ffb820', '#fff0a0'], 0.9);
-function owl(g, p) {
+function owl(g, p, L = {}) {
+  const O_ = L.R || OWL, F_ = L.face || OWL_FACE, EY_ = L.eye || OWL_EYE;
   const fl = p.flap, y0 = p.bob || 0;
   if (fl != null) for (const s of [-1, 1]) {                                                    // wings: a broad arm and three flight feathers
-    const a = lerp(-0.75, 0.55, fl), c = Math.cos(a), q = Math.sin(a), sx = s * 3.4, sy = -1.6 + y0, wing = (d, off, r0, r1, o) => g.put(g.limb(sx, sy + off, sx + s * c * d, sy + off + q * d, r0, r1), OWL, { cast: false, ...o });
-    wing(9.4, 0, 2.6, 1.5, {}); for (let i = 0; i < 4; i++) { const d = 4 + i * 2.2; g.put(g.limb(sx + s * c * d, sy + q * d, sx + s * (c * d + 0.9), sy + q * d + 3.6 - i * 0.3, 1.25, 0.5), OWL, { cast: false, bias: -0.15, shade: (u) => (u > 0.75 ? 2 : 0) }); }
+    const a = lerp(-0.75, 0.55, fl), c = Math.cos(a), q = Math.sin(a), sx = s * 3.4, sy = -1.6 + y0, wing = (d, off, r0, r1, o) => g.put(g.limb(sx, sy + off, sx + s * c * d, sy + off + q * d, r0, r1), O_, { cast: false, ...o });
+    wing(9.4, 0, 2.6, 1.5, {}); for (let i = 0; i < 4; i++) { const d = 4 + i * 2.2; g.put(g.limb(sx + s * c * d, sy + q * d, sx + s * (c * d + 0.9), sy + q * d + 3.6 - i * 0.3, 1.25, 0.5), O_, { cast: false, bias: -0.15, shade: (u) => (u > 0.75 ? 2 : 0) }); }
   }
-  g.put(g.ell(0, 1.6 + y0, 4.3, 5), OWL, { shade: (u, v) => (v > -0.2 && Math.abs(((v + 1) * 3) % 1 - 0.5) < 0.16 && Math.abs(u) < 0.7 ? -1 : 0) });
-  g.put(g.ell(0, 2.6 + y0, 2.7, 3.5), OWL_FACE, { cast: false, hi: 1, shade: (u, v) => (Math.abs(((v + 1) * 2.6) % 1 - 0.5) < 0.18 ? -1 : 0) });      // a barred breast
-  if (fl == null) for (const s of [-1, 1]) g.put(g.ell(s * 3.6, 2.2 + y0, 1.7, 4.2, s * 0.12), OWL, { cast: false, bias: -0.15 });      // wings folded
+  g.put(g.ell(0, 1.6 + y0, 4.3, 5), O_, { shade: (u, v) => (v > -0.2 && Math.abs(((v + 1) * 3) % 1 - 0.5) < 0.16 && Math.abs(u) < 0.7 ? -1 : 0) });
+  g.put(g.ell(0, 2.6 + y0, 2.7, 3.5), F_, { cast: false, hi: 1, shade: (u, v) => (Math.abs(((v + 1) * 2.6) % 1 - 0.5) < 0.18 ? -1 : 0) });      // a barred breast
+  if (fl == null) for (const s of [-1, 1]) g.put(g.ell(s * 3.6, 2.2 + y0, 1.7, 4.2, s * 0.12), O_, { cast: false, bias: -0.15 });      // wings folded
   for (const s of [-1, 1]) { g.put(g.limb(s * 1.3, 6.2 + y0, s * 1.5, 7.4 + y0, 0.6), ANTLER, { cast: false, flat: 1 }); }
-  for (const s of [-1, 1]) g.put(g.poly([[s * 1.6, -6.6 + y0], [s * 4.3, -9.6 + y0], [s * 4.2, -5 + y0]], 0.6), OWL, { cast: false, bias: -0.1 });      // ear tufts
-  g.put(g.ell(0, -3.6 + y0, 4.7, 4.1), OWL, { cast: [0, 1.4] });
+  if (L.bald) g.put(g.ell(0, -0.4 + y0, 4.4, 1.7), WHITE, { cast: false, hi: 2 });                // a ruff of white feathers
+  if (!L.bald) for (const s of [-1, 1]) g.put(g.poly([[s * 1.6, -6.6 + y0], [s * 4.3, -9.6 + y0], [s * 4.2, -5 + y0]], 0.6), O_, { cast: false, bias: -0.1 });      // ear tufts
+  g.put(g.ell(0, -3.6 + y0, 4.7, 4.1), O_, { cast: [0, 1.4] });
   for (const s of [-1, 1]) {
-    g.put(g.ell(s * 2.05, -3.4 + y0, 2.15, 2.25), OWL_FACE, { cast: false, hi: 2 });
+    g.put(g.ell(s * 2.05, -3.4 + y0, 2.15, 2.25), F_, { cast: false, hi: 2 });
     if (fl == null) g.line(s * 2.05 - 1.2, -3.2 + y0, s * 2.05 + 1.2, -3.2 + y0, EYE_DARK, 0, 0.36);
-    else { g.put(g.ell(s * 2.05, -3.4 + y0, 1.5, 1.5), OWL_EYE, { flat: 1, cast: false }); g.put(g.ell(s * 2.05, -3.4 + y0, 0.75, 0.75), EYE_DARK, { flat: 0, cast: false, same: true }); g.spot(s * 2.05 - 0.5, -4 + y0, GLINT, 0, 0.3); g.line(s * 0.6, -5.4 + y0, s * 3.4, -5.9 + y0, OWL, 0, 0.36); }
+    else { g.put(g.ell(s * 2.05, -3.4 + y0, 1.5, 1.5), EY_, { flat: 1, cast: false }); g.put(g.ell(s * 2.05, -3.4 + y0, 0.75, 0.75), EYE_DARK, { flat: 0, cast: false, same: true }); g.spot(s * 2.05 - 0.5, -4 + y0, GLINT, 0, 0.3); g.line(s * 0.6, -5.4 + y0, s * 3.4, -5.9 + y0, O_, 0, 0.36); }
   }
   g.put(g.poly([[-0.8, -2.6 + y0], [0.8, -2.6 + y0], [0, -0.6 + y0]], 0.3), GOLD, { cast: false, hi: 3 });
 }
@@ -594,7 +597,80 @@ function owls() {
 const TOADSTOOL = { cap: ramp(['#5a1010', '#a01c1c', '#d83a2a', '#ff7a50', '#ffd0b0']), stalk: ramp(['#6a5a48', '#b0a088', '#e8dcc4', '#fffaec']), dots: ramp(['#c8c0b0', '#f0ece0', '#ffffff']) };
 const MOSSY = { R: ramp(['#1e2a24', '#3a4e40', '#62786a', '#94a898', '#ccdcc8']), eye: ['#b87a10', '#ffb830', '#fff0b0'], head: 'rock', rune: false, moss: 2 };
 
-const ALL = [slimes, chests, bats, slimeKing, spiders, beetles, sporelings, wasps, batKing, frogs, crabs, newts, wisps, titans, beasts, owls];
+// ═════════ area four, the Wave Rock Desert: scorpions, cobras, vultures, clay guardians, and the Scorpion Queen ═════════
+const SCORP = { R: ramp(['#3a1408', '#7a2c10', '#b8521c', '#e88a38', '#ffd088'], { spec: '#fff4d0', gloss: 0.96 }), dark: ramp(['#240c06', '#4e1c0c', '#7a3414', '#a85a24']), sting: glowing(['#a01860', '#ff4a9a', '#ffd0e8'], 1), eye: glowing(['#b89010', '#ffd030', '#fff4a0'], 0.9) };
+const QUEEN = { R: ramp(['#1a1030', '#3a2462', '#6a44a0', '#a478d8', '#e0c4ff'], { spec: '#ffffff', gloss: 0.955 }), dark: ramp(['#100a20', '#241840', '#422c6a', '#6a4a9a']), sting: glowing(['#b87a10', '#ffc030', '#fff4b0'], 1), eye: glowing(['#c02040', '#ff5070', '#ffd0d8'], 1), queen: true };
+function scorpion(g, p, L = SCORP) {
+  const R = L.R, bob = p.bob || 0, cr = p.crouch || 0, strike = p.snarl ? 1 : 0, by = -4.8 + bob + cr * 0.9, ph = p.step != null ? p.step : p.run != null ? p.run : null, fast = p.run != null ? 1.5 : 1;
+  const leg = (hx, k, far) => {
+    const t = ph == null ? null : (ph + k * 0.25 + (far ? 0.5 : 0)) * TAU, s = t == null ? 0 : Math.sin(t), lift = t == null ? 0 : Math.max(0, Math.cos(t)) * 1.3, fx = hx + (k - 1.5) * 1.5 + s * 1.5 * fast, kx = (hx + fx) / 2 + (k - 1.5) * 0.9, ky = far ? by - 3.6 : by + 0.4, M = far ? L.dark : R, o = { cast: false, bias: far ? -0.3 : 0 };
+    g.put(g.limb(hx, far ? by : by + 1.6, kx, ky, 0.9, 0.75), M, o); g.put(g.limb(kx, ky, fx, -0.5 - lift, 0.75, 0.36), M, o);
+  };
+  const claw = (far) => {                                                                    // an arm of two joints and a pincer that opens
+    const M = far ? L.dark : R, o = { cast: false, bias: far ? -0.3 : 0 }, up = far ? -2.4 : 0, open = 0.5 + strike * 1.3 + cr * 0.6, ex = 10.4 + (far ? -0.6 : 0), ey = by - 2.4 + up - strike * 2.2 - cr, cx = ex + 3.4 + strike * 1.6, cy = ey - 0.8 - strike;
+    g.put(g.limb(6.4, by + 0.4 + up * 0.3, ex, ey, 1.15, 0.95), M, o); g.put(g.limb(ex, ey, cx - 1, cy, 0.95, 1.2), M, o);
+    g.put(g.ell(cx, cy, 2.9, 2.3), M, { ...o, hi: far ? 2 : 4 });
+    g.put(g.limb(cx + 1.4, cy - 1.3, cx + 6, cy - 1.2 - open, 1.25, 0.4), M, o); g.put(g.limb(cx + 1.4, cy + 1.3, cx + 5.6, cy + 0.9 + open * 0.6, 1.1, 0.4), M, o);
+  };
+  for (let k = 0; k < 4; k++) leg(-5.4 + k * 2.7, k, true);
+  claw(true);
+  // the tail: beads arching up from the back and over, with a sting that glows
+  const curl = strike ? 0.6 : cr ? -0.3 : Math.sin((ph || 0) * TAU) * 0.06, T = [[-8.2, by - 1, 2.2], [-11.6, by - 4, 2.0], [-12.8, by - 8.2, 1.85], [-11 + curl * 6, by - 12.2 + curl, 1.7], [-7.2 + curl * 11, by - 14 + curl * 5, 1.55]];
+  T.forEach(([x, y, rr], i) => g.put(g.ell(x, y, rr * 1.18, rr), R, { cast: false, hi: 3, bias: i % 2 ? -0.08 : 0 }));
+  const [lx, ly] = T[4], tx = lx + 3.6 + curl * 2, ty = ly + 3.4 + curl * 2.4;
+  g.put(g.ell(lx + 1.3, ly + 0.9, 1.6, 1.35), L.sting, { cast: false }); g.put(g.limb(lx + 1.8, ly + 1.4, tx, ty, 0.95, 0.22), L.sting, { cast: false }); g.spot(tx, ty, L.sting, 2, 0.55);
+  if (strike) g.spot(tx + 0.9, ty + 1.3, L.sting, 2, 0.4);
+  // the body: plates along the back, a head with eyes in a row
+  const body = g.chain([[-7.2, by, 2.7], [-2.4, by - 0.5, 3.3], [2.6, by - 0.2, 3.1]]);
+  g.put(body, R, {});
+  for (const x of [-6.4, -4, -1.6, 0.8, 3.2]) g.line(x, by - 3.2, x + 0.5, by + 1.6, L.dark, 2, 0.36);
+  g.put(both(g.chain([[-7, by + 2.2, 1.5], [-2, by + 2.6, 1.7], [3, by + 2.4, 1.6]]), body), L.dark, { cast: false, same: true });
+  g.put(g.ell(6, by + 0.1, 2.9, 2.5), R, { hi: 4 });
+  if (L.queen) { crown(g, 5.6, by - 2.6, 5.2, L.sting); for (const x of [-5, -0.4, 4]) g.spot(x, by - 2.2, L.sting, 1, 0.5); }
+  for (const [ex, ey, rr] of [[7.6, by - 0.9, 0.62], [6.2, by - 1.5, 0.5], [4.9, by - 1.6, 0.4]]) g.spot(ex, ey, L.eye, 1, rr);
+  g.line(7.6, by + 1.4, 8.8, by + 2.2, L.dark, 0, 0.4); g.line(6.6, by + 1.7, 7.4, by + 2.6, L.dark, 0, 0.4);                                // mouth parts
+  for (let k = 0; k < 4; k++) leg(-6.6 + k * 2.7, k, false);
+  claw(false);
+}
+function scorpions() {
+  const poses = [{}, { bob: 0.5 }, { step: 0 }, { step: 0.25, bob: 0.4 }, { step: 0.5 }, { step: 0.75, bob: 0.4 }, { run: 0, snarl: 1 }, { run: 0.5, snarl: 1, bob: 0.6 }, { crouch: 1 }];
+  const anims = { idle: A([0, 0, 1, 1], 3), walk: A([2, 3, 4, 5], 9), charge: A([6, 7], 12), windup: A([8]) };
+  sheet('scorpion', 56, 32, 22, 30, 1, poses, scorpion, anims);
+  sheet('bossScorpion', 176, 104, 70, 98, 3.1, poses, (g, p) => scorpion(g, p, QUEEN), { ...anims, walk: A([2, 3, 4, 5], 7) });
+}
+const COBRA = { R: ramp(['#1c2410', '#3a4a1c', '#627a2c', '#94aa48', '#cce088'], { spec: '#fffbe0', gloss: 0.95 }), belly: ramp(['#8a7a50', '#c8b880', '#f4ecc0']), hood: ramp(['#6a4a18', '#b08a38', '#e8c878', '#fff0c0']), mark: ramp(['#5a1010', '#a01c1c', '#d83a2a']), eye: glowing(['#b01830', '#ff4a5a', '#ffd0d0'], 1), venom: glowing(['#3a9a20', '#8aff40', '#e0ffc0'], 1) };
+function cobra(g, p, L = COBRA) {
+  const R = L.R, sway = (p.sway || 0) * 2, bob = p.bob || 0, puff = p.puff || 0, st = p.step != null ? Math.sin(p.step * TAU) : 0;
+  g.put(g.chain([[6.6 + st, -1.3, 1.3], [9.6 + st * 1.6, -1.0 - Math.abs(st) * 0.8, 0.5]]), R, { cast: false });                               // the tip of the tail
+  g.put(g.chain([[-6.4 - st * 0.7, -2, 2.1], [-1, -2.5, 2.7], [5.4 + st * 0.7, -2.1, 2.3]]), R, {});                                           // coils on the ground
+  for (const x of [-5, -2.4, 0.4, 3.2]) g.line(x, -4.4, x + 0.8, -0.6, L.hood, 2, 0.42);
+  const top = g.chain([[-3.8, -5.2, 2.2], [0.6, -5.7, 2.5], [4, -5, 2]]); g.put(top, R, { cast: false }); for (const x of [-3, -0.4, 2.2]) g.line(x, -7.2, x + 0.7, -3.6, L.hood, 2, 0.42);
+  const hx = 0.6 + sway + puff * 4.2, hy = -18.4 + bob + puff * 3.6;
+  g.put(g.ell(hx - 1.2, hy + 3.8, 5 + puff * 0.9, 4.9), L.hood, { cast: false, bias: -0.15, hi: 3 });                                          // the hood, spread
+  for (const s of [-1, 1]) g.put(g.ell(hx - 1.2 + s * 2.5, hy + 3.2, 1.15, 1.7), L.mark, { cast: false, flat: 1 });                           // the mark on it
+  const neck = g.chain([[0.4, -6.4, 2.4], [-2.2 + sway * 0.4, -10.4, 2.15], [hx - 1.6, hy + 4, 2.2], [hx, hy, 2.4]]);
+  g.put(neck, R, {});
+  g.put(both(g.chain([[1.6, -6.4, 1.2], [-1 + sway * 0.4, -10.4, 1.1], [hx - 0.4, hy + 4, 1.15], [hx + 1.2, hy + 1.6, 1.1]]), neck), L.belly, { cast: false, same: true, hi: 1 });
+  for (const t of [0.25, 0.45, 0.65, 0.85]) { const y = lerp(-6.4, hy + 3, t), x = lerp(1.6, hx + 0.6, t) + Math.sin(t * 3) * -1.6; g.line(x - 0.9, y, x + 0.9, y - 0.2, L.belly, 0, 0.3); }
+  g.put(any(g.ell(hx + 0.9, hy, 3, 2.3), g.limb(hx + 1, hy + 0.4, hx + 4.4, hy + 1 + puff * 0.4, 1.8, 1.15)), R, { hi: 4 });
+  g.put(g.ell(hx + 1.7, hy - 0.6, 0.9, 0.9), L.eye, { flat: 1, cast: false }); g.spot(hx + 1.5, hy - 0.9, L.eye, 2, 0.3); g.line(hx + 0.4, hy - 1.9, hx + 2.9, hy - 1.3, R, 0, 0.36);
+  if (puff) {
+    g.put(g.poly([[hx + 1.4, hy + 1.3], [hx + 5.2, hy + 1.3 + puff * 0.6], [hx + 2.4, hy + 2.9 + puff]], 0.3), EYE_DARK, { flat: 0, cast: false });
+    for (const fx of [3.2, 4.3]) g.line(hx + fx, hy + 1.4, hx + fx + 0.1, hy + 2.7, TOOTH, 2, 0.36);
+    g.spot(hx + 6.4 + puff * 2.4, hy + 2 + puff, L.venom, 1, 0.5 + puff * 0.4); if (puff > 0.8) { g.spot(hx + 10, hy + 3.4, L.venom, 2, 0.5); g.spot(hx + 8, hy + 4.4, L.venom, 1, 0.36); }
+  } else { g.line(hx + 4.8, hy + 1.5, hx + 6.8, hy + 1.9 + bob, PINK, 1, 0.3); g.line(hx + 6.8, hy + 1.9 + bob, hx + 7.6, hy + 1.3 + bob, PINK, 1, 0.26); g.line(hx + 6.8, hy + 1.9 + bob, hx + 7.6, hy + 2.6 + bob, PINK, 1, 0.26); }
+}
+function cobras() {
+  const poses = [{}, { bob: 0.5, sway: 0.3 }, { step: 0, sway: -0.5 }, { step: 0.25, bob: 0.5 }, { step: 0.5, sway: 0.5 }, { step: 0.75, bob: 0.5 }, { puff: 0.4 }, { puff: 1 }];
+  sheet('cobra', 36, 36, 14, 34, 1, poses, cobra, { idle: A([0, 0, 1, 1], 3), walk: A([2, 3, 4, 5], 6), puff: A([6, 7, 7, 7], 8) });
+}
+const VULTURE = { R: ramp(['#14101c', '#2c2436', '#4a3e54', '#6e607a', '#a090a8']), face: ramp(['#a03a3a', '#d86a5a', '#ffb0a0']), eye: glowing(['#b89010', '#ffe040', '#ffffd0'], 1), bald: true };
+const CLAY = { R: ramp(['#4a1e10', '#8a3c1e', '#c0623a', '#e89464', '#ffd0a8']), eye: ['#10a098', '#40f0e0', '#d0fffa'], head: 'helm', rune: true, bands: true };
+function desertFolk() {
+  sheet('vulture', 40, 30, 20, 15, 1, [{}, { flap: 0, bob: 0.8 }, { flap: 0.33, bob: 0.3 }, { flap: 0.66, bob: -0.4 }, { flap: 1, bob: -0.8 }, { flap: 0.5 }], (g, p) => owl(g, p, VULTURE), { hang: A([0]), fly: A([1, 2, 3, 4, 5, 2], 11) });
+}
+
+const ALL = [slimes, chests, bats, slimeKing, spiders, beetles, sporelings, wasps, batKing, frogs, crabs, newts, wisps, titans, beasts, owls, scorpions, cobras, desertFolk];
 function run() { for (const make of ALL) make(); }
 if (require.main === module) { run(); console.log('creatures painted'); }
 module.exports = { run };

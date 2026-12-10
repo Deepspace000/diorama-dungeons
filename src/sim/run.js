@@ -110,6 +110,11 @@ export const MOBS = {
   owl:        { hp: 8,  atk: 2.8, r: 0.38, xp: 6, gold: 9, weak: 'stab', resist: 'slash', atkCd: 1.4, mind: 'bat', flies: true },
   toadstool:  { hp: 10, atk: 2.6, r: 0.38, xp: 6, gold: 8, weak: 'slash', resist: 'stab', speed: 0.9, atkCd: 1.5, mind: 'sporeling' },
   mossback:   { hp: 18, atk: 3.6, r: 0.5, xp: 8, gold: 12, weak: 'bash', resist: 'stab', speed: 0.7, atkCd: 2.5, mind: 'golem' },
+  scorpion:   { hp: 12, atk: 3.4, r: 0.5, xp: 7, gold: 10, weak: 'bash', resist: 'slash', speed: 1.3, atkCd: 1.4, mind: 'beetle' },
+  vulture:    { hp: 9, atk: 3.0, r: 0.38, xp: 7, gold: 10, weak: 'stab', resist: 'bash', atkCd: 1.4, mind: 'bat', flies: true },
+  cobra:      { hp: 10, atk: 2.9, r: 0.38, xp: 7, gold: 9, weak: 'slash', resist: 'bash', speed: 0.9, atkCd: 1.5, mind: 'sporeling' },
+  clayman:    { hp: 20, atk: 3.9, r: 0.5, xp: 9, gold: 13, weak: 'bash', resist: 'stab', speed: 0.7, atkCd: 2.5, mind: 'golem' },
+  bossScorpion: { hp: 125, atk: 5.2, r: 1.3, xp: 80, gold: 210, weak: 'bash', resist: 'slash', speed: 1.15, atkCd: 2.4, crush: 0.9, among: 1.2, rank: 'boss', mind: 'beetle', brood: 'scorpion' },
   bossStag:   { hp: 110, atk: 4.8, r: 1.25, xp: 70, gold: 190, weak: 'stab', resist: 'bash', speed: 1.15, atkCd: 2.4, crush: 0.9, among: 1.2, rank: 'boss', mind: 'beetle', brood: 'wolf' },
 };
 

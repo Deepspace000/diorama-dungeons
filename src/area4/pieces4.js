@@ -217,3 +217,44 @@ export const WOOD = {
     return { w, y };
   },
 };
+
+// ───────── the Wave Rock Desert ─────────
+// The shapes of the land are the wood's (a trail is a path over dunes here, a glade an oasis, a log chasm a canyon with a
+// bridge of rock: src/area4/desert4.js draws them so), with two rooms of its own.
+export const DESERT = {
+  trail: WOOD.trail, glade: WOOD.glade, logchasm: WOOD.logchasm, cliff: WOOD.cliff, stream: WOOD.stream, hollow: WOOD.hollow,
+  tunnel: WOOD.tunnel, cavern: WOOD.cavern, underwood: WOOD.underwood, arena: WOOD.arena,
+
+  // the great wave: a wall of banded rock that rises behind the path and curls right over it
+  waverock(L, a, y, r) {
+    const w = pick(r, 34, 44), crest = pick(r, 15, 18), lip = Math.floor(w * 0.22);
+    for (let k = 0; k < w; k++) {
+      if (k < lip) { L.air(a + k, a + k, y, y + SKY + 4); stand(L, a + k, y, 3); if (k > 0 && k % 2 === 0) L.place(a + k, y, 7); continue; }
+      const t = (k - lip) / (w - 1 - lip), under = y + 4 + Math.round((1 - t) ** 1.7 * (crest - 6)), top = y + crest - Math.round(t * t * 2);      // 0 at the tip of the curl, 1 at its foot
+      L.air(a + k, a + k, y, under - 1); stand(L, a + k, y, 3);
+      L.feat('cover', a + k, y, { cover: top });
+      if (k % 2 === 0 && k < w - 1) L.place(a + k, y, Math.min(7, under - y));
+    }
+    L.feat('waverock', a + lip, y, { i1: a + w - 1, top: y + crest });
+    return { w, y };
+  },
+
+  // an old city of clay: rooms to walk through at street level, flat roofs above them reached by ladders, planks from roof to roof
+  claycity(L, a, y, r, o) {
+    const n = pick(r, 3, 4), tall = o.deep ? 15 : SKY + 7, houses = []; let i = a + 4;
+    for (let h = 0; h < n; h++) { const hw = pick(r, 7, 10); houses.push({ i0: i, i1: i + hw - 1, two: hw >= 8 && r() < 0.65 }); i += hw + 3; }
+    const w = i - a + 1;
+    L.air(a, a + w - 1, y, y + tall);
+    houses.forEach((hs, h) => {
+      L.rock(hs.i0, hs.i1, y + 4, y + 4); L.ladder(hs.i0 - 1, y, y + 5);                      // the roof, and the ladder up to it
+      if (h > 0) L.plank(houses[h - 1].i1 + 1, hs.i0 - 2, y + 5);                              // planks over the alley
+      for (let k = hs.i0 + 1; k < hs.i1; k += 2) L.place(k, y, 4);
+      for (let k = hs.i0 + 2; k < hs.i1; k += 3) L.place(k, y + 5, HEAD, true);
+      if (hs.two) { L.rock(hs.i0 + 2, hs.i1 - 1, y + 9, y + 9); L.ladder(hs.i0 + 1, y + 5, y + 10); L.place(hs.i0 + 4, y + 10, HEAD, true); }
+      L.feat('house', hs.i0, y, { i1: hs.i1, two: hs.two, deep: !!o.deep });
+    });
+    L.place(a + 1, y, 7); L.place(a + w - 2, y, 7);
+    L.feat('claycity', a, y, { i1: a + w - 1, top: y + tall });
+    return { w, y };
+  },
+};

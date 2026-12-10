@@ -126,7 +126,9 @@ function makeSurface(name, seed, o) {
     let lv = (o.level ?? 1.2) + (tone[i] - 0.5) * 2.6 + (bay - 0.5) * 0.3;
     if (r() < 0.008) lv += 1.4;                      // pits
     const idx = Math.max(0, Math.min(4, Math.round(lv)));
-    put(i, STONE[idx]); hgt[i] = 1 - idx * 0.13;
+    // `bands`: layers of rock of different colours, one above the other with a slow wave in them (a list of palettes like `stone`)
+    const ST = o.bands ? o.bands[(((Math.floor(y / S * o.bands.length * (o.bandRepeat || 1) + Math.sin(x / S * Math.PI * 2 + (o.phase || 0)) * (o.wave ?? 0.4) + (tone[i] - 0.5) * (o.bandNoise ?? 0.3))) % o.bands.length) + o.bands.length) % o.bands.length] : STONE;
+    put(i, ST[idx]); hgt[i] = 1 - idx * 0.13;
     const mv = moss[i] + (bay - 0.5) * 0.08 - (o.mossAt ?? 0.75);
     if (mv > 0) { put(i, MOSSC[mv > 0.17 ? 0 : mv > 0.07 ? 1 : 2]); hgt[i] = 1.12 + Math.min(0.2, mv); }
     emi[i * 4 + 3] = 255;

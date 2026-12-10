@@ -9,6 +9,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { planHills } from '../hillprops.js';
 import { PX } from '../assets.js';
 import { rngOf, canvasOf, textureOf } from '../area3/paint3.js';
+import { DESERT4 } from './desert4.js';
+// A dungeon whose theme names a `biome` dresses its own land (the sky, the lanterns and the helpers below are shared);
+// with none, the land is the Tangled Wood's.
+const BIOMES = { desert: DESERT4 };
 const px = (n) => n / PX, E = (x, y, z) => new THREE.Euler(x, y, z), hexOf = (c) => '#' + new THREE.Color(c).getHexString();
 
 export function plan4(args) {
@@ -19,7 +23,7 @@ export function plan4(args) {
   const anyOpen = surf.some((v) => v < H);                    // false on a floor that lies wholly deep underground: no sky is drawn there
   const surfAt = (x) => surf[Math.max(0, Math.min(W - 1, Math.round(x)))];
   const inGulf = (x) => feats.some((f) => f.kind === 'gulf' && x >= f.x - 1 && x <= f.x1 + 1) || (level.traps || []).some((t) => t.roof === undefined && x >= t.x0 - 1 && x <= t.x1 + 1);
-  const sunC = new THREE.Color(A.sun || 0xfff0c0);
+  const sunC = new THREE.Color(A.sun || 0xfff0c0), biome = BIOMES[A.biome], GLOW = A.glowSet || ['teal', 'mint', 'cyan', 'violet', 'lime'];
 
   // light first: it has to be known before the land is lit
   for (const f of feats) {
@@ -27,14 +31,15 @@ export function plan4(args) {
     else if (f.kind === 'gulf') { addLight(new THREE.Color(A.gulf || 0x6ad0c0), (f.x + f.x1) / 2, f.y + 3, 0.6, 14, 18); addLight(new THREE.Color(A.gulf || 0x6ad0c0), (f.x + f.x1) / 2, f.y + f.depth * 0.55, 1.2, 10, 16); }
     else if (f.kind === 'hollow') { const cx = (f.x + f.x1 + 1) / 2; for (const [dx, c] of [[-2.5, 'lime'], [2.5, 'teal']]) { addLight(c, cx + dx, f.y + 1.2, -0.6, 5, 7); halos.push({ color: c, x: cx + dx, y: f.y + 0.8, z: -0.8, size: 2.2 }); } }
     else if (f.kind === 'glade') { if (f.y >= surfAt(f.x)) addLight(sunC, (f.x + f.x1) / 2, f.y + 7, 2.5, 16, 15); else for (let x = f.x + 3; x < f.x1; x += 7) addLight('mint', x, f.y + 6, 1.5, 7, 11); }
-    else if (f.kind === 'underwood') for (let x = f.x + 3; x < f.x1 - 1; x += 6) { const c = ['teal', 'mint', 'cyan', 'violet', 'lime'][Math.floor(x / 6) % 5]; addLight(c, x + 0.5, f.y + 3 + (x % 4), -0.8, 5, 9); }
+    else if (f.kind === 'underwood') for (let x = f.x + 3; x < f.x1 - 1; x += 6) { const c = GLOW[Math.floor(x / 6) % GLOW.length]; addLight(c, x + 0.5, f.y + 3 + (x % 4), -0.8, 5, 9); }
     else if (f.kind === 'graveyard') for (let x = f.x + 3; x < f.x1 - 1; x += 6) addLight(x % 12 < 6 ? 'ice' : 'sky', x + 0.5, f.y + 3.5, 0.6, 6.5, 9);
     else if (f.kind === 'grave' && f.candle) { addLight('gold', f.x + 0.9, f.y + 0.5, -0.6, 1.8, 3.2); halos.push({ color: 'gold', x: f.x + 0.9, y: f.y + 0.4, z: -0.6, size: 1.1 }); }
     else if (f.kind === 'crypt') { addLight('sky', f.x + 3, f.y + 1.6, 0, 6, 7); halos.push({ color: 'sky', x: f.x + 3, y: f.y + 1.5, z: -0.4, size: 2.6 }); }
     else if (f.kind === 'lamp') { const c = f.cold ? 'ice' : f.lantern ? 'gold' : 'lemon', y = f.y + 1 - f.hang - 0.25; addLight(c, f.x + 0.5, y, 0.1, f.lantern ? 8 : 6, f.lantern ? 7 : 8); if (f.lantern) addLight(f.cold ? 'sky' : 'amber', f.x + 0.5, y - 0.6, 0.9, 3, 4.5); halos.push({ color: c, x: f.x + 0.5, y, z: 0.1, size: f.lantern ? 3.4 : 2.4 }); }
-    else if (f.kind === 'tunnel') for (let x = f.x + 4; x < f.x1 - 2; x += 7) { const c = ['teal', 'lime', 'mint', 'violet'][Math.floor(x / 7) % 4]; addLight(c, x + 0.5, f.y + 0.7, -0.9, 2.6, 4.5); halos.push({ color: c, x: x + 0.5, y: f.y + 0.5, z: -1, size: 1.8 }); }
-    else if (f.kind === 'stone') addLight('mint', f.x + 0.5, f.y + 1.2, -0.3, 2.4, 4.5);
+    else if (f.kind === 'tunnel') for (let x = f.x + 4; x < f.x1 - 2; x += 7) { const c = GLOW[Math.floor(x / 7) % GLOW.length]; addLight(c, x + 0.5, f.y + 0.7, -0.9, 2.6, 4.5); halos.push({ color: c, x: x + 0.5, y: f.y + 0.5, z: -1, size: 1.8 }); }
+    else if (f.kind === 'stone') addLight(GLOW[1], f.x + 0.5, f.y + 1.2, -0.3, 2.4, 4.5);
   }
+  if (biome && biome.lights) biome.lights({ THREE, A, level, feats, addLight, halos, surfAt, GLOW });
 
   // lantern posts: where a room asks for one, and along any covered path that has no lantern near (so no way underground is wholly dark)
   const posts = feats.filter((f) => f.kind === 'lamppost').map((f) => [f.x, f.y]), lit = [...posts, ...feats.filter((f) => f.kind === 'lamp').map((f) => [f.x, f.y - 3])];
@@ -78,7 +83,7 @@ export function plan4(args) {
       for (let x = 30; x < W + 40; x += 150) { const s = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), smat); s.position.set(x, surfAt(Math.min(W - 1, x)) + 26, -68); group.add(s); }
       // clouds: soft white bars high up
       const cl = unlit(0xffffff); cl.transparent = true; cl.opacity = 0.55; cl.depthWrite = false;
-      for (let k = 0; k < W / 9; k++) { const x = R(-40, W + 40), y = surfAt(Math.max(0, Math.min(W - 1, x))) + R(20, 60), w = R(10, 26); for (let j = 0; j < 4; j++) far(cl, new THREE.IcosahedronGeometry(1, 1).scale(w * R(0.25, 0.5), R(1.2, 2.6), 1), x + R(-w, w) * 0.4, y + R(-1, 1), -62 + j * 0.2); }
+      for (let k = 0; k < W / 9 * (A.clouds ?? 1); k++) { const x = R(-40, W + 40), y = surfAt(Math.max(0, Math.min(W - 1, x))) + R(20, 60), w = R(10, 26); for (let j = 0; j < 4; j++) far(cl, new THREE.IcosahedronGeometry(1, 1).scale(w * R(0.25, 0.5), R(1.2, 2.6), 1), x + R(-w, w) * 0.4, y + R(-1, 1), -62 + j * 0.2); }
     }
     if (anyOpen) {                                           // far lines of land, paler the farther off, each with trees along its top
       const haze = A.haze || [0xb4d8c4, 0x86bc9c, 0x5a9a78, 0x35704e], wide = [0, 0, 0, 0];
@@ -90,6 +95,10 @@ export function plan4(args) {
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
         far(mat, geo, 0, 0, z);
         const step = [5, 3.4, 2.4, 1.7][k], size = [1.5, 1.25, 1.1, 1][k];
+        if (A.far === 'mesa') { for (let x = -56; x < W + 56; x += step * R(3, 9)) {       // table rocks and spires along the line, no trees
+          const i = Math.max(0, Math.min(line.length - 2, Math.floor((x + 60) / 2))), y = tops[i] - 1, h = R(6, 20) * size, w = r() < 0.3 ? R(1.5, 3) * size : R(6, 18) * size, m = r() < 0.5 ? dark : mat, zz = z + R(0.1, 1.2);
+          far(m, new THREE.BoxGeometry(w, h, 0.1), x, y + h / 2, zz); far(m, new THREE.BoxGeometry(w * 1.25, h * 0.5, 0.1), x, y + h * 0.25, zz); far(m, new THREE.BoxGeometry(w * 1.6, h * 0.22, 0.1), x, y + h * 0.11, zz); if (w > 6 * size && r() < 0.5) far(m, new THREE.BoxGeometry(w * 0.3, h * 0.22, 0.1), x + R(-0.3, 0.3) * w, y + h * 1.1, zz);
+        } return; }
         for (let x = -56; x < W + 56; x += step * R(0.6, 1.4)) {
           const i = Math.max(0, Math.min(line.length - 2, Math.floor((x + 60) / 2))), y = tops[i] - 0.6, h = R(7, 13) * size, w = R(2.2, 3.6) * size, m = r() < 0.3 ? dark : mat, zz = z + R(0.1, 1.2);
           far(dark, new THREE.BoxGeometry(w * 0.16, h * 0.6, 0.1), x, y + h * 0.3, zz);
@@ -127,6 +136,27 @@ export function plan4(args) {
     const bush = (x, y, z, s) => { for (let k = 0; k < 4; k++) blob(LEAF[1 + Math.floor(r() * 3)], s * R(0.35, 0.55), s * R(0.3, 0.45), s * 0.45, x + R(-0.5, 0.5) * s, y + s * R(0.2, 0.5), z, 0); if (r() < 0.5) for (let k = 0; k < 3; k++) B(pickOf(blossom), px(2), px(2), px(2), x + R(-0.5, 0.5) * s, y + s * R(0.4, 0.8), z + s * 0.4); };
     const shroom = (x, y, z, c, s = 1) => { const hgt = R(0.2, 0.5) * s; B(barkPale, px(1.6) * s, hgt, px(1.6) * s, x, y + hgt / 2, z); add(capMats[c], new THREE.CylinderGeometry(px(1.5) * s, px(4.5) * s, px(3) * s, 7), x, y + hgt + px(1.2) * s, z); };
     const fernAt = (x, y, z) => { for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.5; B(fern, px(2.2), R(0.5, 0.8), px(1), x + Math.sin(a) * 0.22, y + 0.28, z, E(0.2, 0, -a * 0.9)); } };
+
+    const lanternAt = (x, y, z, cold) => {                    // an iron cage with a flame in it; y is its top
+      B(iron, 0.36, px(1), 0.36, x, y, z); B(iron, 0.3, px(1), 0.3, x, y - 0.44, z); add(iron, new THREE.CylinderGeometry(0.03, 0.2, 0.12, 4), x, y + 0.07, z);
+      for (const [dx, dz] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]]) B(iron, px(0.8), 0.42, px(0.8), x + dx, y - 0.22, z + dz);
+      B(cold ? coldFlame : flame, 0.2, 0.3, 0.2, x, y - 0.22, z); B(cold ? gemMats.ice : gemMats.gold, 0.1, 0.16, 0.1, x, y - 0.14, z);
+    };
+    for (const [x, y] of posts) {                             // a post of timber with a lantern on its arm
+      const z = -0.85; B(timber, 0.2, 2.9, 0.2, x + 0.85, y + 1.45, z); B(timber, 0.34, 0.14, 0.34, x + 0.85, y + 0.07, z); along(timber, x + 0.85, y + 2.75, x + 0.42, y + 2.85, z + 0.4, 0.07, 0.06, 5); along(timber, x + 0.85, y + 2.2, x + 0.6, y + 2.8, z + 0.2, 0.05, 0.05, 5);
+      B(iron, px(0.8), 0.3, px(0.8), x + 0.5, y + 2.7, 0); lanternAt(x + 0.5, y + 2.55, 0, false);
+    }
+    const hang = (f) => {                                    // a lamp from the roof: a plain glow on a thread, or a lantern on a chain from a root
+      if (!f.lantern) { const y = f.y + 1 - f.hang; B(barkDark, px(1), f.hang, px(1), f.x + 0.5, f.y + 1 - f.hang / 2, -0.3); B(gemMats.lemon, 0.26, 0.3, 0.26, f.x + 0.5, y - 0.15, -0.3); return; }
+      const x = f.x + 0.5, y = f.y + 1 - f.hang, z = 0.1;
+      along(barkDark, x - 0.5, f.y + 1.05, x + 0.4, f.y + 0.9, z, 0.12, 0.07, 5);
+      for (let k = 0; k < f.hang / 0.16; k++) B(iron, px(k % 2 ? 1.6 : 0.8), px(1.6), px(k % 2 ? 0.8 : 1.6), x, f.y + 0.9 - k * 0.16, z);
+      lanternAt(x, y, z, f.cold);
+    };
+    if (biome) {                                             // another land than the wood: it dresses itself with these tools
+      biome.dress({ THREE, A, T, level, G, W, H, feats, grounds, surf, surfAt, anyOpen, inGulf, roofOver, groundUnder, r, R, pickOf, E, px, lerp, add, B, cyl, blob, along, plain, soft, unlit, group, gemMats, capMats, propRock, takesBakedLight, iron, timber, flame, water, LEAFU, lanternAt, hang, canvasOf, textureOf, GLOW });
+      return;
+    }
 
     // ───────── the ground everywhere: grass along both edges, flowers, ferns, bushes, and a second row of trees behind the path ─────────
     const open = (x, y) => y >= surf[x];
@@ -175,15 +205,6 @@ export function plan4(args) {
       roots(x, y, z, rad * 1.1, 7);
       for (let k = 0; k < 3; k++) blob(mossM, rad * 0.5, rad * 0.3, 0.12, x + R(-0.4, 0.4) * rad, R(y + 0.6, y + 3), z + rad * 0.96, 0);
     };
-    const lanternAt = (x, y, z, cold) => {                    // an iron cage with a flame in it; y is its top
-      B(iron, 0.36, px(1), 0.36, x, y, z); B(iron, 0.3, px(1), 0.3, x, y - 0.44, z); add(iron, new THREE.CylinderGeometry(0.03, 0.2, 0.12, 4), x, y + 0.07, z);
-      for (const [dx, dz] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]]) B(iron, px(0.8), 0.42, px(0.8), x + dx, y - 0.22, z + dz);
-      B(cold ? coldFlame : flame, 0.2, 0.3, 0.2, x, y - 0.22, z); B(cold ? gemMats.ice : gemMats.gold, 0.1, 0.16, 0.1, x, y - 0.14, z);
-    };
-    for (const [x, y] of posts) {                             // a post of timber with a lantern on its arm
-      const z = -0.85; B(timber, 0.2, 2.9, 0.2, x + 0.85, y + 1.45, z); B(timber, 0.34, 0.14, 0.34, x + 0.85, y + 0.07, z); along(timber, x + 0.85, y + 2.75, x + 0.42, y + 2.85, z + 0.4, 0.07, 0.06, 5); along(timber, x + 0.85, y + 2.2, x + 0.6, y + 2.8, z + 0.2, 0.05, 0.05, 5);
-      B(iron, px(0.8), 0.3, px(0.8), x + 0.5, y + 2.7, 0); lanternAt(x + 0.5, y + 2.55, 0, false);
-    }
     const grave = (f) => {
       const x = f.x + 0.5 + R(-0.2, 0.2), y = f.y, z = R(-1.2, -0.5), lean = R(-0.14, 0.14), k = R(1.5, 2.3), rot = E(R(-0.08, 0.05), R(-0.3, 0.3), lean);
       if (f.sort === 0) { add(graveM, new THREE.BoxGeometry(0.62 * k, 0.8 * k, 0.16), x, y + 0.38 * k, z, rot); add(graveM, new THREE.CylinderGeometry(0.31 * k, 0.31 * k, 0.16, 10).rotateX(Math.PI / 2), x - lean * 0.5, y + 0.78 * k, z, rot); B(graveDark, 0.3 * k, px(1), px(0.6), x, y + 0.55 * k, z + 0.09); B(graveDark, 0.22 * k, px(1), px(0.6), x, y + 0.42 * k, z + 0.09); }
@@ -258,13 +279,8 @@ export function plan4(args) {
       else if (f.kind === 'gulf') {                          // creepers down both lips
         for (const ex of [f.x - 0.02, f.x1 + 1.02]) for (let k = 0; k < 7; k++) { const len = R(1.5, 6), z = R(-1.3, 1.4); B(pickOf(LEAF.slice(1, 4)), px(1.4), len, px(1.4), ex + R(-0.1, 0.1), f.top - len / 2, z); if (r() < 0.6) B(pickOf(blossom), px(2), px(2), px(2), ex, f.top - len, z); }
       } else if (f.kind === 'water') { for (let x = f.x; x <= f.x1 + 1; x += R(0.4, 0.9)) if (surfAt(x) > f.y) for (let k = 0; k < 3; k++) B(fern, px(1), R(0.6, 1.3), px(1), x + k * 0.07, surfAt(x) + 0.4, R(-1.3, -0.9), E(0, 0, R(-0.15, 0.15))); }
-      else if (f.kind === 'lamp' && !f.lantern) { const y = f.y + 1 - f.hang; B(barkDark, px(1), f.hang, px(1), f.x + 0.5, f.y + 1 - f.hang / 2, -0.3); B(gemMats.lemon, 0.26, 0.3, 0.26, f.x + 0.5, y - 0.15, -0.3); }
-      else if (f.kind === 'lamp') {                          // a lantern on a chain from a root in the roof: an iron cage with a flame in it
-        const x = f.x + 0.5, y = f.y + 1 - f.hang, z = 0.1;
-        along(barkDark, x - 0.5, f.y + 1.05, x + 0.4, f.y + 0.9, z, 0.12, 0.07, 5);
-        for (let k = 0; k < f.hang / 0.16; k++) B(iron, px(k % 2 ? 1.6 : 0.8), px(1.6), px(k % 2 ? 0.8 : 1.6), x, f.y + 0.9 - k * 0.16, z);
-        lanternAt(x, y, z, f.cold);
-      } else if (f.kind === 'tunnel') {                      // under the roots: roots through the roof and down the back wall, glowing caps, old props of timber
+      else if (f.kind === 'lamp') hang(f);
+      else if (f.kind === 'tunnel') {                      // under the roots: roots through the roof and down the back wall, glowing caps, old props of timber
         for (let x = f.x; x <= f.x1; x += R(0.5, 1.3)) { const top = roofOver(x, f.y), len = R(0.3, 1.5); if (top > f.y + 2) B(r() < 0.3 ? barkPale : barkDark, px(R(1, 2)), len, px(1.4), x, top - len / 2, R(-1.3, 1.3)); }
         for (let x = f.x + 1; x < f.x1 - 1; x += R(3.5, 6)) { const top = roofOver(x, f.y); along(bark, x + R(-1.5, 1.5), top + 0.2, x + R(-2, 2), f.y - 0.1, -1.36, R(0.16, 0.34), 0.1, 6); if (r() < 0.5) along(barkDark, x, top + 0.1, x + R(1.5, 3), f.y + R(0.5, 2), -1.3, 0.14, 0.06, 5); }
         for (let x = f.x + 4; x < f.x1 - 2; x += 7) { const c = ['teal', 'lime', 'mint', 'violet'][Math.floor(x / 7) % 4]; for (let k = 0; k < 5; k++) shroom(x + R(-0.9, 1.4), groundUnder(x, f.y), R(-1.3, -0.7), c, R(0.8, 1.9)); }

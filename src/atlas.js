@@ -40,6 +40,11 @@ export const CREATURES = {
   owl: ['Owl', 'Sleeps on a high branch until somebody walks under it. Then it swoops.'],
   toadstool: ['Toadstool', 'Walks up slowly and puffs out a cloud of spores.'],
   mossback: ['Mossback', 'A boulder covered in moss. It stands still, then walks up and pounds the ground.'],
+  scorpion: ['Scorpion', 'Raises its sting, then runs straight at the adventurer.'],
+  vulture: ['Vulture', 'Sleeps on a dead tree. It wakes when the adventurer comes near and flies at them.'],
+  cobra: ['Cobra', 'Stays where it is and spits venom when the adventurer is close.'],
+  clayman: ['Clay guardian', 'A statue of baked clay. It stands still, then walks up and pounds the ground.'],
+  bossScorpion: ['The Scorpion Queen', 'Boss of the Wave Rock Desert. Charges with her claws open; calls two scorpions at half health.'],
   bossStag: ['The Stag of the Old Wood', 'Boss of the Tangled Wood. Charges with its antlers down; calls two wolves at half health.'],
 };
 const MARK = {        // colours on the maps
