@@ -99,7 +99,7 @@ export const TONICS = {
 // what it can do; each further level costs well over twice the last. Level 4 is the thing at full strength, as it was before
 // there were levels (so whatever has no level written down counts as 4), and level 5 goes a quarter beyond.
 // An adventurer's levels are kept by the thing's name: hero.lv = { ironSword: 2, cap: 1 }.
-export const ITEM_LEVELS = 5, LEVEL_PART = [0, 0.4, 0.6, 0.8, 1, 1.25], LEVEL_COST = [0, 0.3, 0.8, 2.2, 6, 16];
+export const ITEM_LEVELS = 5, LEVEL_PART = [0, 0.5, 0.7, 0.85, 1, 1.25], LEVEL_COST = [0, 0.2, 0.5, 1.5, 5, 16];
 export const lvOf = (who, id) => Math.max(1, Math.min(ITEM_LEVELS, Math.round(((who && who.lv) || {})[id] ?? 4)));
 const tidyCost = (n) => (n < 200 ? Math.max(5, Math.round(n / 5) * 5) : n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 50) * 50);
 export const levelCost = (base, level) => tidyCost(base * LEVEL_COST[level]);      // what that level costs, for a thing whose full price is base
@@ -164,7 +164,7 @@ export const BLOW_NAMES = { slash: 'blades', bash: 'clubs', stab: 'spears' };
 // slots; the rest come from the trader, the last eight once the trader has been improved.
 export const PACK_NAMES = [[3, 'Belt pouch'], [5, 'Satchel'], [8, 'Backpack'], [12, "Explorer's pack"], [16, 'Carrying frame'], [20, 'Travelling trunk']];
 export const PACKS = Array.from({ length: 18 }, (_, n) => {
-  const slots = 3 + n, name = PACK_NAMES.find(([most]) => slots <= most)[1], cost = n ? (n < 6 ? Math.round(22 * Math.pow(1.55, n) / 5) * 5 : Math.round(22 * Math.pow(1.55, n) / 50) * 50) : 0;
+  const slots = 3 + n, name = PACK_NAMES.find(([most]) => slots <= most)[1], cost = n ? (n < 6 ? Math.round(15 * Math.pow(1.6, n) / 5) * 5 : Math.round(15 * Math.pow(1.6, n) / 50) * 50) : 0;
   return { name, slots, cost, ...(slots > 16 ? { shop: 3 } : slots > 12 ? { shop: 2 } : {}), ...(slots === 13 ? { needs: { 'spider silk': 3 } } : slots === 17 ? { needs: { 'frog skin': 5 } } : {}) };
 });
 export const OLD_PACKS = [0, 2, 5, 9, 13, 17];      // where the six packs of before 0.0.32 now stand in PACKS
@@ -175,7 +175,7 @@ export const POTION = { name: 'Healing draught', cost: 18, heals: 14 };
 // A healing draught gives back a share of full health: a tenth at first, and a tenth more for each level an adventurer
 // buys (DRAUGHT.steps: what each further level costs them, once). A stronger draught costs more to buy each time. The
 // herbatorium sells them cheaper, and the further it is built up the higher the level it can teach.
-export const DRAUGHT = { share: 0.1, most: 5, steps: [0, 0, 60, 250, 2500, 12000], price: [0, 1, 1.5, 2.2, 3, 4], herbs: 12 / 18, reach: [2, 3, 4, 5] };
+export const DRAUGHT = { share: 0.1, most: 5, steps: [0, 0, 30, 150, 2000, 12000], price: [0, 0.6, 0.9, 1.2, 1.8, 2.4], herbs: 12 / 18, reach: [2, 3, 4, 5] };
 // What a draught carried adds to somebody's power: the full 0.6 for one that heals two fifths or more, less for a weaker one.
 export const draughtWorth = (who) => (who && who.draught ? 0.6 * Math.min(1, DRAUGHT.share * Math.max(1, Math.min(DRAUGHT.most, who.draught)) / 0.4) : 0.6);
 export const draughtLv = (who) => Math.max(1, Math.min(DRAUGHT.most, Math.round((who && who.draught) || 1)));

@@ -34,8 +34,8 @@ while (now - T0 < hours * 3600e3) {
   for (const hero of g.heroes) {
     if (hero.runId || hero.haul) continue;
     for (let n = 0; n < 20; n++) {                        // whatever gives most power for its price
-      const spare = g.gold - (goal ? BUILDINGS[goal].cost * 0.5 : 0);      // half the next building's price is kept back: there is always another level of something to buy
-      const list = shopList(hero, g.gold, g.built, g.materials).filter((i) => i.ok && !i.have && i.cost <= Math.max(spare, 150) && /^(kit|weapon|worn|pack|draught)/.test(i.id)).map((i) => ({ ...i, v: i.id === 'pack' ? 1 : i.id === 'draught' ? 0.6 : worth(hero, i.id) })).filter((i) => i.v > 0).sort((a, b) => b.v / (b.cost + 20) - a.v / (a.cost + 20));
+      const spare = g.gold - (goal ? BUILDINGS[goal].cost * 0.6 : 0);      // half the next building's price is kept back: there is always another level of something to buy
+      const list = shopList(hero, g.gold, g.built, g.materials).filter((i) => i.ok && !i.have && (i.cost <= spare || (i.id === 'draught' && i.to <= 3) || (i.id === 'pack' && i.to <= 2)) && /^(kit|weapon|worn|pack|draught)/.test(i.id)).map((i) => ({ ...i, v: i.id === 'pack' ? 1 : i.id === 'draught' ? 0.6 : worth(hero, i.id) })).filter((i) => i.v > 0).sort((a, b) => b.v / (b.cost + 20) - a.v / (a.cost + 20));
       if (!list.length || !g.act('buy', [hero.id, list[0].id], now)) break;
       const T = (WEAPONS[list[0].id.split(':')[1]] || WORN[list[0].id.split(':')[1]] || {}).tier; if (T > 1) note('t' + T, `first ${TIERS[T].name.toLowerCase()} thing bought: ${list[0].name}`);
     }
