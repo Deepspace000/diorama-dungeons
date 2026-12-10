@@ -106,6 +106,15 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   const gulfs = OUT ? (level.feats || []).filter((f) => f.kind === 'gulf') : [], pits = OUT ? (level.traps || []).filter((t) => t.roof === undefined) : [];
   const sunk = (x, y) => gulfs.some((f) => x >= f.x && x <= f.x1 && y < f.top) || pits.some((t) => x >= t.x0 - 1 && x <= t.x1 + 1 && y >= t.y && y < t.y + 6 && [1, 2, 3, 4, 5].some((d) => rock(x - d, y)) && [1, 2, 3, 4, 5].some((d) => rock(x + d, y)));
   const openSky = (x, y) => OUT && y >= skyFrom[x] && !sunk(x, y);                       // a chasm or a pit still has earth behind it
+  // How much daylight reaches a block, 0 to 1: all of it under the open sky, less with every block walked in under the earth
+  // (a tunnel is dark a few steps from its mouth), and the cut face of the ground is dimmer the deeper it lies.
+  const dayIn = OUT ? (() => {
+    const e = new Float32Array(W * H); let edge = [];
+    for (let x = 0; x < W; x++) for (let y = skyFrom[x]; y < H; y++) if (G.get(x, y) !== '#') { e[y * W + x] = 1; if (y === skyFrom[x] || (x > 0 && y < skyFrom[x - 1]) || (x < W - 1 && y < skyFrom[x + 1])) edge.push(x, y); }
+    while (edge.length) { const next = []; for (let i = 0; i < edge.length; i += 2) { const x = edge[i], y = edge[i + 1], v = e[y * W + x] - 0.17; if (v <= 0) continue; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const qx = x + dx, qy = y + dy; if (qx < 0 || qx >= W || qy < 0 || qy >= H || G.get(qx, qy) === '#' || e[qy * W + qx] >= v) continue; e[qy * W + qx] = v; next.push(qx, qy); } } edge = next; }
+    return e;
+  })() : null;
+  const dayAt = (cx, cy) => { if (cx < 0 || cx >= W || cy >= H) return 1; if (cy < 0) return 0.3; if (cy >= skyFrom[cx]) return 1; if (G.get(cx, cy) !== '#') return Math.max(0.02, dayIn[cy * W + cx]); return Math.max(0.3, 1 - (skyFrom[cx] - cy) * 0.07); };
   const near = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (space(x + dx, y + dy)) return true; return false; };
 
   // ───────── where this kind of dungeon puts its own things ─────────
@@ -164,7 +173,7 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
   else addLight(new THREE.Color(0x6a8cff), level.start.x + 0.5, H - 2, 0.6, 7, 9);                     // deeper down, only a cold glow from the shaft above
 
   const seenFrom = (L, cx, cy) => {
-    if (L.wash) return 1;
+    if (L.wash) return OUT ? dayAt(cx, cy) : 1;
     if (!space(cx, cy)) return 0;
     const key = cy * W + cx; let v = L.seen.get(key);
     if (v === undefined) {
@@ -463,8 +472,8 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 11), new THREE.MeshBasicMaterial({ map: rayTex, color: new THREE.Color(0.55, 0.75, 1.0), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: o, side: THREE.DoubleSide, forceSinglePass: true }));
     m.position.set(sx + dx, H - 4.5, dz); m.visible = daylight; group.add(m); rays.push({ m, o });
   }
-  group.add(new THREE.AmbientLight(T.ambient, OUT ? 1.1 : 0.3));
-  const fill = new THREE.DirectionalLight(T.fill, OUT ? 1.0 : 0.28); fill.position.set(-4, 8, 12); group.add(fill);
+  const DAY = OUT ? { ambient: [0.07, 0.26], fill: [0.04, 0.24] } : null, ambient = new THREE.AmbientLight(T.ambient, OUT ? DAY.ambient[1] : 0.3); group.add(ambient);
+  const fill = new THREE.DirectionalLight(T.fill, OUT ? DAY.fill[1] : 0.28); fill.position.set(-4, 8, 12); group.add(fill);
   // light falling through cracks in the roof
   for (const [x, y] of beams) {
     const tall = downFrom(x, y) + 0.6;
@@ -524,6 +533,9 @@ export function buildWorld(floor, { seed: floorSeed = 1, daylight = true, theme 
     // light for a flat sprite standing at a point
     // throw the whole floor away when the adventurer goes down to the next
     dispose() { group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); }); if (group.parent) group.parent.remove(group); },
+    // outdoors: how much daylight there is where somebody stands (1 under the sky, near 0 deep in a tunnel), and the light of the whole scene set to match
+    daylightAt: OUT ? (x, y) => dayAt(Math.floor(x), Math.floor(y)) : null,
+    setDay(k) { if (!OUT) return; ambient.intensity = DAY.ambient[0] + (DAY.ambient[1] - DAY.ambient[0]) * k; fill.intensity = DAY.fill[0] + (DAY.fill[1] - DAY.fill[0]) * k; },
     spriteLight(x, y, out) {
       lightAt(x, y, 0.05, 0, 0, 1, out, true);
       const k = 0.7 / (1 + 0.3 * Math.max(out[0], out[1], out[2]));       // strong glows are softened, as the lantern is

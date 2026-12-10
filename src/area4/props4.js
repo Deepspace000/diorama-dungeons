@@ -26,7 +26,8 @@ export function plan4(args) {
     else if (f.kind === 'gulf') { addLight(new THREE.Color(A.gulf || 0x6ad0c0), (f.x + f.x1) / 2, f.y + 3, 0.6, 14, 18); addLight(new THREE.Color(A.gulf || 0x6ad0c0), (f.x + f.x1) / 2, f.y + f.depth * 0.55, 1.2, 10, 16); }
     else if (f.kind === 'hollow') { const cx = (f.x + f.x1 + 1) / 2; for (const [dx, c] of [[-2.5, 'lime'], [2.5, 'teal']]) { addLight(c, cx + dx, f.y + 1.2, -0.6, 5, 7); halos.push({ color: c, x: cx + dx, y: f.y + 0.8, z: -0.8, size: 2.2 }); } }
     else if (f.kind === 'glade') addLight(sunC, (f.x + f.x1) / 2, f.y + 7, 2.5, 16, 15);
-    else if (f.kind === 'lamp') { addLight('lemon', f.x + 0.5, f.y + 1 - f.hang - 0.2, -0.3, 6, 8); halos.push({ color: 'lemon', x: f.x + 0.5, y: f.y + 1 - f.hang - 0.2, z: -0.3, size: 2.4 }); }
+    else if (f.kind === 'lamp') { const c = f.lantern ? 'gold' : 'lemon', y = f.y + 1 - f.hang - 0.25; addLight(c, f.x + 0.5, y, 0.1, f.lantern ? 8 : 6, f.lantern ? 7 : 8); if (f.lantern) addLight('amber', f.x + 0.5, y - 0.6, 0.9, 3, 4.5); halos.push({ color: c, x: f.x + 0.5, y, z: 0.1, size: f.lantern ? 3.4 : 2.4 }); }
+    else if (f.kind === 'tunnel') for (let x = f.x + 4; x < f.x1 - 2; x += 7) { const c = ['teal', 'lime', 'mint', 'violet'][Math.floor(x / 7) % 4]; addLight(c, x + 0.5, f.y + 0.7, -0.9, 2.6, 4.5); halos.push({ color: c, x: x + 0.5, y: f.y + 0.5, z: -1, size: 1.8 }); }
     else if (f.kind === 'stone') addLight('mint', f.x + 0.5, f.y + 1.2, -0.3, 2.4, 4.5);
   }
 
@@ -44,6 +45,8 @@ export function plan4(args) {
     const bark = plain(A.bark || 0x6a4a30), barkDark = plain(0x46301f), barkPale = plain(0xd4ccbc), heart = plain(0xc8a070), mossM = soft(0x5a9a3a, 0.3), mossPale = soft(0x9ad060, 0.3);
     const grassM = [0x3f8a3a, 0x5aa844, 0x86cc58].map((c) => soft(c, 0.3)), fern = soft(0x2f7a4a, 0.25);
     const blossom = (A.blossom || [0xfff4f8, 0xffb0d0, 0xffe070, 0xb8a0ff]).map((c) => plain(c, { emissive: c, emissiveIntensity: 0.75 }));
+    const iron = plain(0x3a3640, { roughness: 0.6, metalness: 0.4 }), timber = plain(0x7a5a3a), flame = takesBakedLight(new THREE.MeshStandardMaterial({ color: 0x6a4a10, emissive: 0xffc860, emissiveIntensity: 2.2, roughness: 0.3 }), true);
+    const roofOver = (x, y) => { const cx = Math.floor(x); let n = Math.floor(y); while (n < H - 1 && G.get(cx, n) !== '#') n++; return n; }, groundUnder = (x, y) => { const cx = Math.floor(x); let n = Math.floor(y) + 2; while (n > 0 && G.get(cx, n - 1) !== '#') n--; return n; };
     const water = takesBakedLight(new THREE.MeshStandardMaterial({ color: 0x8ad8ff, emissive: 0x8ad8ff, emissiveIntensity: 0.6, transparent: true, opacity: 0.65, roughness: 0.15 }), true);
 
     // ───────── things that stand far behind: they take no light and throw no shadow ─────────
@@ -190,7 +193,22 @@ export function plan4(args) {
       else if (f.kind === 'gulf') {                          // creepers down both lips
         for (const ex of [f.x - 0.02, f.x1 + 1.02]) for (let k = 0; k < 7; k++) { const len = R(1.5, 6), z = R(-1.3, 1.4); B(pickOf(LEAF.slice(1, 4)), px(1.4), len, px(1.4), ex + R(-0.1, 0.1), f.top - len / 2, z); if (r() < 0.6) B(pickOf(blossom), px(2), px(2), px(2), ex, f.top - len, z); }
       } else if (f.kind === 'water') { for (let x = f.x; x <= f.x1 + 1; x += R(0.4, 0.9)) if (surfAt(x) > f.y) for (let k = 0; k < 3; k++) B(fern, px(1), R(0.6, 1.3), px(1), x + k * 0.07, surfAt(x) + 0.4, R(-1.3, -0.9), E(0, 0, R(-0.15, 0.15))); }
-      else if (f.kind === 'lamp') { const y = f.y + 1 - f.hang; B(barkDark, px(1), f.hang, px(1), f.x + 0.5, f.y + 1 - f.hang / 2, -0.3); B(gemMats.lemon, 0.26, 0.3, 0.26, f.x + 0.5, y - 0.15, -0.3); }
+      else if (f.kind === 'lamp' && !f.lantern) { const y = f.y + 1 - f.hang; B(barkDark, px(1), f.hang, px(1), f.x + 0.5, f.y + 1 - f.hang / 2, -0.3); B(gemMats.lemon, 0.26, 0.3, 0.26, f.x + 0.5, y - 0.15, -0.3); }
+      else if (f.kind === 'lamp') {                          // a lantern on a chain from a root in the roof: an iron cage with a flame in it
+        const x = f.x + 0.5, y = f.y + 1 - f.hang, z = 0.1;
+        along(barkDark, x - 0.5, f.y + 1.05, x + 0.4, f.y + 0.9, z, 0.12, 0.07, 5);
+        for (let k = 0; k < f.hang / 0.16; k++) B(iron, px(k % 2 ? 1.6 : 0.8), px(1.6), px(k % 2 ? 0.8 : 1.6), x, f.y + 0.9 - k * 0.16, z);
+        B(iron, 0.36, px(1), 0.36, x, y, z); B(iron, 0.3, px(1), 0.3, x, y - 0.44, z); add(iron, new THREE.CylinderGeometry(0.03, 0.2, 0.12, 4), x, y + 0.07, z);
+        for (const [dx, dz] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]]) B(iron, px(0.8), 0.42, px(0.8), x + dx, y - 0.22, z + dz);
+        B(flame, 0.2, 0.3, 0.2, x, y - 0.22, z); B(gemMats.gold, 0.1, 0.16, 0.1, x, y - 0.14, z);
+      } else if (f.kind === 'tunnel') {                      // under the roots: roots through the roof and down the back wall, glowing caps, old props of timber
+        for (let x = f.x; x <= f.x1; x += R(0.5, 1.3)) { const top = roofOver(x, f.y), len = R(0.3, 1.5); if (top > f.y + 2) B(r() < 0.3 ? barkPale : barkDark, px(R(1, 2)), len, px(1.4), x, top - len / 2, R(-1.3, 1.3)); }
+        for (let x = f.x + 1; x < f.x1 - 1; x += R(3.5, 6)) { const top = roofOver(x, f.y); along(bark, x + R(-1.5, 1.5), top + 0.2, x + R(-2, 2), f.y - 0.1, -1.36, R(0.16, 0.34), 0.1, 6); if (r() < 0.5) along(barkDark, x, top + 0.1, x + R(1.5, 3), f.y + R(0.5, 2), -1.3, 0.14, 0.06, 5); }
+        for (let x = f.x + 4; x < f.x1 - 2; x += 7) { const c = ['teal', 'lime', 'mint', 'violet'][Math.floor(x / 7) % 4]; for (let k = 0; k < 5; k++) shroom(x + R(-0.9, 1.4), groundUnder(x, f.y), R(-1.3, -0.7), c, R(0.8, 1.9)); }
+        if (!f.wide) for (let x = f.x + 5; x < f.x1 - 3; x += 12) { const g = groundUnder(x, f.y), top = roofOver(x, f.y); if (top - g < 3) continue; for (const z of [-1.25, 1.25]) B(timber, 0.24, top - g, 0.24, x + 0.5, (top + g) / 2, z); B(timber, 0.3, 0.24, 2.9, x + 0.5, top - 0.12, 0); }      // pit props
+        if (f.wide) for (let x = f.x + 5; x < f.x1 - 4; x += R(7, 10)) { const g = groundUnder(x, f.y), top = roofOver(x, f.y); cyl(bark, 0.5, 0.34, top - g + 0.3, x + 0.5, g - 0.1, -1.0, 8); roots(x + 0.5, g, -1.0, 0.6, 5); }                                         // great roots hold the cavern up
+        if (f.mouth !== undefined) for (const s of [-0.6, 5.2]) along(bark, f.mouth + s, f.cover + 1.2, f.mouth + s + R(-0.4, 0.4), f.cover - R(1, 3), 1.2, 0.22, 0.08, 6);
+      }
     }
     // a dead bough for each owl to sleep under
     for (const m of level.mobs) if (m.kind === 'owl') { const gx = Math.floor(m.x) + 1, gy = surfAt(gx), z = -0.9; cyl(barkPale, 0.2, 0.12, m.y + 0.9 - gy, gx + 0.6, gy, z, 6); along(barkPale, gx + 0.6, m.y + 0.5, m.x - 0.7, m.y + 0.42, z + 0.5, 0.1, 0.06, 5); }

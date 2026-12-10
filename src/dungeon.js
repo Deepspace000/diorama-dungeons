@@ -75,7 +75,7 @@ const lens = new Lens(renderer), governor = new Governor(renderer, lens);
 const hud = new Hud(document.getElementById('hud'), { bigger: 0.4 });
 const sparks = new Sparks(scene);
 const view = new RunView(scene, sparks, hud);
-if (THEMES[level.theme] && THEMES[level.theme].area4) view.lampK = 0.22;
+let dayK = 1;                                                 // outdoors (area four): how much daylight the adventurer stands in, followed slowly, as eyes do
 
 // The scenery is built one floor at a time, and rebuilt when the adventurer goes down a ladder.
 progress(90); await painted();
@@ -490,6 +490,7 @@ function frame(now) {
   }
   sparks.update(dt);
   const focusY = placeCamera(t, dt);
+  if (world.daylightAt) { dayK += (world.daylightAt(run.hero.x, run.hero.y + 0.6) - dayK) * 0.05; world.setDay(dayK); view.lampK = lerp(1, 0.22, dayK); }      // in a tunnel the day goes out and the lantern comes into its own
   world.update(t, renderer.domElement.height, FOV);
   lens.render(scene, camera, focusY, lerp(level.area >= 3 ? 0.42 : 0.3, 0.17, zoom));
 

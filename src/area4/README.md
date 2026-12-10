@@ -12,7 +12,7 @@ What is different outdoors:
   each leg six blocks lower than the last, joined by a ladder. After the rooms are carved, everything above the highest
   open block of every column is opened to the sky. A room that must keep earth above it names it with `cover` in a feat
   (the hollow does).
-- **Rooms of its own** in `pieces4.js` (`WOOD`: trail, glade, logchasm, cliff, canopy, hollow, stream, thicket, arena),
+- **Rooms of its own** in `pieces4.js` (`WOOD`: trail, glade, logchasm, cliff, canopy, hollow, stream, thicket, tunnel, cavern, arena),
   passed in as `rooms`. A set called `arena` replaces the boss hall.
 - **Creatures of its own.** Each new kind in `MOBS` (src/sim/run.js) follows the mind of an older creature, with a new
   sheet painted in `tools/creature-art.js`. `minds` in the recipe says how each is placed (an owl hangs as a bat does).
@@ -25,6 +25,11 @@ What is different outdoors:
   land and trees, grass on all open ground, and the kinds of scenery the rooms name. The sky, haze and leaf colours come
   from the theme's `area4`. Block pictures are made by `tools/area4-art/d17.js` (run `npm run art`, never make-art.js alone:
   the creature sheets are painted second).
+
+- **Underground.** `tunnel` and `cavern` go under the earth (a feat with `cover`). Daylight is worked out per block
+  (`dayAt` in world.js): full under the sky, fading a few blocks in from a mouth, near nothing deep inside. Lanterns
+  (`lamp` feats with `lantern: true`) light the rest. While the adventurer is under cover the scene's own light dims and
+  the hand lantern comes back to full strength (`world.daylightAt`, `world.setDay`, `view.lampK`).
 
 Checks: `tools/area3-test.mjs` covers every dungeon of area three and four (`node tools/area3-test.mjs 17 2` prints floor 2).
 After changing floors run `node tools/guide-data.mjs`.

@@ -123,7 +123,7 @@ the secret is opened, and so on. The report card always has the row: a mark and 
 
 Read `src/area4/README.md` first. It says how an outdoor dungeon is put together.
 
-- Built: dungeon 17 (7 floors, up to 388 x 77 blocks, runs of about 30 minutes), creatures wolf, owl, toadstool, mossback,
+- Built: dungeon 17 (7 floors, up to 500 x 83 blocks, runs of about 35 minutes; with dark tunnels and caverns under the roots, lit by lanterns, asked for by Mirko on 10 December), creatures wolf, owl, toadstool, mossback,
   boss The Stag of the Old Wood (calls two wolves), five mini bosses (The Grey Mother, Old Lichenback, The Night Watcher,
   Redcap the Elder, The Pale Howler), outdoor look (sky, far tree lines, trees, logs, hollows, glades), area "The Far Wilds".
 - Still to do for area 4: dungeons 18 (desert), 19 (clouds), 20 (space), each with rooms, creatures, mini bosses, a boss and

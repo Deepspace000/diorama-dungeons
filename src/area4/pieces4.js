@@ -122,6 +122,51 @@ export const WOOD = {
     return { w, y };
   },
 
+  // Under the wood: steps down a hole between the roots, a dark tunnel lit by hanging lanterns, with a wider den half way,
+  // and then a rope ladder back up into the daylight ('up') or out at the foot of a cliff onto lower ground ('through').
+  tunnel(L, a, y, r, o) {
+    const D = pick(r, 8, 10), len = pick(r, 26, 38), high = 4, kind = o.variant || (r() < 0.5 ? 'up' : 'through'), f = y - D, i0 = a + 3, t0 = i0 + D, t1 = t0 + len - 1;
+    L.air(a, a + 2, y, y + SKY); L.place(a + 1, y, 7);
+    for (let k = 0; k < D; k++) { const h = y - 1 - k; if (k < 5) L.air(i0 + k, i0 + k, h, y + SKY); else L.air(i0 + k, i0 + k, h, h + high - 1); }      // the way down: one block a step, open to the sky until the earth closes over
+    const den = t0 + Math.floor(len / 2) - 4, roof = ragged(r, len, 0, 1);
+    for (let i = t0; i <= t1; i++) {
+      const inDen = i >= den && i < den + 9, top = f + high - 1 + (inDen ? 2 : D >= 9 ? roof[i - t0] : 0);
+      L.air(i, i, f, top);
+      if (!inDen && (i - t0) % 9 === 6 && i < t1 - 2) { stand(L, i, f + 0.5, 2); stand(L, i + 1, f + 0.5, 2); }                     // a root to step over
+      else if ((i - t0) % 2 === 0) L.place(i, f, inDen ? 6 : high, false);
+      if ((i - t0) % 8 === 3) L.feat('lamp', i, top, { hang: inDen ? 1.6 : 0.9, lantern: true });
+    }
+    L.nook(den + 4, f, r() < 0.5 ? -1 : 1, true);
+    L.feat('tunnel', i0 + 5, f, { i1: t1, top: f + high + 2, cover: y - 1, den, mouth: i0 });
+    if (kind === 'up') {
+      L.carve(t1, t1, f, y); L.ladder(t1, f, y);
+      L.air(t1 + 1, t1 + 3, y, y + SKY); L.place(t1 + 2, y, 7);
+      L.feat('vine', t1, f, { top: y });
+      return { w: t1 + 4 - a, y };
+    }
+    L.air(t1 + 1, t1 + 4, f, f + SKY); L.place(t1 + 2, f, 7);
+    return { w: t1 + 5 - a, y: f };
+  },
+
+  // A cavern under the great trees: down a rope ladder into the dark, across a wide chamber held up by roots, with a pool
+  // in the middle and lanterns all the way, and up a ladder at the far end.
+  cavern(L, a, y, r) {
+    const D = pick(r, 11, 13), w = pick(r, 30, 40), high = 7, f = y - D, c0 = a + 3, c1 = c0 + w - 1, mid = c0 + Math.floor(w / 2), roof = ragged(r, w, 0, 2);
+    L.air(a, a + 2, y, y + SKY); L.place(a + 1, y, 7);
+    for (let i = c0; i <= c1; i++) L.air(i, i, f, f + high - 3 + roof[i - c0]);
+    L.carve(c0, c0, f, y); L.ladder(c0, f, y); L.carve(c1, c1, f, y); L.ladder(c1, f, y);
+    for (let i = mid - 2; i <= mid + 1; i++) L.air(i, i, f - 2, f - 1);                                                                // the pool: two blocks deep, with a way out
+    L.ladder(mid + 1, f - 2, f); L.trap({ kind: 'water', i: mid - 2, to: mid, y: f - 2 });
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const i = mid + s * (7 + k); stand(L, i, f + (k === 1 ? 1 : 0.5), 2); }      // a mound either side of it
+    for (let i = c0 + 2; i < c1 - 1; i += 2) if (Math.abs(i - mid) > 3) L.place(i, Math.abs(Math.abs(i - mid) - 8) <= 1 ? f + 1 : f, 5, false);
+    for (let i = c0 + 4; i < c1; i += 8) L.feat('lamp', i, f + high - 3 + roof[i - c0], { hang: 1.4 + r(), lantern: true });
+    L.nook(c0 + 1, f, -1, true); L.nook(c1 - 1, f, 1, true);
+    L.feat('tunnel', c0 + 1, f, { i1: c1 - 1, top: f + high, cover: y - 1, den: c0 + 1, wide: true });
+    L.feat('vine', c0, f, { top: y }); L.feat('vine', c1, f, { top: y });
+    L.air(c1 + 1, c1 + 3, y, y + SKY); L.place(c1 + 2, y, 7);
+    return { w: c1 + 4 - a, y };
+  },
+
   // the heart of the wood, where its lord waits: a wide clearing under one enormous tree
   arena(L, a, y) {
     const w = 30;
