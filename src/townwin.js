@@ -40,7 +40,7 @@ window.addEventListener('unhandledrejection', (e) => console.error('page error:'
 const params = new URLSearchParams(location.search);
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), rad = THREE.MathUtils.degToRad;
 const hoursText = (h) => (h >= 1.5 ? `${Math.round(h)} hours` : `${Math.max(1, Math.round(h * 60))} minutes`);
-const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+const clock = (sec) => (sec >= 3600 ? `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}` : `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`);      // 4:05, or 8:59:18 from an hour up
 
 // Opened in a plain browser there is no desktop app behind the window, so show a sample town.
 const sample = {
@@ -432,6 +432,7 @@ function statusOf(h, s, now) {
 class TownHud extends Hud {
   tag(text, sx, sy, color = '#f4f0ff') { const w = textWidth(text); this.ctx.fillStyle = 'rgba(12,8,26,0.72)'; this.ctx.fillRect(sx - w / 2 - 4, sy - 3, w + 8, 13); drawText(this.ctx, text, Math.round(sx - w / 2), sy, color); }
   drawTown(dt, view) {
+    if (this.sheetSmall && !(view.chosen && view.chosen.id === 'sheet')) { this.sheetSmall = false; this.shrink = 0; this.resize(...this.css); }      // the Kit page is shut: the lettering goes back to its own size
     const c = this.ctx, W = this.canvas.width, H = this.canvas.height, z = this.zoom, s = view.state, now = view.now;
     const at = (x, y, zz) => { const p = project(x, y, zz); return [Math.round(p[0] / z), Math.round(p[1] / z)]; };
     this.time += dt; c.clearRect(0, 0, W, H); this.buttons = []; this.dialog = null; this.pot = view.pot;
@@ -440,7 +441,7 @@ class TownHud extends Hud {
     const tags = []; this.siteTags = tags;      // each name tag is also somewhere to click: see siteUnder
     for (const site of sitesNow()) {
       if (place !== 'inside' && (site.area || 1) !== area && site !== view.hover) continue;                // the other island's names wait until you look that way
-      if (!(site.id === 'tavern' || site.dungeon || site.id === 'board' || site.id === 'door' || site.id === 'pot' || site.house || (site.building && (s.built || {})[site.building]) || (site.secret && foundIt(site.secret)) || (site.plot && site.building && building()) || site === view.hover || site === view.chosen)) continue;
+      if (!(site.id === 'tavern' || site.dungeon || site.id === 'board' || site.id === 'door' || site.id === 'pot' || site.house || (site.building && (s.built || {})[site.building]) || (site.secret && foundIt(site.secret)) || (site.plot && site.building && (building() || (s.works || {})[site.building])) || site === view.hover || site === view.chosen)) continue;
       if (site.house && zoom < 0.5 && site !== view.hover && site !== view.chosen) continue;      // too many names when the whole island is in view
       if (site.giver) continue;                              // people have marks of their own, below
       let [sx, sy] = at(site.at.x, site.at.y + (site.id === 'tavern' ? 4.2 : site.plot || site.house || place === 'inside' ? 1.4 : 2.2), site.at.z);
@@ -598,10 +599,13 @@ class TownHud extends Hud {
       this.buttons.push({ id: rec || frames.has(id) ? `mini:open:${id}` : 'nothing', x: bx0, y: my, w: bw, h: 60 });      // a click anywhere on it opens it
       my += 66;
     }
+    const under = !!view.chosen && ['sheet', 'shop', 'where', 'board', 'hall', 'critters', 'garden'].includes(view.chosen.id);      // a big card is open: it reaches the top of the window, so the buttons there wait
+    if (!under) {
     const mw = this.button('mute', view.muted ? '♪ off' : '♪ on', W - 6 - textWidth(view.muted ? '♪ off' : '♪ on') - 8, 5);
     let left = W - 6 - mw - 3; if (desk.title) { left -= textWidth('Menu') + 8; this.button('menu', 'Menu', left, 5); left -= 3; }
     { const ready = s.quests.active.filter((e) => QUESTS[e.id] && e.got >= QUESTS[e.id].n).length, label = `Quests ${s.quests.active.length}/${QUESTS_AT_ONCE}`, lw = textWidth(label) + 8; left -= lw; this.button('quests', label, left, 5, ready ? { fill: 'rgba(40,90,60,0.9)', edge: '#92e56c', color: '#eaffdc' } : { edge: '#ffe36a' }); left -= 3; }
     if (place !== 'inside') { const goes = area === 2 ? [[1, 'Go to the town'], [3, 'Go to the High Crags']] : [[2, 'Go to the Painted Hills']]; let at = left, row = 5; for (const [n, label] of goes) { const lw = textWidth(label) + 8; if (at - lw <= 190) { at = W - 6; row = 21; } at -= lw; this.button(`look:${n}`, label, at, row, { edge: '#ffb86a' }); at -= 3; } }
+    }
     if (place === 'inside' && hasUp()) this.button(floor ? 'floor:0' : 'floor:1', floor ? 'Downstairs' : 'Upstairs', Math.round((W + textWidth('Step outside') + 8) / 2) + 6, 5);
     if (place === 'inside') this.button('outside', 'Step outside', Math.round((W - textWidth('Step outside') - 8) / 2), 5);
     this.buttons.push(...boxes);
@@ -690,7 +694,9 @@ class TownHud extends Hud {
     const comps = companionsOf(s, hero.id).map((q) => (q.goat ? { goat: s.goats.find((g) => g.id === q.id) } : { pet: s.pets.find((p) => p.id === q.id) })), pens = (s.pets || []).filter((p) => !p.with), askPets = comps.length > 0 || pens.length > 0 || !!built.pets;      // the village goat that follows them counts as one of the PET_LIMIT
     const styleLines = [...hero.traits.filter((t) => SKILLS[t]).flatMap((t) => wrapText(`${SKILLS[t].label}: ${SKILLS[t].does}.`, colW - 4)), ...wrapText(`${style.label}. ${style.hint}`, colW - 4)];      // what they are good at, and how they go about things
     const leftH = 12 + 20 + (mood ? 10 : 0) + 3 + styleLines.length * 10 + 4 + 11 + 16 + 13 + (Math.ceil(pack.slots / 12) - 1) * 13 + armsShown.length * 14 + (arms.length > 5 ? 10 : 0) + (hero.potions ? 13 : 0) + (askPets ? 13 + comps.length * 23 + (comps.length < PET_LIMIT ? Math.min(3, pens.length) * 14 : 0) : 0) + lore.length * 10, shopH = 13 + 9 * 20 + 14 + Math.max(1, Math.ceil(open.length / 3)) * 16, ordersH = 54;
-    const h = Math.min(H - 6, 44 + (two ? Math.max(leftH, shopH) : leftH + 8 + shopH) + ordersH), x = Math.round((W - w) / 2), y = Math.max(3, Math.round((H - h) / 2)), by = y + h - 47;
+    const full = 44 + (two ? Math.max(leftH, shopH) : leftH + 8 + shopH) + ordersH;
+    if (full > H - 6 && this.zoom > 1 && two) { this.shrink = (this.shrink || 0) + 1; this.sheetSmall = true; this.resize(...this.css); return; }      // too tall for this window: smaller lettering until the page is shut (see drawTown)
+    const h = Math.min(H - 6, full), x = Math.round((W - w) / 2), y = Math.max(3, Math.round((H - h) / 2)), by = y + h - 47;
     c.fillStyle = 'rgba(8,4,16,0.5)'; c.fillRect(0, 0, W, H);
     this.panel(x, y, w, h, 'closecard');
     drawText(c, hero.name, x + 10, y + 9, ink, 2, false);
@@ -966,8 +972,8 @@ class TownHud extends Hud {
       if (this.posterAt > 0) this.button('poster:-1', '<', x0 - 16 < 2 ? 2 : x0 - 16, y0 + 70);
       if (this.posterAt + per < offers.length) this.button('poster:1', '>', Math.min(W - 16, x0 + total + 4), y0 + 70);
     }
-    const note = s.newFaces ? `Town score ${s.score}: word has got round, and new faces have turned up.` : s.heroes.length >= s.hire.beds ? `No free bed: the tavern sleeps ${s.hire.beds}.` + (s.hire.beds < 5 ? ' A loft would add two.' : '') : 'Read them closely. A poster says a lot about its owner.';
-    drawText(c, note, Math.round((W - textWidth(note)) / 2), y0 - 12, '#f4f0ff');
+    const note = s.newFaces ? `Town score ${s.score}: word has got round, and new faces have turned up.` : s.heroes.length >= s.hire.beds ? `No free bed: the tavern sleeps ${s.hire.beds}.` + ((s.works || {}).loft ? ' Another bed is being built.' : s.nextBed ? ` Another bed costs ${s.nextBed.cost} gold.` : '') : 'Read them closely. A poster says a lot about its owner.';
+    this.tag(note, Math.round(W / 2), y0 - 14);
     this.button('closecard', 'Back', Math.round((W - 34) / 2), y0 + ph + 22);
     this.dialog = { id: 'closecard', x: x0, y: y0, w: total, h: ph + 20 }; this.cross('closecard', x0 + total, y0);
   }
@@ -993,16 +999,15 @@ class TownHud extends Hud {
     if (st.frills === 'slashes') { c.fillStyle = '#c8201a'; for (let k = 0; k < 3; k++) for (let q = 0; q < 14; q++) c.fillRect(bx + bw - 8 - k * 5 - q, by + 3 + q, 2, 1); }
     // the name on a ribbon
     c.fillStyle = shy ? '#8a8690' : '#b8322a'; c.fillRect(x + 4, by + bh + 3, w - 8, 12);
-    const title = (o.level || 1) > 1 ? `${o.name}  Lv ${o.level}` : o.kit ? `${o.name}  Power ${heroPower({ level: 1, traits: o.traits, kit: o.kit, weapons: ['sword'] })}` : o.name;      // a newcomer with work done on their gear says how strong that makes them drawText(c, title, x + Math.round((w - textWidth(title)) / 2), by + bh + 5, '#fff6e6', 1, false);
+    const title = (o.level || 1) > 1 ? `${o.name}  Lv ${o.level}` : o.kit ? `${o.name}  Power ${heroPower({ level: 1, traits: o.traits, kit: o.kit, weapons: ['sword'] })}` : o.name;      // a newcomer with work done on their gear says how strong that makes them
+    drawText(c, title, x + Math.round((w - textWidth(title)) / 2), by + bh + 5, '#fff6e6', 1, false);
     // the words, in their own voice
     let ty = by + bh + 20;
     const heads = wrapText(pitch.head, w - 12);
     for (const l of heads) { const hx = shy ? x + 8 : x + Math.round((w - textWidth(l)) / 2); drawText(c, l, hx, ty, st.head, 1, false); if (loud) drawText(c, l, hx + 1, ty, st.head, 1, false); ty += 10; }
     ty += 2;
     const bodyEnd = y + h - 38, lines = wrapText(pitch.body, w - 12);
-    c.save(); c.beginPath(); c.rect(x + 2, ty - 1, w - 4, bodyEnd - ty + 1); c.clip();                   // too many words simply run off the page
-    lines.forEach((l, i) => drawText(c, l, x + 6, ty + i * 9, st.ink, 1, false));
-    c.restore();
+    lines.slice(0, Math.max(1, Math.floor((bodyEnd - ty) / 9))).forEach((l, i) => drawText(c, l, x + 6, ty + i * 9, st.ink, 1, false));      // too many words simply run off the page, a whole line at a time
     if (st.frills === 'rules') { c.fillStyle = st.ink; c.fillRect(x + 5, bodyEnd + 1, w - 10, 1); }
     // what they are good at, and the price
     const kin = KIN[o.kin], strengths = [...(kin ? [kin.perk] : []), ...o.traits.filter((t) => !kin || t !== kin.trait).map((t) => STRENGTHS[t] || t)].slice(0, 2);

@@ -1412,7 +1412,7 @@ export class DungeonRun {
       { name: 'Speed', weight: 20, score: kind === 'won' ? score(100 - Math.max(0, this.t - L.par * 0.9) / (L.par * 0.6) * 60) : null, note: kind === 'won' ? `${mm}:${ss}` : 'not finished' },
       { name: 'Health kept', weight: 20, score: score(105 - 70 * s.taken / (this.startHp * (0.6 + 0.4 * floors))), note: `${s.taken} lost` },
       { name: 'Treasure found', weight: 20, score: score(100 * found / Math.max(1, s.goldPossible)), note: s.secrets ? (s.secrets > 1 ? `${s.secrets} secrets` : 'secret found') : '' },
-      { name: 'Monsters beaten', weight: 15, score: score(100 * s.kills / Math.max(1, s.spawned)), note: `${s.kills}/${s.spawned}` },
+      { name: 'Monsters beaten', weight: 15, score: score(this.settledHere ? 100 : 100 * s.kills / Math.max(1, s.spawned)), note: this.settledHere ? `${s.kills}, the last of them` : `${s.kills}/${s.spawned}` },      // the last monsters living there count as all of them
       { name: 'Style and flair', weight: 15, score: score(100 * (s.weakHits * 3 + s.crits * 4 + s.cleanFights * 6 + s.dodges * 8) / ((55 + 25 * floors) * this.many)), note: '' },
       { name: 'Good deeds', weight: 10, score: s.deedsOffered ? score(30 + 70 * s.deeds / s.deedsOffered) : null, note: s.deeds ? (s.deeds > 1 ? `${s.deeds} moths freed` : 'moth freed') : s.deedsOffered ? '' : 'none to do' },
       this.quests.length ? { name: 'Quest', weight: 10, score: score(100 * this.quests.reduce((a, q) => a + q.got, 0) / this.quests.reduce((a, q) => a + q.floors.length, 0)), note: this.quests.every((q) => q.got >= q.floors.length) ? 'done' : 'not done' } : { name: 'Sticking to orders', weight: 0, score: null, note: 'no orders yet' },

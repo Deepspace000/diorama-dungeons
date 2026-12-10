@@ -120,7 +120,7 @@ let zoom = clamp(Number(params.get('zoom') ?? 0.05), 0, 1), zoomTo = zoom;
 function begin(theRun) {
   run = theRun; acc = 0; step = 0; mode = 'run'; shownFloor = -1;
   if (params.has('floor')) run.enterFloor(Number(params.get('floor')) - 1);
-  view.begin(run); hud.startRun(); showFloor();  window.__run = run;       // testing aid
+  view.begin(run); hud.startRun(); showFloor();  window.__run = run; window.__at = (x, y) => project(x, y, 0.3);       // testing aids: the run, and where on the screen a place in the dungeon is
   if (!params.has('zoom')) { zoom = 0.05; zoomTo = 0.72; }
 }
 // In the game: follow the run the desktop app holds, catching up on whatever has already happened.
@@ -241,6 +241,7 @@ function finishRun(result) {
 // "Send again" as it stands: grey for anyone who must rest first, and with the health they would set out on if they are hurt.
 function againButton() {
   const crew = [record.heroId, ...(record.party || [])].map((id) => game.heroes.find((h) => h.id === id)), why = againWhy(crew, record.levelId, Date.now());
+  if (game.pop && popOf(game, record.levelId, Date.now()).settled) return { off: true, label: 'Settled: no monsters left' };      // nobody can be sent to a settled dungeon
   if (why) return { off: true, label: why === 'out' ? 'Send again' : `Send again: ${why}` };
   const low = Math.min(...crew.map((h) => h.health ?? 1));
   return { off: false, label: low < 0.995 ? `Send again at ${Math.round(low * 100)}% health` : 'Send again' };
