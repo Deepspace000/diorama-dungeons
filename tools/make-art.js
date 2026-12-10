@@ -988,4 +988,5 @@ makeAreaOne();
 makeTown();
 require('./art-hills')({ hex, RGB, GLOW, newFrame, px, stamp, outline, saveSheet, gridSheet, line, lump, makeSurface, paintSurface, MOTIFS, CHEST });      // area two
 for (const f of require('fs').readdirSync(require('path').join(__dirname, 'area3-art')).sort()) if (f.endsWith('.js')) require('./area3-art/' + f)({ hex, RGB, GLOW, newFrame, px, stamp, outline, saveSheet, gridSheet, line, lump, makeSurface, paintSurface, MOTIFS, CHEST });      // area three: one file a dungeon
+for (const f of require('fs').readdirSync(require('path').join(__dirname, 'area4-art')).sort()) if (f.endsWith('.js')) require('./area4-art/' + f)({ hex, makeSurface, MOTIFS });      // area four: block pictures (its creatures are in tools/creature-art.js)
 console.log('Art written to', OUT);

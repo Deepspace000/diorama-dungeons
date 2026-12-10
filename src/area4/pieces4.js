@@ -1,0 +1,134 @@
+// The outdoor rooms of area four. They are carved the same way as the rooms of area three (src/area3/pieces.js:
+// read the top of that file for what a room may use), and strung into legs by the same generator (src/area3/gen3.js).
+// A leg here is one level of the land: open air high above the path, and the ground of the level above as its roof.
+// Each room names its scenery (`feat`s) for the dungeon's own drawing code.
+import { stand, bridge, pick, HEAD } from '../area3/pieces.js';
+
+const SKY = 9;                                                 // open blocks above an outdoor path
+const ragged = (r, n, lo, hi) => { const out = []; let v = lo; for (let k = 0; k < n; k++) { v = Math.max(lo, Math.min(hi, v + (r() < 0.5 ? -1 : 1) * (r() < 0.55 ? 1 : 0))); out.push(v); } return out; };
+
+// ───────── the Tangled Wood ─────────
+export const WOOD = {
+  // a path through the trees, over a low mound or two
+  trail(L, a, y, r) {
+    const w = pick(r, 13, 19), mound = r() < 0.7 ? pick(r, 3, w - 9) : -1;
+    for (let k = 0; k < w; k++) {
+      const m = k - mound, h = mound < 0 || m < 0 || m > 5 ? y : y + [0.5, 1, 1, 1, 0.5, 0][m];
+      L.air(a + k, a + k, Math.ceil(h), y + SKY); stand(L, a + k, h, 3);
+      if (k > 0 && k < w - 1 && h === y) L.place(a + k, y, 7);
+    }
+    for (let i = a + 2; i < a + w - 2; i += pick(r, 4, 6)) L.feat('tree', i, y, { size: 1 + r() * 0.8, sort: pick(r, 0, 2) });
+    L.feat('undergrowth', a, y, { i1: a + w - 1 });
+    return { w, y };
+  },
+
+  // a clearing: tall sky, a ring of old stones, somewhere to rest or drink
+  glade(L, a, y, r) {
+    const w = pick(r, 17, 23), mid = a + Math.floor(w / 2);
+    L.air(a, a + w - 1, y, y + SKY + 4);
+    for (let i = a + 1; i < a + w - 1; i++) if (Math.abs(i - mid) > 2) L.place(i, y, 7);
+    L.feat('fountain', mid - 1, y, { i1: mid + 1, spring: true });
+    L.feat('glade', a, y, { i1: a + w - 1, top: y + SKY + 4 });
+    for (const i of [a + 3, a + w - 4]) L.feat('stone', i, y, { tall: 2 + r() * 1.5 });
+    return { w, y };
+  },
+
+  // a vast chasm with a fallen trunk across it: one log, or two that meet on a pillar of rock with a tree on it
+  logchasm(L, a, y, r, o) {
+    const w = pick(r, 30, 42), D = pick(r, 22, 30), kind = o.variant || (r() < 0.5 ? 'log' : 'pillar'), L0 = a + 4, R0 = a + w - 5;
+    L.air(a, a + w - 1, y, y + SKY + 3);
+    const left = ragged(r, D, 0, 3), right = ragged(r, D, 0, 3);
+    for (let k = 0; k < D; k++) { const yy = y - D + k, flat = k >= D - 2; L.air(L0 + (flat ? 0 : left[k]), R0 - (flat ? 0 : right[k]), yy, yy); }
+    L.trap({ kind: o.pit, i: L0 + 3, to: R0 - 3, y: y - D });
+    L.carve(R0, R0, y - D, y); L.ladder(R0, y - D, y);            // a hanging vine up the far side, for anyone who falls
+    L.feat('gulf', L0, y - D, { i1: R0, top: y, depth: D });
+    L.feat('vine', R0, y - D, { top: y });
+    if (kind === 'log') { L.plank(L0, R0 - 1, y); L.feat('log', L0 - 1, y, { i1: R0 }); }
+    else {
+      const cm = Math.floor((L0 + R0) / 2), yp = y - pick(r, 2, 4);
+      L.rock(cm - 1, cm + 1, y - D, yp - 1); L.rock(cm - 2, cm + 2, yp - 2, yp - 1);
+      bridge(L, L0, cm - 3, y, yp, 0, { log: true }); bridge(L, cm + 3, R0 - 1, yp, y, 0, { log: true });
+      L.place(cm, yp, 5); L.feat('pillar', cm - 2, yp, { i1: cm + 2, base: y - D }); L.feat('tree', cm, yp, { size: 1.3, sort: 1 });
+    }
+    L.place(a + 1, y, 7); L.place(a + w - 3, y, 7);
+    L.feat('mist', L0 + 2, y - D + 1, { i1: R0 - 2 });
+    return { w, y };
+  },
+
+  // ledges down a cliff to a lower part of the wood, or vines up one
+  cliff(L, a, y, r, o) {
+    const up = (o.want || -1) > 0, n = pick(r, 3, 5); let i = a, h = y;
+    L.air(i, i + 2, h, h + SKY); L.place(i + 1, h, 7); i += 3;
+    for (let k = 0; k < n; k++) {
+      const d = pick(r, 2, 4), len = pick(r, 3, 5), to = h + (up ? d : -d);
+      if (up) { L.air(i, i + len - 1, to, to + SKY); L.carve(i, i, h, to - 1); L.ladder(i, h, to); L.feat('vine', i, h, { top: to }); }      // a vine up the face
+      else L.air(i, i + len - 1, to, h + SKY);
+      for (let q = up ? 1 : 0; q < len; q++) stand(L, i + q, to, 3);
+      L.place(i + len - 1, to, 6, k % 2 === 1);
+      L.feat('ledge', i, to, { i1: i + len - 1, drop: d, up });
+      i += len; h = to;
+    }
+    L.air(i, i + 2, h, h + SKY); L.place(i + 1, h, 7); i += 3;
+    return { w: i - a, y: h };
+  },
+
+  // up a vine into the branches, along them, and down again. The path below goes on as well.
+  canopy(L, a, y, r) {
+    const w = pick(r, 16, 24), up = pick(r, 5, 7), i0 = a + 2, i1 = a + w - 3;
+    L.air(a, a + w - 1, y, y + up + HEAD + 2);
+    L.ladder(i0, y, y + up); L.ladder(i1, y, y + up);
+    const gap = pick(r, i0 + 4, i1 - 6);                        // one hop between two branches
+    for (let i = i0 + 1; i < i1; i++) if (i !== gap && i !== gap + 1) { L.put(i, y + up - 1, '-'); if ((i - i0) % 3 === 0) L.place(i, y + up, HEAD, true); }
+    for (let i = a + 4; i < a + w - 4; i += 3) L.place(i, y, 5);
+    L.feat('trunk', i0, y, { top: y + up + HEAD + 2 }); L.feat('trunk', i1, y, { top: y + up + HEAD + 2 });
+    L.feat('branch', i0 + 1, y + up, { i1: gap - 1 }); L.feat('branch', gap + 2, y + up, { i1: i1 - 1 });
+    L.feat('leaves', a, y + up + 2, { i1: a + w - 1 });
+    return { w, y };
+  },
+
+  // a hollow under the roots of a great tree: low, dark, and lit by glowing caps
+  hollow(L, a, y, r) {
+    const w = pick(r, 10, 14);
+    L.air(a, a + w - 1, y, y + 3); L.air(a + 2, a + w - 3, y + 4, y + 4);
+    for (let i = a + 1; i < a + w - 1; i++) L.place(i, y, 4);
+    L.nook(a + Math.floor(w / 2), y, r() < 0.5 ? -1 : 1, true);
+    L.feat('hollow', a, y, { i1: a + w - 1, top: y + 5, cover: y + 8 });
+    return { w, y };
+  },
+
+  // a stream to cross on stepping stones
+  stream(L, a, y, r) {
+    const pools = pick(r, 2, 3); let i = a;
+    L.air(i, i + 2, y, y + SKY); i += 3;
+    const from = i;
+    for (let k = 0; k < pools; k++) {
+      const gap = pick(r, 2, 3);
+      L.air(i, i + gap + 1, y, y + SKY); L.air(i, i + gap - 1, y - 2, y - 1); L.ladder(i + gap - 1, y - 2, y);
+      L.trap({ kind: 'water', i, to: i + gap - 2, y: y - 2 });
+      L.place(i + gap, y, 7); i += gap + 2;
+    }
+    L.feat('water', from, y - 1, { i1: i - 3, stream: true });
+    L.air(i, i + 1, y, y + SKY); i += 2;
+    return { w: i - a, y };
+  },
+
+  // thorns and snares where the trees close in
+  thicket(L, a, y, r, o) {
+    const n = r() < 0.5 ? 2 : 1, w = n === 2 ? 15 : 10, high = 5;
+    L.air(a, a + w - 1, y, y + high - 1);
+    for (let k = 0; k < n; k++) { const kind = o.traps[Math.floor(r() * o.traps.length)], at = a + 4 + k * 5; L.trap({ kind, i: at, to: at + (kind === 'spikes' ? 1 : 0), y, roof: y + high, from: a, until: a + w - 1 }); }
+    for (const i of [a + 1, a + w - 2]) L.place(i, y, high);
+    L.feat('thicket', a, y, { i1: a + w - 1, top: y + high, cover: y + high + 1 });
+    return { w, y };
+  },
+
+  // the heart of the wood, where its lord waits: a wide clearing under one enormous tree
+  arena(L, a, y) {
+    const w = 30;
+    L.air(a, a + w - 1, y, y + 15);
+    L.place(a + 2, y, 7);
+    L.feat('greattree', a + 23, y, { top: y + 15 }); L.feat('glade', a, y, { i1: a + w - 1, top: y + 15 });
+    for (const i of [a + 5, a + 11, a + 17]) L.feat('stone', i, y, { tall: 3 });
+    return { w, y };
+  },
+};

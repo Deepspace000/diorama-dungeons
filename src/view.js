@@ -16,6 +16,7 @@ const SPARK = {            // spark colours; values above 1 glow
   wasp: [2.0, 1.4, 0.4], frog: [0.5, 1.3, 2.0], crab: [2.0, 0.8, 0.6], mimic: [1.6, 1.0, 0.4], salamander: [0.6, 0.8, 2.0], wisp: [2.2, 2.0, 1.0], golem: [1.6, 1.3, 0.5],
   bossWasp: [2.2, 0.8, 1.1], bossFrog: [0.5, 1.3, 2.0], bossCrab: [2.0, 0.8, 0.6], bossSalamander: [2.2, 1.0, 0.4], bossWisp: [2.2, 2.0, 1.0], bossGolem: [1.6, 1.3, 0.5], bossTile: [0.3, 1.8, 1.8], bossGargoyle: [2.4, 1.7, 0.5],
   bossMinotaur: [0.5, 1.9, 1.5], bossGarnet: [2.4, 0.5, 0.7],
+  wolf: [1.3, 1.5, 1.9], owl: [2.0, 1.5, 0.7], toadstool: [2.2, 0.6, 0.5], mossback: [0.7, 1.7, 0.8], bossStag: [0.5, 2.2, 1.5],
   fire: [2.6, 1.1, 0.3], water: [0.5, 1.6, 2.2], steel: [1.8, 1.8, 2.2],
   spores: [0.7, 1.6, 0.5], teal: [0.4, 2.0, 1.6], cyan: [0.6, 1.6, 2.4],
 };
@@ -195,7 +196,7 @@ export class RunView {
     const lp = hero.lightPixel(); hero.pixelToWorld(lp[0], lp[1], this.lampAt);
     const flicker = 1 + 0.05 * Math.sin(t * 11.3) + 0.035 * Math.sin(t * 17.7 + 1.3) + 0.03 * Math.sin(t * 5.1 + 0.4);
     this.lantern.position.set(this.lampAt.x, this.lampAt.y + 0.1, 0.55);
-    this.lantern.intensity = LAMP * flicker * (h.state === 'down' ? 0.35 : 1);
+    this.lantern.intensity = LAMP * flicker * (h.state === 'down' ? 0.35 : 1) * (this.lampK ?? 1);      // lampK: outdoors, in daylight, the lantern hardly shows
     if (this.shadowTurn++ % 2 === 0) this.lantern.shadow.needsUpdate = true;
     this.halo.position.set(this.lampAt.x, this.lampAt.y, 0.3); this.halo.material.opacity = 0.14 * flicker;
 

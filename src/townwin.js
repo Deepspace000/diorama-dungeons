@@ -660,7 +660,7 @@ class TownHud extends Hud {
     const c = this.ctx, hero = s.heroes.find((h) => h.id === site.heroId), page = site.page || area, list = Object.values(DUNGEONS).filter((d) => (d.area || 1) === page);       // anyone may be sent anywhere; the ratings say how wise it is
     if (!hero) return;
     const others = s.heroes.filter((q) => q.id !== hero.id && free(q, now)), going = (site.with || []).filter((id) => others.some((q) => q.id === id)), crew = [hero, ...going.map((id) => s.heroes.find((q) => q.id === id))];
-    const row = others.length ? 15 : 0, w = Math.min(310, W - 12), h = 59 + row + list.length * 24, x = Math.round((W - w) / 2), y = Math.max(4, H - h - 10);
+    const row = others.length ? 15 : 0, w = Math.min(Math.max(310, 20 + Object.values(AREAS).reduce((a, n) => a + textWidth(n) + 14, 0)), W - 12), h = 59 + row + list.length * 24, x = Math.round((W - w) / 2), y = Math.max(4, H - h - 10);
     const mine = crew.length > 1 ? partyPower(crew.map((q) => ({ ...q, mood: moodOf(q) }))) : powerOf(hero), dark = { fill: '#3d2c22', edge: '#8a744e', color: '#f6f0df' };
     this.panel(x, y, w, h, 'closecard');
     drawText(c, crew.length > 1 ? `Where should ${hero.name} lead them?` : `Where should ${hero.name} go?`, x + 10, y + 8, '#3d2c22', 1, false);

@@ -119,7 +119,20 @@ the secret is opened, and so on. The report card always has the row: a mark and 
 **The stout belt.** The first thing on the innkeeper's shelf from day one: 100 gold, +1 attack and +6 health, which is
 1 more power; one for each adventurer (`BELT` in `src/sim/gear.js`, `hero.belt`).
 
-## NEXT BIG JOB, asked for on 10 December 2026: AREA 4, four outdoor dungeons (not started)
+## AREA 4 progress, 10 December 2026 (on main, NOT released): dungeon 17, The Tangled Wood, is built
+
+Read `src/area4/README.md` first. It says how an outdoor dungeon is put together.
+
+- Built: dungeon 17 (7 floors, up to 388 x 77 blocks, runs of about 30 minutes), creatures wolf, owl, toadstool, mossback,
+  boss The Stag of the Old Wood (calls two wolves), five mini bosses (The Grey Mother, Old Lichenback, The Night Watcher,
+  Redcap the Elder, The Pale Howler), outdoor look (sky, far tree lines, trees, logs, hollows, glades), area "The Far Wilds".
+- Still to do for area 4: dungeons 18 (desert), 19 (clouds), 20 (space), each with rooms, creatures, mini bosses, a boss and
+  a look of its own; new hazards (lightning, tornadoes, black holes); a fourth island in the town; lines for the new
+  creatures in barks2.js; the critic has not scored the new creatures or the wood; power and pay were set by eye
+  (power 34 to 54, tough 6.6); not tried on the laptop or iPad (floors are half as big again as area three's).
+- Test: `npx electron . "--shot=_shots/x.png" --solo "--query=dungeon=17&floor=3&zoom=0.6&cam=196,46&mute=1&name=Wren&kit=9,9,9" --shot-delay=24000`
+
+## The brief for AREA 4, asked for on 10 December 2026: four outdoor dungeons (17 is built, 18 to 20 are not)
 
 The user's brief, in their words: "4 more beautiful stunning dungeons in an area 4. This time they are going to be
 outdoor dungeons." "Each one will be a different natural dungeon." "Each dungeon will have its own types of enemies

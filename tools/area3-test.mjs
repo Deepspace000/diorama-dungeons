@@ -28,7 +28,7 @@ if (nums.length) {
 
 let failed = 0;
 const check = (name, ok, extra = '') => { console.log((ok ? 'ok    ' : 'FAIL  ') + name + (extra ? `  (${extra})` : '')); if (!ok) failed++; };
-const three = Object.values(DUNGEONS).filter((d) => d.area === 3);
+const three = Object.values(DUNGEONS).filter((d) => d.area >= 3);                 // area four is built the same way, so the same checks cover it
 check('area three has dungeons', three.length >= 1, three.map((d) => d.name).join(', '));
 
 // the old dungeons are exactly as they were: same floors, same creatures, same traps

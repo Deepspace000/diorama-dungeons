@@ -16,4 +16,5 @@ export const DUNGEON_FACTS = {
   14: {"floors":6,"kinds":["bat","spider","wasp","mimic","salamander","wisp","golem"],"bosses":["bossGargoyle"]},
   15: {"floors":7,"kinds":["wasp","frog","crab","mimic","salamander","wisp","golem"],"bosses":["bossMinotaur"]},
   16: {"floors":8,"kinds":["bat","spider","wasp","crab","mimic","salamander","wisp","golem"],"bosses":["bossGarnet"]},
+  17: {"floors":7,"kinds":["wolf","owl","toadstool","mossback"],"bosses":["bossStag"]},
 };

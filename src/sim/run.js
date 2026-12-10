@@ -105,6 +105,12 @@ export const MOBS = {
   bossMinotaur: { hp: 56, atk: 3.4, r: 1.3, xp: 36, gold: 110, weak: 'stab', resist: 'slash', speed: 0.7, atkCd: 2.2, crush: 1.8, among: 1.3, rank: 'boss', mind: 'golem' },       // area three, dungeon 15 (sheet in tools/area3-art/d15.js)
   // area three
   bossGarnet: { hp: 95, atk: 4.6, r: 1.25, xp: 60, gold: 160, weak: 'stab', resist: 'bash', speed: 0.65, atkCd: 2.1, crush: 1.8, among: 1.3, rank: 'boss', mind: 'golem' },
+  // area four, the Far Wilds. Each kind follows the mind of an older creature, with a sheet of its own (tools/creature-art.js).
+  wolf:       { hp: 11, atk: 3.2, r: 0.5, xp: 6, gold: 9, weak: 'slash', resist: 'bash', speed: 1.5, atkCd: 1.4, mind: 'beetle' },
+  owl:        { hp: 8,  atk: 2.8, r: 0.38, xp: 6, gold: 9, weak: 'stab', resist: 'slash', atkCd: 1.4, mind: 'bat', flies: true },
+  toadstool:  { hp: 10, atk: 2.6, r: 0.38, xp: 6, gold: 8, weak: 'slash', resist: 'stab', speed: 0.9, atkCd: 1.5, mind: 'sporeling' },
+  mossback:   { hp: 18, atk: 3.6, r: 0.5, xp: 8, gold: 12, weak: 'bash', resist: 'stab', speed: 0.7, atkCd: 2.5, mind: 'golem' },
+  bossStag:   { hp: 110, atk: 4.8, r: 1.25, xp: 70, gold: 190, weak: 'stab', resist: 'bash', speed: 1.15, atkCd: 2.4, crush: 0.9, among: 1.2, rank: 'boss', mind: 'beetle', brood: 'wolf' },
 };
 
 // Traps. live: the seconds out of each round (every) that a trap on a timer is dangerous.
@@ -114,6 +120,7 @@ export const TRAPS = {
   rock: { atk: 4 }, dart: { atk: 2.6 },
 };
 const PIT = { spikes: 3, embers: 2.5, water: 0 };
+const MINI = { hp: 4.5, atk: 1.25, gold: 8, xp: 6 };          // a mini boss beside one of its own kind
 
 // Bosses are never a sure thing. low to high: how far any blow of theirs swings either side of its usual strength.
 // crush: the chance that one is a crushing blow, which also takes a share of the whole health of whoever it lands on, however strong they are.
@@ -399,7 +406,8 @@ export class DungeonRun {
       t: 0, cd: extra.awake ? 0.5 : 0, cd2: 0, flash: 0, vx: extra.vx || 0, cycle: this.rand(), hop: 0, timer: 0, side: 1, dead: false, safe: extra.awake ? 0.25 : 0,
       span: span ? [span[0] - 0.5 + d.r * 0.7, span[1] + 0.5 - d.r * 0.7] : null, dropTo: extra.dropTo,
     };
-    this.mobs.push(m); this.stats.spawned++; this.stats.goldPossible += d.gold * this.many / (d.rank === 'boss' ? 1 : this.packs);
+    if (extra.mini) { m.mini = true; m.big = extra.mini; m.r *= 1.3; m.hp = m.hpMax = Math.round(m.hpMax * MINI.hp); m.atk *= MINI.atk; }      // a mini boss: one of the dungeon's own creatures, grown large and named
+    this.mobs.push(m); this.stats.spawned++; this.stats.goldPossible += d.gold * (m.mini ? MINI.gold : 1) * this.many / (d.rank === 'boss' ? 1 : this.packs);
     this.emit('spawn', { id: m.id, kind });
     return m;
   }
@@ -634,7 +642,7 @@ export class DungeonRun {
     if (m.told) this.orders.kept++;                           // the one the player's hand pointed out
     if (this.popLeft != null && this.stats.kills >= this.popLeft && !this.ending) { this.settledHere = true; this.ending = { t: 0, kind: 'won', dur: 2.8 }; }      // that was the last monster living here: the dungeon is settled, and the run is over
     if (m.rank !== 'boss') this.stats.killed[m.kind] = (this.stats.killed[m.kind] || 0) + 1;      // what was beaten, kind by kind: the monster hunter can turn some of them into catches
-    const one = m.rank === 'boss' || m.errand, each = one ? this.packs : 1, worth = this.paid(m.errand ? d.gold * 4 : d.gold) / (one ? 1 : this.packs) + this.odd, coins = Math.floor(worth + 1e-6), gold = this.stow('gold', coins); this.odd = worth - coins;      // a pack between them pays everybody what one creature pays; a boss does that by itself
+    const one = m.rank === 'boss' || m.errand || m.mini, each = (one ? this.packs : 1) * (m.mini ? MINI.xp : 1), worth = this.paid(m.errand ? d.gold * 4 : m.mini ? d.gold * MINI.gold : d.gold) / (one ? 1 : this.packs) + this.odd, coins = Math.floor(worth + 1e-6), gold = this.stow('gold', coins); this.odd = worth - coins;      // a pack between them pays everybody what one creature pays; a boss does that by itself
     this.emit('die', { id: m.id, kind: m.kind, rank: m.rank, x: m.x, y: m.span ? m.y + m.r * 0.6 : m.y, gold, xp: d.xp * each * (this.repeat ? 0.6 : 1) * this.share * this.hard.xp });
     if (m.rank !== 'boss') this.learn(m.kind);
     if (m.errand) this.gotErrand(m.errand);

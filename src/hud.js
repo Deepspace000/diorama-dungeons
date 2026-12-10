@@ -301,6 +301,13 @@ export class Hud {
           c.fillStyle = 'rgba(8,4,16,0.85)'; c.fillRect(bx - 1, by - 1, bw + 2, 7);
           c.fillStyle = '#4a2140'; c.fillRect(bx, by, bw, 5);
           c.fillStyle = '#ff5ab4'; c.fillRect(bx, by, Math.round(bw * Math.max(0, m.hp) / m.hpMax), 5);
+        } else if (m.mini) {                                 // a mini boss: its name and a longer bar over its head, once it has seen somebody
+          if (!m.awake) continue;
+          const [sx, sy] = at(m.x, m.y + (m.span ? m.r * 2 + 0.5 : m.r + 0.55));
+          drawText(c, m.name, Math.round(sx - textWidth(m.name) / 2), sy - 10, '#ffd9a0');
+          c.fillStyle = 'rgba(8,4,16,0.85)'; c.fillRect(sx - 17, sy - 1, 34, 5);
+          c.fillStyle = '#4a2a18'; c.fillRect(sx - 16, sy, 32, 3);
+          c.fillStyle = '#ffa040'; c.fillRect(sx - 16, sy, Math.max(1, Math.round(32 * Math.max(0, m.hp) / m.hpMax)), 3);
         } else if (m.hp < m.hpMax) {
           const [sx, sy] = at(m.x, m.y + (m.span ? m.r * 2 + 0.25 : m.r + 0.3));
           c.fillStyle = 'rgba(8,4,16,0.85)'; c.fillRect(sx - 7, sy - 1, 14, 4);

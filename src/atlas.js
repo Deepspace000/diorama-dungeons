@@ -36,6 +36,11 @@ export const CREATURES = {
   bossGolem: ['The Keep Warden', 'Boss of Citrine Keep. Pounds the floor with both fists.'],
   bossMinotaur: ['The Brazen Minotaur', 'Boss of the Verdigris Labyrinth. A bull of green copper that walks the maze; pounds the floor and hurls rubble.'],
   bossGarnet: ['The Garnet King', 'Boss of the Garnet Citadel. A crowned giant in red armour; slams the floor with both fists.'],
+  wolf: ['Wolf', 'Lowers its head, then runs straight at the adventurer.'],
+  owl: ['Owl', 'Sleeps on a high branch until somebody walks under it. Then it swoops.'],
+  toadstool: ['Toadstool', 'Walks up slowly and puffs out a cloud of spores.'],
+  mossback: ['Mossback', 'A boulder covered in moss. It stands still, then walks up and pounds the ground.'],
+  bossStag: ['The Stag of the Old Wood', 'Boss of the Tangled Wood. Charges with its antlers down; calls two wolves at half health.'],
 };
 const MARK = {        // colours on the maps
   rock: '#1d1833', air: '#5d568a', step: '#8f88b8', ladder: '#c79a5a', crack: '#ff8a3a',

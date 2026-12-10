@@ -220,6 +220,7 @@ export const CREATURE = {
   wasp: 'wasps', frog: 'frogs', crab: 'crabs', mimic: 'mimics', salamander: 'salamanders', wisp: 'wisps', golem: 'golems',
   bossWasp: 'the Rose Queen', bossFrog: 'Old Gulper', bossCrab: 'the Cistern King', bossSalamander: 'the Kilnmother', bossWisp: 'the Pale Lamp', bossGolem: 'the Keep Warden', bossTile: 'the Tile Wyrm', bossGargoyle: 'the Obsidian Gargoyle',
   bossMinotaur: 'the Brazen Minotaur', bossGarnet: 'the Garnet King',
+  wolf: 'wolves', owl: 'owls', toadstool: 'toadstools', mossback: 'mossbacks', bossStag: 'the Stag of the Old Wood',
 };
 
 // How an adventurer goes about the work, apart from how they talk. Each has an upside and a cost,

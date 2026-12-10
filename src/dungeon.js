@@ -18,6 +18,7 @@ import { GOATS } from './game/goats.js';
 import { PETS } from './game/pets.js';
 import { lookOf, applyLook } from './look.js';
 import { buildWorld } from './world.js';
+import { THEMES } from './themes.js';
 import { loadSprites } from './sprite.js';
 import { RunView, loadGoods } from './view.js';
 import { QUESTS, GIVERS } from './game/quests.js';
@@ -61,7 +62,8 @@ useWords(game && game.settings);
 let record = desk && params.has('run') ? (await desk.run(Number(params.get('run'))) || {}).rec || null : null;
 const levelId = record ? record.levelId : Number(params.get('dungeon') || 1);
 const level = getLevel(levelId);
-if (level.area === 3) { camera.far = 520; camera.updateProjectionMatrix(); }       // area three is wider and taller
+if (THEMES[level.theme] && THEMES[level.theme].area4) scene.background = new THREE.Color(THEMES[level.theme].area4.sky[1]);      // area four is outdoors
+if (level.area >= 3) { camera.far = 520; camera.updateProjectionMatrix(); }       // area three is wider and taller
 // testing aids: ?floor=N starts the run on floor N, ?cam=x,y holds the camera there
 const showOnly = null, holdCam = params.has('cam') ? params.get('cam').split(',').map(Number) : null;
 await loadSprites([...Array.from({ length: LOOKS }, (_, i) => (i ? 'hero' + (i + 1) : 'hero')), ...GOATS.map((g) => g.coat), ...Object.keys(PETS).filter((k) => k !== 'goat').map((k) => 'pet_' + k), 'slime', 'slimelet', 'bat', 'spider', 'boss', 'beetle', 'sporeling', 'bossBeetle', 'bossBat', 'bossSpider', 'bossSpore',
@@ -73,6 +75,7 @@ const lens = new Lens(renderer), governor = new Governor(renderer, lens);
 const hud = new Hud(document.getElementById('hud'), { bigger: 0.4 });
 const sparks = new Sparks(scene);
 const view = new RunView(scene, sparks, hud);
+if (THEMES[level.theme] && THEMES[level.theme].area4) view.lampK = 0.22;
 
 // The scenery is built one floor at a time, and rebuilt when the adventurer goes down a ladder.
 progress(90); await painted();
@@ -345,7 +348,7 @@ function creatureTip() {
   if (tipHold && performance.now() < tipHold.until) m = run.mobs.find((q) => q.id === tipHold.id && !q.dead) || null;
   else if (!touch.on && !pointerOnHud && !holding) m = mobUnder(pointerAt.x, pointerAt.y);
   if (!m) return null;
-  const d = MOBS[m.kind], h = run.hero, boss = d.rank === 'boss', called = CREATURE[m.kind] || (d.like && CREATURE[d.like] ? m.kind + 's' : m.kind + 's'), name = boss ? called : called.replace(/s$/, '');
+  const d = MOBS[m.kind], h = run.hero, boss = d.rank === 'boss', called = CREATURE[m.kind] || (d.like && CREATURE[d.like] ? m.kind + 's' : m.kind + 's'), name = m.mini ? m.name : boss ? called : called.replace(/ves$/, 'f').replace(/s$/, '');
   return { name: name[0].toUpperCase() + name.slice(1), weak: d.weak || null, resist: d.resist || null, x: m.x, y: m.y + (m.span ? m.r : 0.1), r: m.r, heroX: h.x, hp: Math.max(0, Math.ceil(m.hp)), hpMax: Math.ceil(m.hpMax || m.hp),
     known: run.knowsOf(m.kind), who: h.name || 'The adventurer', has: !!d.weak && h.weapons.some((w) => WEAPONS[w].blow === d.weak), wields: h.weapon };
 }
@@ -488,7 +491,7 @@ function frame(now) {
   sparks.update(dt);
   const focusY = placeCamera(t, dt);
   world.update(t, renderer.domElement.height, FOV);
-  lens.render(scene, camera, focusY, lerp(level.area === 3 ? 0.42 : 0.3, 0.17, zoom));
+  lens.render(scene, camera, focusY, lerp(level.area >= 3 ? 0.42 : 0.3, 0.17, zoom));
 
   veil = Math.max(0, veil - dt * 2.2);
   hud.draw(dt, { project, running: !!run && mode !== 'naming' && mode !== 'picking', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
