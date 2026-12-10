@@ -209,7 +209,7 @@ export function shelfOf(shop, hero, gold, built = { tavern: true }, finds = {}, 
 export const shopsOpen = (built) => Object.keys(SHOPS).filter((id) => built[id]);
 
 // What a run needs to know besides its dungeon, its leader and its seed. The windows use this too, so that they show the same run.
-export const runOptions = (rec) => ({ repeat: rec.repeat, mates: rec.mates || [], hard: rec.hard || 0, quests: rec.quests || [], goats: rec.goats || [] });
+export const runOptions = (rec) => ({ repeat: rec.repeat, mates: rec.mates || [], hard: rec.hard || 0, quests: rec.quests || [], goats: rec.goats || [], ...(rec.left ? { left: rec.left } : {}) });
 // The hardest setting a dungeon can be gone into on: one above the hardest it has been beaten on.
 // The harder settings wait until every dungeon has been settled at least once (pass the game to check that).
 export const allSettledOnce = (game) => Object.values(DUNGEONS).filter((d) => (d.area || 1) < 3).map((d) => d.id).every((id) => ((game && game.pop) || {})[id]?.once);
@@ -548,6 +548,7 @@ export class Game {
     const rec = {
       id: this.nextId++, heroId, party: mates.map((m) => m.id), levelId, seed: (Math.floor(now) % 1000003) + heroId * 7919, startedAt: now, nudges: [],
       repeat: !!this.clears[levelId] && (this.clears[levelId].hard || 0) >= hardNow, hero: snap(hero), mates: mates.map(snap),
+      ...(popOf(this, levelId, now).left > 0 ? { left: popOf(this, levelId, now).left } : {}),      // the monsters living there now: the run ends when the last of them falls
     };
     if (hardNow) rec.hard = hardNow;
     // someone going straight back down leaves what they found at the mouth, and picks it up on the way home
@@ -702,7 +703,7 @@ export class Game {
   // Take monsters off a dungeon's count, at once (pellets) or when a run ends (kills). Returns true if that settled it.
   lower(L, n, at) {
     this.mind(L, at);                                     // wages and traps up to now, under whatever defences stand
-    const was = popOf(this, L, at), left = Math.max(0, was.n - n), settledNow = !was.settled && left <= 0;
+    const was = popOf(this, L, at), gone = was.n - n < 1, left = gone ? 0 : was.n - n, settledNow = !was.settled && gone;      // less than one monster is none: a few creep back while a run is going on
     this.pop[L] = { n: left, at, settled: was.settled || settledNow, ...(was.once || settledNow ? { once: true } : {}) };
     return settledNow;
   }

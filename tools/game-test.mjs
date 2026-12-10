@@ -170,6 +170,11 @@ check('they rest until fit and keep going', h.repeat === 5 && goesOn.length >= 3
   check('sleep counts in full while the game is closed', back.heroes[0].tired === 0 && !back.heroes[0].weary && back.canSend(back.heroes[0], 1, T0 + 12 * 3600e3).ok, `tired ${Math.round(back.heroes[0].tired)} after 12 hours away`);
   const r2 = new Game(null, T0), v = r2.addHero('Vesper'); v.kit = { ...STRONG }; const rec = r2.send(v.id, 1, T0); let done = null; for (let t = T0; t < T0 + 900000 && !done; t += 1000) done = r2.advance(t)[0] || null;
   check('a run tires them by as long as it took', done && Math.abs(v.tired - Game.play(rec, 3600).run.result.time / (TIRED.hours * 36)) < 0.01 && v.tired > 0.3, `tired ${v.tired.toFixed(2)}`); }
+{ // the last monster of a dungeon ends the run there and then, and the dungeon is settled
+  const q = new Game(null, T0), w = q.addHero('Tansy'); w.kit = { ...STRONG }; q.pop[1] = { n: 3, at: T0, settled: false };
+  const rec = q.send(w.id, 1, T0), sim = Game.play(rec, 3600), res = sim.run.result; let done = null; for (let t = T0; t < T0 + 900000 && !done; t += 1000) done = q.advance(t)[0] || null;
+  check('the run ends when the last monster of the dungeon falls, and the dungeon is settled', rec.left === 3 && res.settledHere && res.kind === 'won' && sim.run.stats.kills === 3 && done && done.settled && popOf(q, 1, done.at).settled, `${sim.run.stats.kills} kills in ${Math.round(res.time)}s`);
+  const whole = Game.play({ ...rec, left: undefined }, 3600).run; check('with monsters to spare the same run goes on to the treasure', !whole.result.settledHere && whole.stats.kills > 3); }
 check('try again lasts up to four hours, and no longer', PLANS.some((p) => p.fall === 'retry' && p.minutes === 240) && !PLANS.some((p) => p.minutes > 240));
 check('plans are listed for the player', PLANS.length >= 4 && g.act('plan', [h.id, PLANS.findIndex((p) => p.fall === 'retry')], sec(3600)) && h.plan.fall === 'retry');
 

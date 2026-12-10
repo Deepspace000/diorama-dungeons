@@ -166,7 +166,7 @@ export class DungeonRun {
     this.drunkFor = heroSave.drunk || 0;    // seconds of the run they will still be feeling their last drink
     if (heroSave.limber) { this.hero.atk = Math.round(this.hero.atk * 1.05 * 10) / 10; this.hero.speed *= 1.06; }      // fresh from exercise
     if (opts.weak) { this.hero.hp = this.hero.hpMax = 9; this.hero.atk = 2; }      // testing aid: an underpowered hero
-    this.hero.handsMax = GOD_HAND.strikes(heroSave.hand || 0); this.hero.hands = this.hero.handsMax; this.pointedAt = -9; this.goSee = null;      // the player's hand: strikes left, when it last pointed, and what it sent them to look at
+    this.hero.handsMax = GOD_HAND.strikes(heroSave.hand || 0); this.hero.hands = this.hero.handsMax; this.pointedAt = -9; this.goSee = null; this.popLeft = opts.left > 0 ? opts.left : null;      // the player's hand: strikes left, when it last pointed, and what it sent them to look at
     this.startHp = this.hero.hpMax;
     // Companions who came along. They walk in the leader's steps, and when there is a fight each picks
     // their own creature and goes for it. Their spare pack slots carry for everyone.
@@ -618,6 +618,7 @@ export class DungeonRun {
   kill(m) {
     const h = this.hero, d = MOBS[m.kind];
     m.dead = true; this.stats.kills++; if (this.fight) this.fight.kills++;
+    if (this.popLeft != null && this.stats.kills >= this.popLeft && !this.ending) { this.settledHere = true; this.ending = { t: 0, kind: 'won', dur: 2.8 }; }      // that was the last monster living here: the dungeon is settled, and the run is over
     if (m.rank !== 'boss') this.stats.killed[m.kind] = (this.stats.killed[m.kind] || 0) + 1;      // what was beaten, kind by kind: the monster hunter can turn some of them into catches
     const one = m.rank === 'boss' || m.errand, each = one ? this.packs : 1, worth = this.paid(m.errand ? d.gold * 4 : d.gold) / (one ? 1 : this.packs) + this.odd, coins = Math.floor(worth + 1e-6), gold = this.stow('gold', coins); this.odd = worth - coins;      // a pack between them pays everybody what one creature pays; a boss does that by itself
     this.emit('die', { id: m.id, kind: m.kind, rank: m.rank, x: m.x, y: m.span ? m.y + m.r * 0.6 : m.y, gold, xp: d.xp * each * (this.repeat ? 0.6 : 1) * this.share * this.hard.xp });
@@ -1434,6 +1435,7 @@ export class DungeonRun {
       form: this.form, potionsUsed: s.potions, learned: { ...this.learned }, nowKnown, left: { gold: Math.round(this.left.gold), gems: this.left.gems, materials: { ...this.left.materials } }, packFull: this.flags.full,
       said: this.voice.said || null,
       ...(this.goats.length ? { goats: this.goats.map((g) => ({ id: g.id, name: g.name, ...(g.kind ? { kind: g.kind } : {}), out: g.out, hits: g.hits, health: Math.max(0, g.hp / g.hpMax) })) } : {}),
+      ...(this.settledHere ? { settledHere: true } : {}),
       mates: this.mates.map((c) => ({ name: c.name, level: c.level, xp: c.xp, levelsGained: c.levels, hp: c.hp, hpMax: c.hpMax, out: c.out, potionsUsed: c.potionsUsed, learned: { ...c.learned }, gained: Math.round(c.gained * 10) / 10 })), power: this.power,
       ...(this.quests.length ? { quests: this.quests.map((q) => ({ id: q.id, title: q.title, got: kind === 'failed' && q.type === 'find' ? 0 : q.got, n: q.n })) } : {}), hard: this.hardness, level: { id: L.id, name: L.name, level: L.level }, floor: this.floorIndex + 1, floors, secret: s.secrets ? 'looted' : 'none', nudgesUsed: this.nudgesUsed,
     };

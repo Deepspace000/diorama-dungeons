@@ -224,6 +224,16 @@ function finishRun(result) {
   if ((result.mates || []).length) notes.push({ text: `The gold is shared out ${result.mates.length + 1} ways for the walk to the pot.` });
   const me = desk && record ? game.heroes.find((h) => h.id === record.heroId) : null;
   if (me) { const d = moraleChange(me, result, result.kind === 'won' && !record.repeat); notes.push({ text: `Morale ${d >= 0 ? '+' : ''}${d}` + (result.kind === 'failed' ? ': they will need to rest.' : ''), color: d < 0 ? '#a8322a' : '#3d7a3a' }); }
+  if (result.settledHere) {                                // the last monster of the dungeon fell on this run
+    notes.unshift({ text: `DUNGEON SETTLED! You have vanquished the evil from ${level.name}! Great work. Now you can beautify the dungeon and make it a wonderful place.`, color: '#a8641a' },
+      { text: 'Villagers move in. Press Visit on its card in the village to see them at home.', color: '#3d7a3a' },
+      { text: 'Buy decorations for it there: flowers, gardens, lamps, fountains and more. Each one lifts the town score.', color: '#3d7a3a' },
+      { text: 'Build defences, or the monsters creep back in time: a gate, walls, a lookout tower, traps and guards.', color: '#3d7a3a' },
+      { text: 'Later the Dungeon Hiring Hall and the Creature Shop bring dwellers, designers, painters and animals.', color: '#3d7a3a' });
+    hud.banner('DUNGEON SETTLED!'); sfx('levelup');
+    const shells = [[2.6, 0.5, 1.4], [0.4, 2.4, 1.9], [2.6, 1.9, 0.4], [1.3, 0.7, 2.8], [0.5, 1.5, 2.8], [2.6, 0.9, 0.5], [0.6, 2.6, 0.9]], hx = run.hero.x, hy = run.hero.y;
+    for (let i = 0; i < 16; i++) setTimeout(() => { sparks.firework(hx + (Math.random() - 0.5) * 9, hy + Math.random() * 2, 0.4, shells[i % shells.length]); sfx('whistle'); }, 200 + i * 380);
+  }
   hud.showReport(result, buttons, notes);
   playMusic('report');
   if (result.kind === 'retreat') sfx('retreat');
@@ -299,9 +309,22 @@ const handFrames = [0, 1, 2, 1].map((lift) => {
   if (lift === 0) { g.fillStyle = '#fff2a8'; for (const [x, y] of [[4, 1], [12, 1], [2, 5]]) g.fillRect(x * s, y * s, s, s); }      // a twinkle as the finger comes down
   return `url(${cv.toDataURL()}) ${8 * s + 1} ${2 + lift * s}, pointer`;
 });
-let handOn = false;
-const handNow = () => handFrames[Math.floor(performance.now() / 170) % handFrames.length];
-setInterval(() => { if (handOn) document.body.style.cursor = handNow(); }, 170);
+const hotFrames = [0, 2, 0, 2].map((lift, n) => {              // over something it can touch: brighter, quicker, with sparks round the fingertip
+  const cv = document.createElement('canvas'); cv.width = cv.height = 40; const g = cv.getContext('2d'), s = 2;
+  HAND.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = ch === '1' ? '#7a1048' : y < 6 ? '#fff2a8' : '#ff8ad0'; g.fillRect(x * s, (y + lift) * s + 2, s, s); }));
+  g.fillStyle = n % 2 ? '#ffffff' : '#ffd76a'; for (const [x, y] of n % 2 ? [[3, 2], [13, 2], [8, 0]] : [[4, 0], [12, 0], [2, 4], [14, 4]]) g.fillRect(x * s, y * s, s, s);
+  return `url(${cv.toDataURL()}) ${8 * s + 1} ${2 + lift * s}, pointer`;
+});
+let handOn = false, handHot = false;
+const handNow = () => (handHot ? hotFrames[Math.floor(performance.now() / 110) % hotFrames.length] : handFrames[Math.floor(performance.now() / 170) % handFrames.length]);
+setInterval(() => { if (handOn) document.body.style.cursor = handNow(); }, 55);
+// Whether the hand is over something that answers to it: the adventurer, a creature, a trap, a ladder, a chest or the like, a cracked wall.
+function overThing(cx, cy) {
+  if (!run || mode !== 'run') return false; if (overHero(cx, cy) || overSecretWall(cx, cy) >= 0) return true;
+  const [x, y] = worldAt(cx, cy), gx = Math.floor(x), gy = Math.floor(y);
+  return run.mobs.some((m) => !m.dead && Math.hypot(m.x - x, (m.span ? m.y + m.r * 0.7 : m.y) - y) < m.r + 0.7) || run.traps.some((q) => !q.spent && x > q.x0 - 0.7 && x < q.x1 + 1.7 && Math.abs(q.y - y) < 1.6)
+    || [0, 1, -1].some((dy) => run.grid.ladder(gx, gy + dy)) || run.floor.stops.some((s) => s.standAt && Math.abs(s.standAt[0] + 0.5 - x) < 1.6 && Math.abs(s.standAt[1] - y) < 2);
+}
 // Where in the dungeon the pointer is: on the plane the adventurers walk in.
 function worldAt(cx, cy) {
   v3.set(cx / window.innerWidth * 2 - 1, -(cy / window.innerHeight) * 2 + 1, 0.5).unproject(camera); v3.sub(camera.position).normalize();
@@ -320,7 +343,7 @@ window.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'touch') { mouse.x = e.clientX / window.innerWidth * 2 - 1; mouse.y = e.clientY / window.innerHeight * 2 - 1; }
   if (pull && hud.report) { const R = hud.report, d = (e.clientY - pull.y) / hud.zoom; pull.y = e.clientY; hud.scrollReport(pull.bar && R.bar ? d * R.max / R.bar.travel : -d); }
   if (e.pointerType === 'touch') return;
-  const overButton = hud.hover(e.clientX, e.clientY); handOn = !overButton && nudges && mode === 'run' && !!run && !run.ending;
+  const overButton = hud.hover(e.clientX, e.clientY); handOn = !overButton && nudges && mode === 'run' && !!run && !run.ending; handHot = handOn && overThing(e.clientX, e.clientY);
   document.body.style.cursor = handOn ? handNow() : overButton || overSecretWall(e.clientX, e.clientY) >= 0 ? 'pointer' : 'default';
 });
 function leave(how) {                                 // done with this run: its window closes, or the town opens
