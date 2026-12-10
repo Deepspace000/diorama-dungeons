@@ -358,7 +358,7 @@ const ghosts = town.sites.filter((q) => (q.plot && q.building) || q.house).map((
   return { site, g, floor, walls, top, line, k: 0 };
 });
 const building = () => place !== 'inside' && !!chosen && (chosen.id === 'pot' || (chosen.plot && chosen.building && !state.built[chosen.building]) || !!chosen.house);      // choosing what to build
-const canBuild = (site) => site.house ? site.house === (state.houses | 0) + 1 && state.gold >= HOUSES[site.house - 1].price : !!site.plot && !!site.building && !state.built[site.building] && state.gold >= BUILDINGS[site.building].cost;
+const canBuild = (site) => site.house ? site.house === (state.houses | 0) + 1 && state.gold >= HOUSES[site.house - 1].price : !!site.plot && !!site.building && !state.built[site.building] && !(state.works || {})[site.building] && state.gold >= BUILDINGS[site.building].cost;
 function glowPlots(t, dt) {
   for (const q of ghosts) {
     const on = building() && canBuild(q.site), hot = on && (hover === q.site || chosen === q.site), to = !on ? 0 : hot ? 1 : 0.45 + 0.12 * Math.sin(t * 3 + q.site.at.x); q.k += (to - q.k) * Math.min(1, dt * 8);
@@ -451,7 +451,8 @@ class TownHud extends Hud {
       { const label = rated ? `${title}  ${rated[0]}-${rated[1]}` : title, half = textWidth(label) / 2 + 6; if (sy < 55 + s.heroes.length * 77 && sx - half < 190) sx = Math.round(190 + half); }      // never tucked under the list of adventurers
       const empty = (site.plot && site.building && !(s.built || {})[site.building]) || !!site.house, can = empty && canBuild(site), hot = can && building() && (site === view.hover || site === view.chosen), low = (site.name || '').toLowerCase();      // an empty plot: what can go there, and for how much
       if (can && building()) sy -= 26;
-      const text = site.house ? (hot ? `Build house ${site.house} here?  ${gp(HOUSES[site.house - 1].price)} ●` : `Next house  ${gp(HOUSES[site.house - 1].price)} ●`) : hot ? `Build ${/^[aeiou]/.test(low) ? 'an' : 'a'} ${low} here?  ${BUILDINGS[site.building].cost} ●` : empty ? `${site.name}  ${BUILDINGS[site.building].cost} ●` : rated ? `${title}  ${rated[0]}-${rated[1]}` : site.id === 'pot' ? `● ${view.pot}` : fresh ? `${site.name}: new faces!` : title, wide = textWidth(text) / 2 + 5;
+      const work = site.building && (s.works || {})[site.building];      // going up: the name and how long is left
+      const text = work ? `${site.name}: building  ${clock(Math.max(0, work.left))}` : site.house ? (hot ? `Build house ${site.house} here?  ${gp(HOUSES[site.house - 1].price)} ●` : `Next house  ${gp(HOUSES[site.house - 1].price)} ●`) : hot ? `Build ${/^[aeiou]/.test(low) ? 'an' : 'a'} ${low} here?  ${BUILDINGS[site.building].cost} ●` : empty ? `${site.name}  ${BUILDINGS[site.building].cost} ●` : rated ? `${title}  ${rated[0]}-${rated[1]}` : site.id === 'pot' ? `● ${view.pot}` : fresh ? `${site.name}: new faces!` : title, wide = textWidth(text) / 2 + 5;
       for (let n = 0; n < 6; n++) { const hit = tags.find((q) => Math.abs(q.x - sx) < q.wide + wide && Math.abs(q.y - sy) < 14); if (!hit) break; sy = hit.y + (sy >= hit.y ? 14 : -14); }      // never one on top of another
       tags.push({ x: sx, y: sy, wide, site, w: textWidth(text) + 8 });
       this.tag(text, sx, sy, hot ? '#ffffff' : can ? '#ffcb52' : empty ? '#8f88aa' : fresh ? (Math.floor(this.time * 2) % 2 ? '#fff2a8' : '#ffcb52') : site === view.chosen ? '#fff2a8' : site === view.hover ? '#ffffff' : wanted ? '#ffe36a' : '#cfc8e8');
@@ -868,7 +869,7 @@ class TownHud extends Hud {
     for (const id of Object.keys(SHOPS)) if (id !== site.shop && (built[id] || !open)) ox += this.button(`shop:${id}:${hero.id}:${site.from || ''}`, SHOPS[id].tab, ox, by, pale) + 3;
     let ex = x + w - 10 - textWidth('Done') - 8; this.button('closeshop', 'Done', ex, by, dark);
     if (pages > 1) { ex -= textWidth('More') + 11; this.button(`shoppage:${(page + 1) % pages}`, 'More', ex, by, dark); }
-    if (!open && this.pot >= BUILDINGS[site.shop].cost) { ex -= textWidth('Build') + 11; this.button(`build:${site.shop}`, 'Build', ex, by, dark); }
+    if (!open && !(s.works || {})[site.shop] && this.pot >= BUILDINGS[site.shop].cost) { ex -= textWidth('Build') + 11; this.button(`build:${site.shop}`, 'Build', ex, by, dark); }
     if (site.tip && this.time - site.tip[1] < 0.1 && site.tip[2]) {      // something with levels: each level, what it does and costs, with the one they have and the one on offer marked
       const it = site.tip[2], from = Math.max(0, Math.min(it.steps.length - 6, (it.lv || 0) - 2)), shown = it.steps.slice(from, from + 6);
       const rows = shown.map((st) => [roman(st.level), st.does, st.cost ? `${st.cost} ●` : '', st.level <= (it.lv || 0) ? (st.level === it.lv ? 'has this' : '') : st.level === it.to && !it.have ? 'next' : '', st.level <= (it.lv || 0) ? '#9ff0b8' : st.level === it.to && !it.have ? '#fff2a8' : '#b8b0cc']);
@@ -1127,13 +1128,15 @@ class TownHud extends Hud {
     else if (site.id === 'beds') {
       const abed = s.heroes.filter((h) => !h.runId && h.doing && h.doing.until > now && h.doing.what === 'rest');
       lines.push(...wrapText(`${s.hire.beds} beds, ${s.heroes.length} taken. ` + (abed.length ? `Resting now: ${abed.map((h) => h.name).join(', ')}.` : 'Nobody is resting just now.'), w - 20));
-      if (s.nextBed) { lines.push(...wrapText(`Another bed costs ${s.nextBed.cost} gold, and makes room for one more adventurer.` + (s.extraBeds ? '' : ' The first one builds an upstairs, where everybody who is resting sleeps.') + ` The pot holds ${view.pot}.`, w - 20)); if (view.pot >= s.nextBed.cost) buttons.push(['build:loft', `Buy a bed: ${s.nextBed.cost} gold`]); }
+      if ((s.works || {}).loft) lines.push(...wrapText(`A bed is being built: ${clock(Math.max(0, s.works.loft.left))} to go.`, w - 20));
+      else if (s.nextBed) { lines.push(...wrapText(`Another bed costs ${s.nextBed.cost} gold, and makes room for one more adventurer.` + (s.extraBeds ? '' : ' The first one builds an upstairs, where everybody who is resting sleeps.') + ` The pot holds ${view.pot}.`, w - 20)); if (view.pot >= s.nextBed.cost) buttons.push(['build:loft', `Buy a bed: ${s.nextBed.cost} gold`]); }
       else lines.push(...wrapText('The tavern has all the beds it can hold.', w - 20));
     }
     else if (site.building) {
       const id = site.building, B = BUILDINGS[id], up = !!(s.built || {})[id];
       lines.push(...wrapText(B.blurb, w - 20));
-      if (!up) { lines.push(`Costs ${B.cost} gold. The pot holds ${view.pot}.`); if (view.pot >= B.cost) buttons.push([`build:${id}`, site.id === 'beds' ? 'Build the loft' : `Build the ${B.name.toLowerCase()}`]); if (SHOPS[id]) buttons.push([`shop:${id}::`, 'See what it sells']); }
+      if (!up && (s.works || {})[id]) lines.push(...wrapText(`The builders are at work: ${clock(Math.max(0, s.works[id].left))} to go. It takes five minutes with the game open, an hour with it closed.`, w - 20));
+      else if (!up) { lines.push(`Costs ${B.cost} gold. The pot holds ${view.pot}.`); if (view.pot >= B.cost) buttons.push([`build:${id}`, site.id === 'beds' ? 'Build the loft' : `Build the ${B.name.toLowerCase()}`]); if (SHOPS[id]) buttons.push([`shop:${id}::`, 'See what it sells']); }
       else {
         const does = Object.values(ACTIVITIES).filter((A) => A.at === id).map((A) => A.name.toLowerCase());
         if (id === 'hall' || id === 'creatures') buttons.push([`fopen:${id}`, id === 'hall' ? 'Open the hall' : 'Open the shop']);

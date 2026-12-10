@@ -4,6 +4,34 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 
 
+## PAUSED 10 December 2026: where the work stands, and the plan
+
+Paused at the user's request. Everything below is on `main` and pushed. The last release is 0.0.33; nothing after it has been released. All checks pass (`npm test`).
+
+### Done since 0.0.33, not released
+- Newcomers come stronger at level 1 (`NEWCOMER_KIT`), and at higher levels only once a dungeon beyond the bridge is won (see the section below).
+- The player's hand in a dungeon, with Nudges on (`src/dungeon.js`, `point`, `lift`, `setDown` in `src/sim/run.js`):
+  - the pointer is an animated pink hand (`handFrames`), brighter and quicker over something it can touch (`hotFrames`, `overThing`);
+  - a click points at a place (`nudge('point:x:y')`): the adventurer answers from the user's own lines (`BARKS.pointed`, `pointTrap`, `pointBoss`, `pointMob`, `pointThing`, `pointArrive`), stops a moment if nothing is pressing, sees a trap that is pointed at, and may walk over to a ladder or a chest (`goSee` in `plan`);
+  - a tap on the adventurer gets a line of their own personality (`poked` in `BARKS` and in every voice of `VOICE_LINES`);
+  - holding the button on them picks them up, wriggling, safe from harm, for at most 5 seconds and not again for 10; let go, they are back where they were (`lifted`, `dropped` lines). The same in the village (`lifted`, `groundAt` in `src/townwin.js`), where it is only for show.
+  - The god hand, from the trader (`GOD_HAND` in `src/sim/gear.js`, `hero.hand`): a click on a creature strikes it for twice the adventurer's blow, 2 times a run at level 1 and one more for each of 5 levels (2,500 to 100,000 gold). The count is shown over the pack.
+- Two windows on one dungeon now agree about its monsters (`rec.status.kills`, `monstersLeft`).
+- The last monster of a dungeon ends the run there and then (`rec.left`, `popLeft`, `settledHere`), and the report card opens with DUNGEON SETTLED, fireworks, and what can now be done there. Less than one monster counts as none (`lower`).
+- Building takes time (`BUILD` in `src/game/state.js`: 300 seconds with the game open, 12 times as long closed; `game.works`, `begun`, `raise`). The plot's name tag counts down, and the plot card and the Beds card say how long is left. The checks set `BUILD.seconds = 0` except for the one that tests it. Shop improvements and residents' houses still go up at once.
+
+### NOT seen on screen (only checked in simulated runs)
+The pink hand and its two animations; pointing, poking and lifting in a real window; the god hand's strike and its counter; the DUNGEON SETTLED card and fireworks; the building countdown on a plot; the poster's power label; the Kit page with levels and the tiredness bar; the armourer, trader and herbatorium shelves with levels. The rig's town page takes three or four minutes to give its first picture while the user's own game is running: use `timeout 280`.
+
+### The plan: what the user has asked for and is still to do, in the order I would do it
+1. Look at everything in the list above on screen, and fix what is wrong.
+2. A game wiki that opens in a corner of the game: the settled-dungeon notes, every shop and every item with an explanation (build it from `BUILDINGS`, `WEAPONS`, `WORN`, `TONICS`, `PACKS`, `DRAUGHT`, `GOD_HAND`, `doesArm`, `doesWorn`), tiredness, morale, the hand. A "Guide" button by Menu, a card with pages; cards can already be dragged.
+3. Rename "Nudges on": the user finds it makes no sense. Suggested "Step in: on/off" or "Help: on/off", with a line saying what it allows; not yet chosen by the user.
+4. A ceremony stage with flags: awards for adventurers who have served so many hours, given at a small public ceremony that lifts morale. Needs hours served kept for each adventurer.
+5. The Suburb of Heroes: dear houses for the player's adventurers on a path from the village, bigger than the residents' houses, with the heroes seen moving about inside; and a furniture shop there, Dioramaikea, with a joke blue-and-yellow sign of our own drawing (not a copy of the real one). A late-game money sink.
+6. Town levels, the counting house and the university with spells: on the branch `work/town-levels`, brought up to 0.0.29 but not to today's `main` (shop levels, tiredness and building time have all touched the same files since). Its own plan is at the top of `NEXT.md` on that branch.
+7. Smaller things said in passing: the level list in a shop can be cut off at the edge of the window when the card has been dragged there; the user sometimes needs several clicks to buy in a shop (no fault found; the wider buttons of 0.0.33 may have cured it: ask); the Kit page has no way yet to go to the next adventurer (asked for with town levels).
+
 ## Not released yet: newcomers come stronger, not at a higher level
 
 The user found that level 2 takes a long time to reach, so a level-2 newcomer on the notice board was worth too much. Until a dungeon beyond the bridge has been won (`far` in `fillOffers`, `src/game/state.js`), every newcomer is level 1 and the better ones bring work already done on their gear (`NEWCOMER_KIT`: up to two steps each of sharpening, jerkin and buckler; the poster shows their power). After that they come at higher levels, as before. The price goes by how good they are either way.

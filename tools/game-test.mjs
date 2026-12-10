@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { DECOR, DEAR, decorPrice, decorOf, DECOR_SCORE } from '../src/game/decor.js';
 import { dressInside } from '../src/inside.js';
 import { villagersOf, houseCap, VILLAGE } from '../src/game/villagers.js';
-import { TIRED, sleepNeed, sleepLeft, BED_COSTS, againWhy, startOver, Game, popOf, pelletOf, CREEP, hardestOpen, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
+import { BUILD, TIRED, sleepNeed, sleepLeft, BED_COSTS, againWhy, startOver, Game, popOf, pelletOf, CREEP, hardestOpen, AWAY_CAP, AWAY_PAY, summarise, MORALE, PLANS, HEALTH, MAX_HEROES, shopList, shelfOf, moraleChange, moodOf, plansFor, slotsOf } from '../src/game/state.js';
 import { BUILDINGS, ACTIVITIES, SHOPS, PLOTS, HUNT } from '../src/game/buildings.js';
 import { DungeonRun, heroPower, heroStats, partyPower, xpForLevel, MOBS } from '../src/sim/run.js';
 import { SKILLS, gearOf, KIT } from '../src/sim/gear.js';
@@ -27,6 +27,7 @@ const STRONG = { atk: 2, hp: 2, def: 2 };
 const play = (level, hero, seed, each) => { const run = new DungeonRun(level, hero, seed); let t = 0; const seen = []; while (!run.finished && t++ < 30 * 1800) { if (each) each(run, t); run.tick(); seen.push(...run.drain()); } return { run, r: run.result, seen }; };
 
 // ── a first adventurer goes out and comes back ──
+BUILD.seconds = 0;                                       // in these checks a building stands the moment it is paid for; building time has its own check below
 let g = new Game(null, T0);
 const wren = g.addHero('Wren'); wren.kit = { ...STRONG };          // well kitted, so that this part is about the plumbing
 const r1 = g.send(wren.id, 1, T0);
@@ -175,6 +176,14 @@ check('they rest until fit and keep going', h.repeat === 5 && goesOn.length >= 3
   const rec = q.send(w.id, 1, T0), sim = Game.play(rec, 3600), res = sim.run.result; let done = null; for (let t = T0; t < T0 + 900000 && !done; t += 1000) done = q.advance(t)[0] || null;
   check('the run ends when the last monster of the dungeon falls, and the dungeon is settled', rec.left === 3 && res.settledHere && res.kind === 'won' && sim.run.stats.kills === 3 && done && done.settled && popOf(q, 1, done.at).settled, `${sim.run.stats.kills} kills in ${Math.round(res.time)}s`);
   const whole = Game.play({ ...rec, left: undefined }, 3600).run; check('with monsters to spare the same run goes on to the treasure', !whole.result.settledHere && whole.stats.kills > 3); }
+{ // building takes five minutes with the game open, an hour with it closed
+  BUILD.seconds = 300; const q = new Game(null, T0); q.addHero('Tansy'); q.gold = 9000; q.advance(T0);
+  const began = q.act('build', ['smith'], T0), twice = q.act('build', ['smith'], T0); q.advance(T0 + 120e3);
+  check('a building is paid for at once and stands five minutes later', began && !twice && q.gold === 9000 - BUILDINGS.smith.cost && !q.built.smith && Math.abs(q.works.smith.left - 180) < 1 && (q.advance(T0 + 301e3), q.built.smith === true && !q.works.smith));
+  q.act('build', ['armourer'], T0 + 301e3); const shut = JSON.parse(JSON.stringify(q)), half = new Game(JSON.parse(JSON.stringify(shut)), T0 + 301e3 + 1800e3), whole = new Game(shut, T0 + 301e3 + 3601e3); half.advance(T0 + 301e3 + 1800e3); whole.advance(T0 + 301e3 + 3601e3);
+  check('with the game closed it takes an hour', !half.built.armourer && Math.abs(half.works.armourer.left - 150) < 2 && whole.built.armourer === true);
+  q.act('build', ['loft'], T0 + 302e3); check('a bed takes its time too', q.beds() === 3 && !q.nextBed() && (q.advance(T0 + 700e3), q.beds() === 4));
+  BUILD.seconds = 0; }
 check('try again lasts up to four hours, and no longer', PLANS.some((p) => p.fall === 'retry' && p.minutes === 240) && !PLANS.some((p) => p.minutes > 240));
 check('plans are listed for the player', PLANS.length >= 4 && g.act('plan', [h.id, PLANS.findIndex((p) => p.fall === 'retry')], sec(3600)) && h.plan.fall === 'retry');
 

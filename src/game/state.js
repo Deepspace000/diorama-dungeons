@@ -34,6 +34,9 @@ export const sleepNeed = (hero) => Math.max(TIRED.least, (hero.sleep || 8) - TIR
 export const sleepLeft = (hero) => (hero.tired || 0) / 100 * sleepNeed(hero);      // hours in bed until they are fresh
 // Beds beyond the tavern's first three are bought one at a time. The first of them builds the upstairs.
 export const BED_COSTS = [1000, 1500];
+// Building takes time: BUILD.seconds of it with the game open (the counter runs on the plot), and BUILD.away times as long with it
+// closed: five minutes, or an hour. What is going up is in game.works: { smith: { left, total } }, left in seconds of open game.
+export const BUILD = { seconds: 300, away: 12 };
 export const NEWCOMER_KIT = [{ atk: 0, hp: 0, def: 0 }, { atk: 1, hp: 1, def: 0 }, { atk: 1, hp: 1, def: 1 }, { atk: 2, hp: 2, def: 1 }, { atk: 2, hp: 2, def: 2 }];      // steps of sharpening, jerkin and buckler a level-1 newcomer arrives with, by how good the town is
 export const MAX_HEROES = 5;                 // as many adventurers as there can be, for now
 export const AWAY_CAP = 4 * 3600;            // runs make at most this many seconds of progress while the game is closed
@@ -241,6 +244,8 @@ export class Game {
     this.fillOffers(now);
     // time away from the game counts, but only up to a limit
     const gone = (now - this.lastSeen) / 1000;
+    this.works ||= {}; for (const w of Object.values(this.works)) w.left = Math.max(0, w.left - Math.max(0, gone) / BUILD.away);      // builders work on with the game closed, at their own pace
+    this.worksAt = now;
     this.closed = gone > 60 ? { from: now - Math.min(gone, AWAY_CAP) * 1000, to: now } : null;      // the stretch counted while it was closed (not saved)
     if (gone > AWAY_CAP) {
       const shift = (gone - AWAY_CAP) * 1000;
@@ -337,7 +342,16 @@ export class Game {
   }
   beds() { return Math.min(MAX_HEROES, BEDS + this.extraBeds()); }
   extraBeds() { return this.built.loft ? this.bedsBought ?? BED_COSTS.length : 0; }      // a loft from before beds were sold singly had both
-  nextBed() { const n = this.extraBeds(); return n < BED_COSTS.length && BEDS + n < MAX_HEROES ? { n: n + 1, cost: BED_COSTS[n] } : null; }
+  nextBed() { const n = this.extraBeds(); return !(this.works || {}).loft && n < BED_COSTS.length && BEDS + n < MAX_HEROES ? { n: n + 1, cost: BED_COSTS[n] } : null; }
+  // Start on a building, or finish it at once if building takes no time
+  begun(id, more, now) { const w = { left: BUILD.seconds, total: BUILD.seconds, ...more }; if (BUILD.seconds > 0) (this.works ||= {})[id] = w; else this.raise(id, w, now); }
+  // A building is finished: it stands, and word gets round
+  raise(id, w, now) {
+    if (this.works) delete this.works[id];
+    const first = !this.built[id]; this.built[id] = true; if (w.bed) this.bedsBought = w.bed;
+    if (first) { this.offers = []; this.fillOffers(now); this.newFaces = this.buildScore(); }      // new faces at the notice board
+    this.raised = [...(this.raised || []), id].slice(-6);      // for the page to make a show of
+  }
   // Time down a dungeon makes them tired; a full bar makes them weary
   tire(hero, seconds) { hero.tired = Math.min(100, (hero.tired || 0) + Math.max(0, seconds) / (TIRED.hours * 36)); if (hero.tired >= 100) hero.weary = true; }
   // Weary: to bed until it is all slept off (from: when they reach the tavern). A standing order waits for them.
@@ -349,7 +363,7 @@ export class Game {
   stats(hero) { return heroStats(hero.level, hero.traits, kitOf(hero), moodOf(hero)); }
 
   // What both kinds of window need to see of this, besides what they list for themselves.
-  shared() { return { hard: this.hard, found: this.found, quests: this.quests, goats: this.goats, pets: this.pets, caught: this.caught, houses: this.houses, folk: this.folk, nextBed: this.nextBed(), extraBeds: this.extraBeds() }; }
+  shared() { return { hard: this.hard, found: this.found, quests: this.quests, goats: this.goats, pets: this.pets, caught: this.caught, houses: this.houses, folk: this.folk, nextBed: this.nextBed(), extraBeds: this.extraBeds(), works: this.works || {} }; }
   population() { return populationOf(this.houses); }
   // ── quests ──
   // quest: accept (who asks), drop (quest id) or handin (quest id, the adventurer who gets what is given to wear)
@@ -383,13 +397,11 @@ export class Game {
       if (U) { if (this.gold < U.cost || lacking(U.needs, this.materials)) return false; this.gold -= U.cost; spend(U.needs, this.materials); this.built[args[0]] = levelOf(this.built, args[0]) + 1; return true; }
       if (args[0] === 'loft') {                            // beds are bought one at a time; the first of them builds the upstairs
         const bed = this.nextBed(), first = !this.built.loft; if (!bed || this.gold < bed.cost) return false;
-        this.gold -= bed.cost; this.built.loft = true; this.bedsBought = bed.n;
-        if (first) { this.offers = []; this.fillOffers(now); this.newFaces = this.buildScore(); }
+        this.gold -= bed.cost; this.begun('loft', { bed: bed.n }, now);
         return true;
       }
-      if (!B || this.built[args[0]] || this.gold < B.cost) return false;
-      this.gold -= B.cost; this.built[args[0]] = true;
-      this.offers = []; this.fillOffers(now); this.newFaces = this.buildScore();      // word gets round: new faces at the notice board
+      if (!B || this.built[args[0]] || (this.works || {})[args[0]] || this.gold < B.cost) return false;
+      this.gold -= B.cost; this.begun(args[0], {}, now);
       return true;
     }
     if (what === 'folkhire') return hireFolk(this, Number(args[0]));      // dungeon folk (game/folk.js): hire from the hall, let go, send to a dungeon (0: back to town), buy and let go creatures, order paint
@@ -604,6 +616,8 @@ export class Game {
   }
   // Bring every run, and everyone at the tavern, up to the present. Returns the runs that finished since last time.
   advance(now) {
+    { const dt = Math.max(0, now - (this.worksAt ?? now)) / 1000; this.worksAt = now;      // what is being built gets nearer done, and is finished when nothing is left to do
+      for (const [id, w] of Object.entries(this.works || {})) { w.left -= dt; if (w.left <= 0) this.raise(id, w, now); } }
     for (const g of this.goats) { if (!this.runs.some((r) => (r.goats || []).some((q) => q.id === g.id))) g.health = Math.min(1, (g.health ?? 1) + GRAZE.perMin * Math.max(0, now - (g.grazed ?? now)) / 60000); g.grazed = now; }      // grazing
     for (const p of this.pets) { if (!this.petOut(p)) p.health = Math.min(1, (p.health ?? 1) + PET_REST.perMin * Math.max(0, now - (p.grazed ?? now)) / 60000); p.grazed = now; }      // pets rest at home
     useWords(this.settings);           // any changes to the dialogue, before anybody speaks
