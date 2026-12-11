@@ -22,6 +22,7 @@ import { fitFolk, advanceFolk, hireFolk, letGoFolk, sendFolk, buyCritter, releas
 import { HOUSE_COUNT, HOUSE_SCORE, nextHouse, residentsOf, populationOf } from './houses.js';
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, TEAS, UPGRADES, HUNT, catchWorth, findsWorth, describe, levelOf, upgradeOf, lacking, some, spend } from './buildings.js';
 import { ARTEFACTS, artPay, collectorOf, wantedBy, setWorth, isArt } from './artefacts.js';
+import { noteRun, priceFor } from './value.js';
 
 export const HIRE_COST = 240;              // a typical price; each poster names its own
 export const LOOKS = CAST.length - 1;      // how many different-looking adventurers there are sprites for
@@ -138,9 +139,10 @@ export const planIndex = (hero, built) => { const p = hero.plan || {}; return Ma
 //   past: they have something better of the same sort, so there is no reason to show it
 export function shopList(hero, gold, built = { tavern: true }, finds = {}, world = {}) {
   const out = [], kit = hero.kit || {}, cap = kitCap(hero.level), pack = { ...PACKS[hero.pack || 0], slots: slotsOf(hero) }, carried = hero.weapons.length + (hero.potions || 0);
-  const add = (id, name, gives, cost, why, more = {}) => {
+  const add = (id, name, gives, full, why, more = {}) => {
+    const cost = priceFor(hero, full);      // the shops take some off for a valued adventurer (value.js)
     const short = why ? null : lacking(more.needs, finds); if (short) why = `Needs ${some(short[1], short[0])}`;
-    out.push({ id, name, gives, cost, ok: !why && gold >= cost, why: why || (gold < cost ? `Needs ${cost} gold` : ''), short: !!short, ...more });
+    out.push({ id, name, gives, cost, full, ok: !why && gold >= cost, why: why || (gold < cost ? `Needs ${cost} gold` : ''), short: !!short, ...more });
   };
   const level = (id, it) => ((it.shop || 1) > levelOf(built, id) ? `Needs ${UPGRADES[id][it.shop - 2].name.toLowerCase()}` : '');
   const grown = (it) => (it.need && hero.level < it.need ? `Needs level ${it.need}` : ''), away = !!hero.runId || !!hero.haul;
@@ -800,6 +802,7 @@ export class Game {
         for (const [k, v] of Object.entries(s.caught || {})) { const t = (hero.haul.caught ||= {}); t[k] = { n: (t[k] ? t[k].n : 0) + v.n, gold: (t[k] ? t[k].gold : 0) + v.gold }; }
       }
       if (took[i]) { hero.nets = Math.max(0, (hero.nets || 0) - took[i].n); hero.cages = Math.max(0, (hero.cages || 0) - took[i].n); hero.haul.caught = took[i].kinds; }
+      { const H = hero.haul; noteRun(hero, { at: Math.round(at), levelId: L, kind, letter: result.letter || null, gold: H.gold, gems: H.gems, materials: { ...H.materials }, ...(H.caught ? { caught: H.caught } : {}), ...(solo ? {} : { together: true }) }); }      // their record, and their value
       hero.banked = null;
       if (fell) hero.doing = { what: 'rest', until: at + walk + PATCH_UP * 1000, why: 'patch', retry: solo ? L : null };
       else if (solo && hero.repeat && (result.kind === 'won' || result.kind === 'retreat')) {     // a standing order: rest until fit, then out again

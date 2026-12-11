@@ -22,6 +22,7 @@ import { PETS, PET_TAGS, PET_LIMIT } from './game/pets.js';
 import { KINDS, SPECIES, SHELF, FLOWERS, HALL_SEATS, MOST_EACH, MOST_ALL } from './game/folk.js';
 import { QUESTS, GIVERS, QUESTS_AT_ONCE } from './game/quests.js';
 import { ART, COLLECTORS } from './game/artefacts.js';
+import { VALUE } from './game/value.js';
 import { DUNGEONS, AREAS } from './levels.js';
 import { THEMES } from './themes.js';
 import { PERSONALITIES } from './personalities.js';
@@ -70,6 +71,9 @@ export const TOPICS = [
     { t: 'Repeat: when it is on, the adventurer goes back to the same dungeon by themselves after each run, once they are fit.' },
     { t: `Health is kept from one run to the next. It comes back slowly about the village, faster in bed, and with a meal or a healing draught. Straight after a run they can be sent again only with more than ${pc(AGAIN)} of their health.` },
     { t: `An adventurer who loses all their health is carried home with ${pc(HEALTH.carried)} of it, and their morale falls.` },
+    { h: 'Value and record' },
+    { t: `Everything an adventurer brings home adds to their value: gold, gems at ${VALUE.gem} gold each, finds at the trader's price, artefacts at the collector's price and caught monsters at the hunter's. Their Kit page shows the value and a record of every run, dungeon by dungeon, with what each run brought home.` },
+    { t: `From a value of ${VALUE.from} the shops take ${pc(VALUE.least)} off everything bought for them. It rises as the value grows, up to ${pc(VALUE.most)} off at a value of ${VALUE.top.toLocaleString('en-US')}.` },
     { h: 'Skills' },
     { t: 'Every adventurer has two skills. More kinds turn up as the town score grows.' },
     ...Object.entries(SKILLS).map(([k, s]) => ({ n: s.label, d: up(s.does) + '.' + (s.score ? ` Comes at town score ${s.score}.` : ''), p: SKILL_PIC[k] || 'd:#2a5f9e' })),
