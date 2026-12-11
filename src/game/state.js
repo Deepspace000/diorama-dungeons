@@ -480,7 +480,7 @@ export class Game {
       this.gold -= item.cost; spend(item.needs, this.materials);
       if (item.id.startsWith('pet:')) { this.addPet(item.id.slice(4), hero.id); return true; }
       if (item.id.startsWith('pellet:')) { this.lower(Number(item.id.slice(7)), item.amount, now); return true; }
-      giveTo(hero, item.id); this.mark(hero); note(hero, now, `You bought them: ${item.name}${item.cost ? ` (${item.cost.toLocaleString('en-US')} gold)` : ''}.`);
+      giveTo(hero, item.id); this.mark(hero); note(hero, now, `Received ${item.name.charAt(0).toLowerCase() + item.name.slice(1)}${item.cost ? ` (${item.cost.toLocaleString('en-US')} gold)` : ''}.`);
       return true;
     }
     if (what === 'sell') {                              // the blacksmith gives half of what a weapon cost
