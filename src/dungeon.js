@@ -81,10 +81,55 @@ let dayK = 1;                                                 // outdoors (area 
 progress(90); await painted();
 let world = buildWorld(showOnly || level.floors[0], { seed: level.id * 100, daylight: true, theme: level.theme }), shownFloor = -1, needFloor = false, veil = 0;
 scene.add(world.group); backdrop();
+// The Windows app joins the floors: all of them are built and hung one under another, a rope from each way down to the
+// floor below, and the view can zoom out past the floor to the whole dungeon. The floor being played stays where it is
+// (at the origin), so nothing else changes: the others are moved about it. The browser (iPad) keeps one floor at a time.
+const JOINED = (!!window.desk || params.has('joined')) && !params.has('apart') && level.floors.length > 1, GAP = 4;
+const stack = (() => {
+  if (!JOINED) return null;
+  const at = [{ x: 0, y: 0 }];
+  for (let k = 1; k < level.floors.length; k++) {
+    const prev = level.floors[k - 1], f = level.floors[k], exit = (prev.stops || []).find((s) => s.type === 'exit') || { x: prev.grid.w / 2, y: 1 };
+    at[k] = { x: at[k - 1].x + exit.x - (f.start.x + 0.5), y: at[k - 1].y - f.grid.h - GAP, exit: [at[k - 1].x + exit.x, at[k - 1].y + (exit.standAt ? exit.standAt[1] : exit.y)] };
+  }
+  const xs = level.floors.flatMap((f, k) => [at[k].x, at[k].x + f.grid.w]), ys = level.floors.flatMap((f, k) => [at[k].y, at[k].y + f.grid.h]);
+  return { at, box: { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) } };
+})();
+const built = new Map([[0, world]]), links = new THREE.Group(); let current = 0;
+if (JOINED) {
+  scene.add(links);                                        // the ropes between the floors, in the stack's own frame
+  const rope = new THREE.MeshStandardMaterial({ color: 0xc8a060, emissive: 0x6a4a20, emissiveIntensity: 0.6, roughness: 0.9 });
+  for (let k = 1; k < level.floors.length; k++) {
+    const [x, top] = stack.at[k].exit, bottom = stack.at[k].y + level.floors[k].start.y, m = new THREE.Mesh(new THREE.BoxGeometry(0.12, top - bottom, 0.12), rope);
+    m.position.set(x, (top + bottom) / 2, 0.4); links.add(m);
+    for (let y = bottom + 1; y < top; y += 2) { const knot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.26), rope); knot.position.set(x, y, 0.4); links.add(knot); }
+  }
+}
+// where every floor stands, seen from the one being played, and only its lights on (the others keep the count the same, so nothing has to be made again)
+function arrange() {
+  if (!JOINED) return;
+  const o = stack.at[current];
+  for (const [k, w] of built) { w.group.position.set(stack.at[k].x - o.x, stack.at[k].y - o.y, 0); w.group.traverse((q) => { if (q.isLight) q.visible = k === current; }); }
+  links.position.set(-o.x, -o.y, 0);
+}
+// the floors not yet built are made one at a time once the run is under way, so the start is no slower
+function buildRest() {
+  if (!JOINED) return;
+  const k = level.floors.findIndex((f, i) => !built.has(i)); if (k < 0) return;
+  const w = buildWorld(level.floors[k], { seed: level.id * 100 + k, daylight: k === 0, theme: level.theme }); built.set(k, w); scene.add(w.group); arrange();
+  setTimeout(buildRest, 60);
+}
+if (JOINED) { arrange(); setTimeout(buildRest, 1500); }
 function showFloor() {
+  if (JOINED) {
+    current = run.floorIndex;
+    if (!built.has(current)) { const w = buildWorld(run.floor, { seed: level.id * 100 + current, daylight: current === 0, theme: level.theme }); built.set(current, w); scene.add(w.group); }
+    world = built.get(current); arrange(); backdrop();
+  } else {
   world.dispose();
   world = buildWorld(showOnly || run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0, theme: level.theme }); backdrop();
-  scene.add(world.group); lens.warm();
+  scene.add(world.group); }
+  lens.warm();
   view.setFloor(world, run);
   shownFloor = run.floorIndex; needFloor = false; veil = 1;
   follow.set(run.floor.start.x + 0.5, world.size.h - 2, 0);
@@ -270,9 +315,13 @@ function placeCamera(t, dt) {
   if (h) { follow.x += (h.x - follow.x) * Math.min(1, dt * 4); follow.y += (Math.min(h.y, world.size.h + 0.5) - follow.y) * Math.min(1, dt * 4); }
   if (holdCam) follow.set(holdCam[0], holdCam[1], 0);
   const wideH = Math.max(world.size.h + 3, (world.size.w + 2) / camera.aspect), closeH = 5.2;
-  const viewH = lerp(wideH, closeH, zoom), dist = viewH / (2 * Math.tan(rad(FOV / 2)));
+  const zin = Math.max(0, zoom), out = JOINED ? Math.max(0, -zoom) : 0;      // out: past the floor to the whole dungeon (joined floors only)
+  let sx = world.centre.x, sy = world.centre.y, stackH = wideH;
+  if (JOINED && !world.daylightAt) world.group.traverse((q) => { if (q.isAmbientLight || q.isDirectionalLight) { q.userData.base ??= q.intensity; q.intensity = q.userData.base * (1 + 2.5 * out); } });      // the other floors are lit only by these, which reach everywhere: brighter as the view opens out
+  if (out) { const o = stack.at[current], b = stack.box; sx = (b.x0 + b.x1) / 2 - o.x; sy = (b.y0 + b.y1) / 2 - o.y; stackH = Math.max(b.y1 - b.y0 + 4, (b.x1 - b.x0 + 4) / camera.aspect); }
+  const viewH = out ? lerp(wideH, stackH, out) : lerp(wideH, closeH, zin), dist = viewH / (2 * Math.tan(rad(FOV / 2)));
   aside += ((mode === 'report' ? viewH * camera.aspect * 0.27 : 0) - aside) * Math.min(1, dt * 2);     // step aside so the report card does not cover the adventurer
-  const tx = lerp(world.centre.x, follow.x + (h ? h.face * 0.5 : 0), zoom) + aside * zoom, ty = lerp(world.centre.y, follow.y + 1.2, zoom) - (run && run.mates.length ? viewH * Math.min(0.5, (PARTY_H + 14) * hud.zoom / window.innerHeight) * 0.5 : 0);      // a party's boxes cover the foot of the window: everything is drawn higher, clear of them
+  const tx = out ? lerp(world.centre.x, sx, out) : lerp(world.centre.x, follow.x + (h ? h.face * 0.5 : 0), zin) + aside * zin, ty = (out ? lerp(world.centre.y, sy, out) : lerp(world.centre.y, follow.y + 1.2, zin)) - (run && run.mates.length ? viewH * Math.min(0.5, (PARTY_H + 14) * hud.zoom / window.innerHeight) * 0.5 : 0);      // a party's boxes cover the foot of the window: everything is drawn higher, clear of them
   const swayX = Math.sin(t * 0.21) * 0.3 + mouse.x * 0.6 + (Math.random() - 0.5) * view.shake, swayY = Math.sin(t * 0.17 + 1) * 0.14 - mouse.y * 0.35 + (Math.random() - 0.5) * view.shake;
   if (dist * 1.15 + 120 > camera.far) { camera.far = dist * 1.15 + 120; camera.updateProjectionMatrix(); }      // zoomed right out over a very wide floor (area four) the camera stands further off than it could see: the screen went black
   camera.position.set(tx + swayX, ty + Math.sin(PITCH) * dist + swayY, Math.cos(PITCH) * dist);
@@ -364,8 +413,8 @@ let holdTimer = null, holdTap = null, holding = false; const pointerAt = { x: 0,
 function overHero(cx, cy) { if (!run || !nudges || mode !== 'run') return false; const h = run.hero, a = project(h.x, h.y, 0.3), b = project(h.x, h.y + 1.9, 0.3), tall = Math.max(24, a[1] - b[1]); return Math.abs(cx - a[0]) < tall * 0.45 && cy < a[1] + 6 && cy > b[1] - 6; }
 function letGo() { holdTap = null; if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } if (holding) { holding = false; nudge('drop'); return true; } return false; }
 let pull = null;                                             // the report card being dragged up or down
-window.addEventListener('wheel', (e) => { if (mode === 'report' && shutAt) shutAt = Date.now() + SHUT_AFTER * 1000; if (mode === 'report' && hud.scrollReport(e.deltaY * 0.3)) return; glide = false; zoomTo = clamp(zoomTo - e.deltaY * 0.0012, 0, 1); }, { passive: true });
-onPinch(() => { pull = null; }, (ratio) => { glide = false; zoomTo = clamp(zoomTo + Math.log(ratio) * 0.9, 0, 1); });       // two fingers zoom, as the wheel does
+window.addEventListener('wheel', (e) => { if (mode === 'report' && shutAt) shutAt = Date.now() + SHUT_AFTER * 1000; if (mode === 'report' && hud.scrollReport(e.deltaY * 0.3)) return; glide = false; zoomTo = clamp(zoomTo - e.deltaY * 0.0012, JOINED ? -1 : 0, 1); }, { passive: true });
+onPinch(() => { pull = null; }, (ratio) => { glide = false; zoomTo = clamp(zoomTo + Math.log(ratio) * 0.9, JOINED ? -1 : 0, 1); });       // two fingers zoom, as the wheel does
 window.addEventListener('pointermove', (e) => {
   pointerAt.x = e.clientX; pointerAt.y = e.clientY;
   if (sliding) { slide(e.clientX); return; }
@@ -494,7 +543,7 @@ function frame(now) {
   const focusY = placeCamera(t, dt);
   if (world.daylightAt) { dayK += (world.daylightAt(run.hero.x, run.hero.y + 0.6) - dayK) * 0.05; world.setDay(dayK); view.lampK = lerp(1, 0.22, dayK); }      // in a tunnel the day goes out and the lantern comes into its own
   world.update(t, renderer.domElement.height, FOV, camera);
-  lens.render(scene, camera, focusY, lerp(level.area >= 3 ? 0.42 : 0.3, 0.17, zoom));
+  lens.render(scene, camera, focusY, zoom < 0 ? lerp(level.area >= 3 ? 0.42 : 0.3, 1.2, Math.min(1, -zoom * 2)) : lerp(level.area >= 3 ? 0.42 : 0.3, 0.17, zoom));      // over the whole dungeon everything is in focus
 
   veil = Math.max(0, veil - dt * 2.2);
   hud.draw(dt, { project, running: !!run && mode !== 'naming' && mode !== 'picking', hero: run && run.hero, mobs: run ? run.mobs : [], level, time: run ? run.t : 0, speed: desk ? null : speed, nudges, muted: isMuted(),
