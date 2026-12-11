@@ -42,6 +42,7 @@ const levels = () => ({ t: `Everything here has ${ITEM_LEVELS} levels. The price
 const areaOf = (d) => d.area || 1;
 const dungeonNames = (ids) => list(ids.map((id) => DUNGEONS[id].name));
 const NO_FACTS = { floors: 0, kinds: [], bosses: [] };
+const bossName = (id, kind) => ((DUNGEON_FACTS[id] || NO_FACTS).names || {})[kind] || CREATURE[kind];
 const livesIn = (kind) => Object.keys(DUNGEONS).filter((id) => (DUNGEON_FACTS[id] || NO_FACTS)[kind.startsWith('boss') ? 'bosses' : 'kinds'].includes(kind));
 // what a find is used for: every shop upgrade and thing for sale that asks for it
 const usedFor = (k) => [...new Set([...Object.values(UPGRADES).flat(), ...Object.values(WEAPONS), ...Object.values(WORN), ...PACKS].filter((o) => o.needs && o.needs[k]).map((o) => o.name.toLowerCase()))];
@@ -135,7 +136,7 @@ export const TOPICS = [
     ...Object.entries(AREAS).flatMap(([a, name]) => [{ h: name }, ...Object.values(DUNGEONS).filter((d) => areaOf(d) === Number(a)).map((d) => {
       const f = DUNGEON_FACTS[d.id] || NO_FACTS, finds = Object.keys(FOUND_AT).filter((k) => FOUND_AT[k].includes(d.id));
       return { n: d.name, c: `power ${d.power[0]} to ${d.power[1]}`, p: 'd:' + hex(((THEMES[d.theme] || {}).washes || [0x8a8a8a])[0]),
-        d: `${d.blurb} ${f.floors === 1 ? '1 floor' : `${f.floors} floors`}, ${gp(d.pop)} monsters. Creatures: ${list(f.kinds.map((k) => CREATURE[k]))}. Boss: ${list(f.bosses.map((k) => CREATURE[k]))}.` + (finds.length ? ` Its treasure holds ${list(finds.map((k) => some(2, k).replace(/^2 /, '')))}.` : '') };
+        d: `${d.blurb} ${f.floors === 1 ? '1 floor' : `${f.floors} floors`}, ${gp(d.pop)} monsters. Creatures: ${list(f.kinds.map((k) => CREATURE[k]))}. Boss: ${list(f.bosses.map((k) => bossName(d.id, k)))}.` + (finds.length ? ` Its treasure holds ${list(finds.map((k) => some(2, k).replace(/^2 /, '')))}.` : '') };
     })]),
   ] },
   { id: 'creatures', name: 'Creatures', colour: '#2f7a3a', icon: 's:slime', build: () => [
@@ -143,7 +144,10 @@ export const TOPICS = [
     ...Object.keys(MOBS).filter((k) => CREATURE[k] && !k.startsWith('boss')).map((k) => ({ n: up(CREATURE[k]), p: 's:' + k, ps: 26, d: hurts(k) + (livesIn(k).length ? ' ' + found(livesIn(k)) : '') })),
     { h: 'Bosses' },
     { t: 'One waits on the last floor of each dungeon.' },
-    ...Object.keys(MOBS).filter((k) => CREATURE[k] && k.startsWith('boss')).map((k) => ({ n: up(CREATURE[k]), p: 's:' + k, ps: 56, d: (livesIn(k).length ? `The boss of ${dungeonNames(livesIn(k))}. ` : '') + hurts(k) })),
+    ...Object.keys(MOBS).filter((k) => CREATURE[k] && k.startsWith('boss')).flatMap((k) => {      // one entry for each name the kind goes by: a dungeon can call its boss something of its own
+      const by = new Map(); for (const id of livesIn(k)) { const n = bossName(id, k); by.set(n, [...(by.get(n) || []), id]); }
+      return (by.size ? [...by] : [[CREATURE[k], []]]).map(([n, ids]) => ({ n: up(n), p: 's:' + k, ps: 56, d: (ids.length ? `The boss of ${dungeonNames(ids)}. ` : '') + hurts(k) }));
+    }),
   ] },
   { id: 'settled', name: 'Settled dungeons', colour: '#5a8a2a', icon: 'fl:foxgloves', build: () => [
     { t: 'A dungeon with no monsters left is settled. Nobody can be sent there. Villagers move in: press Visit on its card to see them at home.' },

@@ -10,10 +10,11 @@ import { CREATURE } from '../src/sim/gear.js';
 
 const facts = {};
 for (const id of Object.keys(DUNGEONS)) {
-  const level = getLevel(Number(id)), seen = new Set();
-  JSON.stringify(level, (k, v) => { if (k === 'kind' && typeof v === 'string' && MOBS[v] && CREATURE[v]) seen.add(v); return typeof v === 'function' ? undefined : v; });
+  const level = getLevel(Number(id)), seen = new Set(), named = new Map();      // named: each boss's own name, as a dungeon can give a kind of boss a name of its own
+  JSON.stringify(level, function (k, v) { if (k === 'kind' && typeof v === 'string' && MOBS[v] && CREATURE[v]) { seen.add(v); if (v.startsWith('boss') && typeof this.name === 'string') named.set(v, this.name); } return typeof v === 'function' ? undefined : v; });
   const kinds = Object.keys(MOBS).filter((k) => seen.has(k));          // in the order of the table, so the file does not change for nothing
-  facts[id] = { floors: level.floors.length, kinds: kinds.filter((k) => !k.startsWith('boss')), bosses: kinds.filter((k) => k.startsWith('boss')) };
+  facts[id] = { floors: level.floors.length, kinds: kinds.filter((k) => !k.startsWith('boss')), bosses: kinds.filter((k) => k.startsWith('boss')), ...(named.size ? { names: Object.fromEntries([...named].filter(([k, n]) => n.toLowerCase() !== CREATURE[k].toLowerCase())) } : {}) };
+  if (facts[id].names && !Object.keys(facts[id].names).length) delete facts[id].names;
 }
 const text = `// Made by tools/guide-data.mjs: do not edit by hand. Each dungeon's floors, creatures and bosses, for the Guide.\nexport const DUNGEON_FACTS = {\n${Object.entries(facts).map(([id, f]) => `  ${id}: ${JSON.stringify(f)},`).join('\n')}\n};\n`;
 const file = new URL('../src/guide-data.js', import.meta.url);
