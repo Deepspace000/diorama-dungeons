@@ -413,6 +413,17 @@ function awayArrow() {
   const cx = W / 2, cy = (top + H - foot) / 2, dx = x - cx, dy = y - cy, k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), ((H - foot - top) / 2) / Math.max(1e-3, Math.abs(dy)));
   return { x: cx + dx * k, y: cy + dy * k, a: Math.atan2(dy, dx) };
 }
+// The adventurer only notices what is on their own floor and near them: further off than REACH, they hear something, but not what.
+const REACH = 30, UNHEARD = ['What was that?', 'Huh?', "I didn't hear that.", "Sorry, you're a bit far away.", 'Did I just hear something?', 'Hello? Anyone there?',
+  'Was that the wind?', 'Speak up!', "Can't hear you from here.", 'Somebody say something?', 'Probably nothing.', "Was that a bat? I'll pretend it was a bat.",
+  'Pardon?', 'Hmm? Too far off.', 'Something squeaked. Not my problem.', 'Come closer if you mean me.'];
+let unheardAt = 0, unheardLast = -1;
+function inReach(wx, wy) {
+  if (!(wx >= 0 && wx <= world.size.w && wy >= 0 && wy <= world.size.h)) return false;      // another floor (joined floors), or outside this one
+  const h = run.hero; if (Math.hypot(wx - h.x, wy - h.y) <= REACH) return true;
+  if (performance.now() - unheardAt > 1800) { let i; do i = Math.floor(Math.random() * UNHEARD.length); while (i === unheardLast); unheardLast = i; unheardAt = performance.now(); hud.say(UNHEARD[i]); }
+  return false;
+}
 // Where in the dungeon the pointer is: on the plane the adventurers walk in.
 function worldAt(cx, cy) {
   v3.set(cx / window.innerWidth * 2 - 1, -(cy / window.innerHeight) * 2 + 1, 0.5).unproject(camera); v3.sub(camera.position).normalize();
@@ -469,12 +480,12 @@ window.addEventListener('pointerdown', (e) => {
   else if (!hit) {
     const i = overSecretWall(e.clientX, e.clientY);
     if (JOINED && i < 0 && !(nudges && run && mode === 'run')) drag = { x: e.clientX, y: e.clientY, moved: false, then: null };      // nothing to point at: the press can only drag the view
-    if (i >= 0 && nudge(i ? 'secret:' + i : 'secret')) { const [wx, wy] = secretsOf(run.floor)[i].wall[0]; sfx('click'); sparks.burst(wx + 0.5, wy + 1, 1.6, [2.2, 2.0, 1.2], { count: 12, speed: 1.6, life: 0.6 }); }
+    if (i >= 0 && inReach(...secretsOf(run.floor)[i].wall[0]) && nudge(i ? 'secret:' + i : 'secret')) { const [wx, wy] = secretsOf(run.floor)[i].wall[0]; sfx('click'); sparks.burst(wx + 0.5, wy + 1, 1.6, [2.2, 2.0, 1.2], { count: 12, speed: 1.6, life: 0.6 }); }
     else if (i < 0 && nudges && run && mode === 'run') {      // the hand points: wherever it is, the adventurer is told
       pointerAt.x = e.clientX; pointerAt.y = e.clientY;
       if (overHero(e.clientX, e.clientY)) { const x0 = e.clientX, y0 = e.clientY; holdTimer = setTimeout(() => { holdTimer = null; holdTap = null; if (nudge('lift')) { holding = true; sfx('jump'); } }, 260); holdTap = () => { const [px, py] = worldAt(x0, y0); if (nudge(`point:${px.toFixed(1)}:${py.toFixed(1)}`)) sfx('click'); }; return; }      // a quick tap pokes them; holding lifts them
       const [wx, wy] = worldAt(e.clientX, e.clientY), onFloor = wx >= 0 && wx <= world.size.w && wy >= 0 && wy <= world.size.h;      // another floor is out of the adventurer's reach: a click there tells them nothing
-      const point = () => { if (onFloor && nudge(`point:${wx.toFixed(1)}:${wy.toFixed(1)}`)) { sfx('click'); sparks.burst(wx, wy, 0.6, [2.4, 0.7, 1.6], { count: 10, speed: 1.4, up: 0.6, life: 0.5 }); } };
+      const point = () => { if (onFloor && inReach(wx, wy) && nudge(`point:${wx.toFixed(1)}:${wy.toFixed(1)}`)) { sfx('click'); sparks.burst(wx, wy, 0.6, [2.4, 0.7, 1.6], { count: 10, speed: 1.4, up: 0.6, life: 0.5 }); } };
       if (JOINED) drag = { x: e.clientX, y: e.clientY, moved: false, then: point }; else point();      // joined floors: a press may be the start of a drag, so the pointing waits for the button to come up
     }
   }
