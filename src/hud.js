@@ -448,8 +448,17 @@ export class Hud {
     const full = items.length >= h.slots, label = `Pack ${Math.min(items.length, h.slots)}/${h.slots}`;
     drawText(c, label, x0, y - 10, full ? '#ff8a6a' : '#cfc8e8');
     if (can) { const text = h.auto ? 'auto' : 'by hand'; this.button('pack:auto', text, x0 - textWidth(text) - 12, y, h.auto ? undefined : { fill: 'rgba(90,60,20,0.92)', edge: '#ffcb52', color: '#fff2a8' }); }
-    if (tip) drawText(c, tip, Math.max(4, W - 8 - textWidth(tip)), y - 22, '#fff2a8');
-    else if (h.handsMax) { const t = `God hand ${h.hands}/${h.handsMax}`; drawText(c, t, Math.max(4, W - 8 - textWidth(t)), y - 22, h.hands ? '#ff8ad0' : '#8f88aa'); }      // strikes of the god hand left this run, on the line above the pack's own label
+    if (h.handsMax) {      // strikes of the god hand left this run, always shown on the line above the pack's label: a pink square for each one left
+      const t = `God hand ${h.hands} left`, pips = h.handsMax * 8, x = Math.max(4, W - 8 - pips - 5 - textWidth(t));
+      drawText(c, t, x, y - 22, h.hands ? '#ff8ad0' : '#8f88aa');
+      for (let i = 0; i < h.handsMax; i++) {
+        const px = x + textWidth(t) + 5 + i * 8, on = i < h.hands;
+        c.fillStyle = 'rgba(8,4,16,0.85)'; c.fillRect(px - 1, y - 23, 8, 9);
+        c.fillStyle = on ? '#ff5ab4' : '#4a3a5a'; c.fillRect(px, y - 22, 6, 7);
+        if (on) { c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(px, y - 22, 6, 2); }
+      }
+    }
+    if (tip) drawText(c, tip, Math.max(4, W - 8 - textWidth(tip)), h.handsMax ? y - 34 : y - 22, '#fff2a8');
   }
   // The note over a creature the pointer is on: its name and health, what hurts it most, what glances off it,
   // and whether this adventurer knows that and carries the weapon for it.
