@@ -4,6 +4,15 @@ Written 8 December 2026, when work was paused. Read this first when picking the 
 
 
 
+
+## Bug sweep, 11 December 2026 (after 0.0.45, not released yet)
+Four read-throughs (run sim, game state, town page, dungeon page) and every page opened in the app. Fixed:
+- Run: a boss dodge in mid-air (dropping to a lower ledge) dropped the hero's route and left them hanging for good, a run that never ended. Poison on creatures carried over to the next floor (killed them there, split slimes onto the new floor). "Fresh from exercise" was lost at the first level-up, and power was worked out without the adventurer's own weapon levels. "Treasure found" left out the Hard pay rate and hunt/mini creatures' real worth.
+- State: a run home with gems and no gold paid the gems twice. A companion who dropped out lost what they had left at the mouth last time. Clock put back: everything now moves back with it (runs and beds stood still). Sleep after a long time away counted the whole absence, even for a 90-second patch-up. Two runs ending out of order moved a dungeon's monster count back in time.
+- Town: every 10 seconds the settled dungeons' decorations were taken down (and the whole shadow map redrawn), back at the next change. Replaced guards are now freed.
+- Dungeon page: reopening a window one floor down slid the hero down a rope from nowhere. Right- and wheel-clicks pointed and spent the god hand. One error in a frame stopped the picture for good (dungeon and visit pages). The lights of a joined floor were looked up by walking the whole floor every frame. The browser build kept each run's 1024 shadow map. Old goats', companions' and hero sprites are freed between runs. Glows given as a colour, not a name, came out white with 11 warnings (Garnet Citadel moon windows).
+Not done: freezing the town's 1,100 still objects' matrices (the reviewer's recipe: scene, town.group, inside/upper/fade/plot/secret groups matrixAutoUpdate=false, then updateMatrixWorld(true) after build and after defences/cages/flags are added). Not yet measured; worth it only if the town frame is slow on the iPad.
+
 ## PAUSED 10 December 2026: where the work stands, and the plan
 
 Paused at the user's request, picked up again the same day for step 1 and a speed pass. Everything below is on `main` and pushed. 0.0.37 (11 December 2026) renames dungeon 20 from the Star Road to the Star Reaches, at Mirko's word (too close to Rainbow Road in Mario Kart). The release before it is 0.0.36 (10 December 2026): the Guide, the new creature art and area four, the Far Wilds (see the sections below). Before it, 0.0.35 (10 December 2026). 0.0.34 holds everything in this section; 0.0.35 followed within the hour with two things the release check of 0.0.34 turned up (see the end of the speed pass below). All checks pass (`npm test`).
