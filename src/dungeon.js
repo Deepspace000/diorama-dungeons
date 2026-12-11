@@ -79,13 +79,13 @@ let dayK = 1;                                                 // outdoors (area 
 
 // The scenery is built one floor at a time, and rebuilt when the adventurer goes down a ladder.
 progress(90); await painted();
-let world = buildWorld(showOnly || level.floors[0], { seed: level.id * 100, daylight: true, theme: level.theme }), shownFloor = -1, needFloor = false, veil = 0;
+const JOINED = (!!window.desk || !!parentDesk || params.has('joined'))      // the app's own window, or a dungeon window inside the app's town
+  && !params.has('apart') && level.floors.length > 1, GAP = 0;      // no gap: each floor stands right on the one below
+let world = buildWorld(showOnly || level.floors[0], { seed: level.id * 100, daylight: true, theme: level.theme, joined: JOINED }), shownFloor = -1, needFloor = false, veil = 0;
 scene.add(world.group); backdrop();
 // The Windows app joins the floors: all of them are built and hung one under another, a rope from each way down to the
 // floor below, and the view can zoom out past the floor to the whole dungeon. The floor being played stays where it is
 // (at the origin), so nothing else changes: the others are moved about it. The browser (iPad) keeps one floor at a time.
-const JOINED = (!!window.desk || !!parentDesk || params.has('joined'))      // the app's own window, or a dungeon window inside the app's town
-  && !params.has('apart') && level.floors.length > 1, GAP = 0;      // no gap: each floor stands right on the one below
 const stack = (() => {
   if (!JOINED) return null;
   const at = [{ x: 0, y: 0 }];
@@ -117,22 +117,22 @@ function arrange() {
 function buildRest() {
   if (!JOINED) return;
   const k = level.floors.findIndex((f, i) => !built.has(i)); if (k < 0) return;
-  const w = buildWorld(level.floors[k], { seed: level.id * 100 + k, daylight: k === 0, theme: level.theme }); built.set(k, w); scene.add(w.group); arrange();
+  const w = buildWorld(level.floors[k], { seed: level.id * 100 + k, daylight: k === 0, theme: level.theme, joined: JOINED }); built.set(k, w); scene.add(w.group); arrange();
   setTimeout(buildRest, 60);
 }
 if (JOINED) { arrange(); setTimeout(buildRest, 1500); }
 function showFloor() {
   if (JOINED) {
     current = run.floorIndex;
-    if (!built.has(current)) { const w = buildWorld(run.floor, { seed: level.id * 100 + current, daylight: current === 0, theme: level.theme }); built.set(current, w); scene.add(w.group); }
+    if (!built.has(current)) { const w = buildWorld(run.floor, { seed: level.id * 100 + current, daylight: current === 0, theme: level.theme, joined: JOINED }); built.set(current, w); scene.add(w.group); }
     world = built.get(current); arrange(); backdrop();
   } else {
   world.dispose();
-  world = buildWorld(showOnly || run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0, theme: level.theme }); backdrop();
+  world = buildWorld(showOnly || run.floor, { seed: level.id * 100 + run.floorIndex, daylight: run.floorIndex === 0, theme: level.theme, joined: JOINED }); backdrop();
   scene.add(world.group); }
   lens.warm();
   view.setFloor(world, run);
-  shownFloor = run.floorIndex; needFloor = false; veil = 1;
+  shownFloor = run.floorIndex; needFloor = false; veil = JOINED ? 0 : 1;      // joined floors: no fade between them, it is all one place
   follow.set(run.floor.start.x + 0.5, world.size.h - 2, 0);
 }
 // Pass an event from the run on to the picture. A change of floor swaps the scenery first.
