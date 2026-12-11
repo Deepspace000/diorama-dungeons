@@ -15,7 +15,7 @@ import { GOAT, GRAZE, freshGoats, allGoats, goatOf, goatGoes } from './goats.js'
 import { PETS, PET_TAGS, PET_LIMIT, PET_XP, PET_REST, petWell, nameFor, companionsOf, hasRoom } from './pets.js';
 import { BELT, WEAPONS, PACKS, KIT, POTION, draughtOf, roman, STYLES, CAST, NAMES, KIN, DRUNK, KNOW_AT, SKILLS, WORN, TONICS, kitCap, kitOf, gearOf, ITEM_LEVELS, levelled, lvOf, levelCost, armAt, armOf, wornAt, wornOf, doesArm, doesWorn, DRAUGHT, draughtLv, OLD_PACKS, GOD_HAND } from '../sim/gear.js';
 import { MOBS, HARD } from '../sim/run.js';
-import { QUESTS, QUESTS_AT_ONCE, ASK_AGAIN, PLACES_HIDDEN, askOf, payOf, questsFor } from './quests.js';
+import { QUESTS, QUESTS_AT_ONCE, ASK_AGAIN, PLACES_HIDDEN, askOf, payOf, questsFor, GIVERS } from './quests.js';
 import { DEF, defOf, span, overrunIn, priceOf, wageOf, TRAP, WARN_HOURS } from './defences.js';
 import { tickVillagers } from './villagers.js';
 import { fitFolk, advanceFolk, hireFolk, letGoFolk, sendFolk, buyCritter, releaseCritter, orderPaint, hiredIn } from './folk.js';
@@ -23,7 +23,7 @@ import { HOUSE_COUNT, HOUSE_SCORE, nextHouse, residentsOf, populationOf } from '
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, TEAS, UPGRADES, HUNT, catchWorth, findsWorth, describe, levelOf, upgradeOf, lacking, some, spend } from './buildings.js';
 import { ARTEFACTS, artPay, collectorOf, wantedBy, setWorth, isArt } from './artefacts.js';
 import { noteRun, priceFor } from './value.js';
-import { antics } from './antics.js';
+import { antics, note, pastime } from './antics.js';
 
 export const HIRE_COST = 240;              // a typical price; each poster names its own
 export const LOOKS = CAST.length - 1;      // how many different-looking adventurers there are sprites for
@@ -363,7 +363,7 @@ export class Game {
   // Weary: to bed until it is all slept off (from: when they reach the tavern). A standing order waits for them.
   sleepOff(hero, from, retry = null) {
     const until = from + sleepLeft(hero) * 3600e3 + 1000, d = hero.doing;
-    hero.doing = { what: 'rest', until: Math.max(until, d && d.what === 'rest' ? d.until : 0), why: retry ? 'mend' : 'sleep', retry };
+    hero.doing = { what: 'rest', until: Math.max(until, d && d.what === 'rest' ? d.until : 0), why: retry ? 'mend' : 'sleep', retry, since: d && d.what === 'rest' && d.since != null ? d.since : from };
   }
   power(hero) { return heroPower({ ...hero, mood: moodOf(hero) }); }
   stats(hero) { return heroStats(hero.level, hero.traits, kitOf(hero), moodOf(hero)); }
@@ -386,6 +386,7 @@ export class Game {
     if (pay.gift && !hero) return false;
     this.gold += pay.gold; this.gems += pay.gems; for (const [k, v] of Object.entries(pay.finds)) this.materials[k] = (this.materials[k] || 0) + v;
     if (pay.gift) { const place = WORN[pay.gift].place, old = WORN[hero.worn[place]]; if (old) this.gold += Math.floor(old.cost / 2); hero.worn[place] = pay.gift; }      // what it takes the place of is sold
+    if (hero) note(hero, now, `Handed in "${q.title}" for ${(GIVERS[q.by] || { name: 'a villager' }).name.split(',')[0]}${pay.gift ? ` and was given ${(WORN[pay.gift] || { name: 'a gift' }).name.toLowerCase()}` : ''}.`);
     log.active = log.active.filter((e) => e !== entry); log.done[id] = (log.done[id] || 0) + 1; this.fame += again ? 1 : 4;
     (log.back ||= {})[id] = now + ASK_AGAIN * 1000;      // not asked for again until a while has passed
     return true;
@@ -425,7 +426,7 @@ export class Game {
     if (what === 'petwith') {                          // a pet goes about with an adventurer (or, with 0, back to the pens)
       const p = this.pets.find((q) => q.id === args[0]); if (!p || this.petOut(p) || (args[1] && !this.hero(args[1]))) return false;
       if (args[1] && p.with !== args[1] && !hasRoom(this, args[1])) return false;
-      p.with = args[1] || null; return true;
+      const was = p.with; p.with = args[1] || null; if (p.with) note(this.hero(p.with), now, `Was given ${p.name} the ${p.kind} to go about with.`, 'did', 'pet:' + p.id); else if (was && this.hero(was)) note(this.hero(was), now, `${p.name} the ${p.kind} went back to the pens.`, 'did', 'pet:' + p.id); return true;
     }
     if (what === 'feedgoat' || what === 'goatwith') {
       const g = this.goats.find((q) => q.id === args[0]); if (!g) return false;
@@ -435,7 +436,7 @@ export class Game {
       for (const q of this.goats) if (args[1] && q !== g && q.with === args[1] && !this.runs.some((r) => (r.goats || []).some((p) => p.id === q.id))) q.with = null;      // one goat to an adventurer
       if (args[1] && this.goats.some((q) => q !== g && q.with === args[1])) return false;
       if (args[1] && g.with !== args[1] && !hasRoom(this, args[1])) return false;      // up to PET_LIMIT companions, goats and pets together
-      g.with = args[1] || null; return true;
+      const was = g.with; g.with = args[1] || null; if (g.with) note(this.hero(g.with), now, `Was given ${g.name || 'a goat'} the goat to go about with.`, 'did', 'goat:' + g.id); else if (was && this.hero(was)) note(this.hero(was), now, `${g.name || 'Their goat'} went back to the village.`, 'did', 'goat:' + g.id); return true;
     }
     if (what === 'decorate') {                         // buy the next decoration for a settled dungeon
       const L = Number(args[0]); if (!DUNGEONS[L] || !popOf(this, L, now).settled) return false;
@@ -470,8 +471,8 @@ export class Game {
     }
     const hero = this.hero(args[0]); if (!hero) return false;
     this.settle(hero, now);
-    if (what === 'plan') { const p = plansFor(this.built)[args[1]]; if (!p) return false; hero.plan = { fall: p.fall, ...(p.minutes ? { minutes: p.minutes } : {}), ...(p.activity ? { activity: p.activity } : {}) }; return true; }
-    if (what === 'auto') { hero.auto = !hero.auto; return true; }
+    if (what === 'plan') { const p = plansFor(this.built)[args[1]]; if (!p) return false; hero.plan = { fall: p.fall, ...(p.minutes ? { minutes: p.minutes } : {}), ...(p.activity ? { activity: p.activity } : {}) }; note(hero, now, `Was told what to do if a run goes badly: ${p.label.replace(/[.!]$/, '')}.`, 'did', 'plan'); return true; }
+    if (what === 'auto') { hero.auto = !hero.auto; note(hero, now, hero.auto ? 'Was told to manage their own pack.' : 'Was told you will pack for them.', 'did', 'auto'); return true; }
     if (what === 'dismiss') { if (this.heroes.length < 2 || hero.runId || hero.haul) return false; this.heroes = this.heroes.filter((h) => h !== hero); for (const g of this.goats) if (g.with === hero.id) g.with = null; for (const p of this.pets) if (p.with === hero.id) p.with = null; return true; }
     const slots = slotsOf(hero);
     if (what === 'buy') {
@@ -479,32 +480,34 @@ export class Game {
       this.gold -= item.cost; spend(item.needs, this.materials);
       if (item.id.startsWith('pet:')) { this.addPet(item.id.slice(4), hero.id); return true; }
       if (item.id.startsWith('pellet:')) { this.lower(Number(item.id.slice(7)), item.amount, now); return true; }
-      giveTo(hero, item.id); this.mark(hero);
+      giveTo(hero, item.id); this.mark(hero); note(hero, now, `You bought them: ${item.name}${item.cost ? ` (${item.cost.toLocaleString('en-US')} gold)` : ''}.`);
       return true;
     }
     if (what === 'sell') {                              // the blacksmith gives half of what a weapon cost
       const w = args[1]; if (!this.built.smith || !hero.owned.includes(w) || hero.owned.length < 2) return false;
       hero.owned = hero.owned.filter((x) => x !== w); hero.weapons = hero.weapons.filter((x) => x !== w); if (!hero.weapons.length) hero.weapons = [hero.owned[0]];
+      note(hero, now, `Sold their ${(WEAPONS[w] || { name: w }).name.toLowerCase()} to the blacksmith.`);
       this.gold += Math.max(5, Math.floor((levelled(w) ? levelCost(WEAPONS[w].cost, lvOf(hero, w)) : WEAPONS[w].cost) / 2)); if (hero.lv) delete hero.lv[w]; return true;      // half of what its last level cost
     }
     if (what === 'quaff') {                             // one of their own draughts, drunk here in town
       if (hero.runId || hero.haul || !hero.potions || hero.health >= 0.995) return false;
-      hero.potions--; hero.health = Math.min(1, hero.health + draughtOf(this.built, hero).share); return true;
+      hero.potions--; hero.health = Math.min(1, hero.health + draughtOf(this.built, hero).share); note(hero, now, 'Drank a healing draught in town.'); return true;
     }
     if (what === 'brew') {
       if (!this.built.herbs || (this.materials[BREW.item] || 0) < BREW.amount || hero.weapons.length + hero.potions >= slots) return false;
-      this.materials[BREW.item] -= BREW.amount; if (!this.materials[BREW.item]) delete this.materials[BREW.item]; hero.potions++; return true;
+      this.materials[BREW.item] -= BREW.amount; if (!this.materials[BREW.item]) delete this.materials[BREW.item]; hero.potions++; note(hero, now, 'Had a healing draught brewed for them at the herbatorium.'); return true;
     }
     if (what === 'carry') {
       const w = args[1]; if (!hero.owned.includes(w)) return false;
-      if (hero.weapons.includes(w)) { if (hero.weapons.length < 2) return false; hero.weapons = hero.weapons.filter((x) => x !== w); return true; }
+      const wn = (WEAPONS[w] || { name: w }).name.toLowerCase();
+      if (hero.weapons.includes(w)) { if (hero.weapons.length < 2) return false; hero.weapons = hero.weapons.filter((x) => x !== w); note(hero, now, `Was told to leave their ${wn} at home.`, 'did', 'carry:' + w); return true; }
       if (hero.weapons.length + hero.potions >= slots) return false;
-      hero.weapons.push(w); return true;
+      hero.weapons.push(w); note(hero, now, `Was told to take their ${wn} along.`, 'did', 'carry:' + w); return true;
     }
-    if (what === 'favour') { const w = args[1]; if (!hero.weapons.includes(w)) return false; hero.weapons = [w, ...hero.weapons.filter((x) => x !== w)]; return true; }      // the one they start with in hand
+    if (what === 'favour') { const w = args[1]; if (!hero.weapons.includes(w)) return false; hero.weapons = [w, ...hero.weapons.filter((x) => x !== w)]; note(hero, now, `Was told to fight with their ${(WEAPONS[w] || { name: w }).name.toLowerCase()} in hand.`, 'did', 'favour'); return true; }      // the one they start with in hand
     if (what === 'reward') {                            // gold from the pot, for them
       if (hero.runId || this.gold < REWARD.cost || hero.morale >= 99.5 || rewardWait(hero, now) > 0) return false;
-      this.gold -= REWARD.cost; hero.morale = Math.min(100, hero.morale + REWARD.morale); hero.rewardedAt = now; this.mark(hero); return true;
+      this.gold -= REWARD.cost; hero.morale = Math.min(100, hero.morale + REWARD.morale); hero.rewardedAt = now; this.mark(hero); note(hero, now, `Was given ${REWARD.cost} gold as a reward. Cheered up.`); return true;
     }
     if (what === 'treat') {
       if (hero.runId || hero.haul) return false;        // time off needs them here in town
@@ -527,7 +530,7 @@ export class Game {
     if (A.company && this.heroes.filter((h) => !h.runId).length < 2) return false;
     if (this.gold < (A.cost || 0)) return false;
     this.gold -= A.cost || 0;
-    hero.doing = { what: id, until: at + A.seconds * 1000, why, retry };
+    hero.doing = { what: id, until: at + A.seconds * 1000, why, retry, since: at };
     if (A.drunk) hero.drunkUntil = at + (A.seconds + DRUNK.seconds) * 1000;       // it stays with them a while
     if (A.heard) hero.heard = true;                                               // and loosens the tongue
     return true;
@@ -542,7 +545,7 @@ export class Game {
   }
   bed(hero, at, target, why, retry) {
     const minutes = Math.max(0, (target - hero.morale) / MORALE.bedPerMin, (1 - hero.health) / HEALTH.bedPerMin, hero.weary || why === 'treat' ? sleepLeft(hero) * 60 : 0);      // until spirits and body are both mended, and (sent to bed, or weary) until they are fresh
-    hero.doing = { what: 'rest', until: at + minutes * 60000, why, retry };
+    hero.doing = { what: 'rest', until: at + minutes * 60000, why, retry, since: at };
     if (minutes > 0) hero.drunkUntil = Math.min(hero.drunkUntil, at + minutes * 60000);       // and they sleep off the drink
   }
 
@@ -702,6 +705,7 @@ export class Game {
   // What an adventurer does when they finish resting or drinking. Returns true if they went back out.
   onward(hero, d, at) {
     hero.doing = null;
+    pastime(hero, d, at);      // into their diary (antics.js)
     if (hero.treat && d.why === 'treat' && !hero.treat.done) { hero.treat.done = at; hero.treat.to = { morale: hero.morale, health: hero.health }; }
     const A = ACTIVITIES[d.what];                             // what the pastime leaves them with
     if (A && d.what !== 'rest') {
@@ -761,7 +765,8 @@ export class Game {
     const change = moraleChange(hero, { kind: 'failed', hero: { levelsGained: c.levels || 0 } }, false);
     hero.morale = Math.max(0, Math.min(100, hero.morale + change)); hero.moraleAt = at; this.mark(hero);
     hero.last = { runId: rec.id, levelId: rec.levelId, kind: 'failed', letter: null, at, morale: change, left: null, nowKnown: [], together: true };
-    hero.haul = null; hero.banked = null; hero.repeat = null; hero.doing = { what: 'rest', until: at + PATCH_UP * 1000, why: 'patch', retry: null };
+    noteRun(hero, { at: Math.round(at), levelId: rec.levelId, kind: 'failed', letter: null, gold: 0, gems: 0, materials: {}, together: true });      // dropped out: a failed job in their record
+    hero.haul = null; hero.banked = null; hero.repeat = null; hero.doing = { what: 'rest', until: at + PATCH_UP * 1000, why: 'patch', retry: null, since: at };
     this.tire(hero, c.outAt || 0); if (hero.weary) this.sleepOff(hero, at);
   }
   finish(rec, result, at) {
@@ -804,12 +809,12 @@ export class Game {
         for (const [k, v] of Object.entries(s.caught || {})) { const t = (hero.haul.caught ||= {}); t[k] = { n: (t[k] ? t[k].n : 0) + v.n, gold: (t[k] ? t[k].gold : 0) + v.gold }; }
       }
       if (took[i]) { hero.nets = Math.max(0, (hero.nets || 0) - took[i].n); hero.cages = Math.max(0, (hero.cages || 0) - took[i].n); hero.haul.caught = took[i].kinds; }
-      { const H = hero.haul; noteRun(hero, { at: Math.round(at), levelId: L, kind, letter: result.letter || null, gold: H.gold, gems: H.gems, materials: { ...H.materials }, ...(H.caught ? { caught: H.caught } : {}), ...(solo ? {} : { together: true }) }); }      // their record, and their value
+      { const H = hero.haul; noteRun(hero, { at: Math.round(at), levelId: L, kind, letter: result.letter || null, gold: H.gold, gems: H.gems, materials: { ...H.materials }, ...(H.caught ? { caught: H.caught } : {}), ...(H.quests ? { quests: { ...H.quests } } : {}), ...(solo ? {} : { together: true }) }); }      // their record, and their value
       hero.banked = null;
-      if (fell) hero.doing = { what: 'rest', until: at + walk + PATCH_UP * 1000, why: 'patch', retry: solo ? L : null };
+      if (fell) hero.doing = { what: 'rest', until: at + walk + PATCH_UP * 1000, why: 'patch', retry: solo ? L : null, since: at + walk };
       else if (solo && hero.repeat && (result.kind === 'won' || result.kind === 'retreat')) {     // a standing order: rest until fit, then out again
         const wait = Math.max(REST_BETWEEN_REPEATS, (HEALTH.fit - hero.health) / HEALTH.bedPerMin * 60);
-        hero.doing = { what: 'rest', until: at + walk + wait * 1000, why: 'mend', retry: hero.repeat }; hero.tryingSince = at; again = true;
+        hero.doing = { what: 'rest', until: at + walk + wait * 1000, why: 'mend', retry: hero.repeat, since: at + walk }; hero.tryingSince = at; again = true;
       }
       else hero.repeat = null;
       if (hero.weary) { this.sleepOff(hero, at + walk, solo && result.kind === 'won' ? hero.repeat || null : null); if (!hero.repeat) again = again && false; }      // a full bar: nothing more until they have slept

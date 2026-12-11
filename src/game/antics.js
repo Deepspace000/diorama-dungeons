@@ -2,7 +2,7 @@
 // that goes in their record (hero.antics, the newest ANTICS.keep). Nothing comes of it: it is there to be read.
 // Each personality has its own lines; ANY are for everybody. A line with `at` needs that building in the village.
 
-export const ANTICS = { keep: 60, gap: [4, 9], chance: 0.75, catchUp: 6 };      // gap: hours between chances; chance: that something happens
+export const ANTICS = { keep: 150, gap: [4, 9], chance: 0.75, catchUp: 6 };      // gap: hours between chances; chance: that something happens
 
 const ANY = [
   { t: 'Fell asleep in the bath at the tavern. Woke up very wrinkled.' },
@@ -120,6 +120,7 @@ const dice = (a, b) => { let h = (a * 374761393 + Math.floor(b / 1000) * 6682652
 
 // Bring one adventurer's antics up to now. At most ANTICS.catchUp come from a long time with the game closed.
 export function antics(hero, built, now) {
+  if (!(hero.record || []).length) return;      // nothing is known about them until their first job
   const H = 3600 * 1000, gap = (t) => (ANTICS.gap[0] + dice(hero.id + 7, t) * (ANTICS.gap[1] - ANTICS.gap[0])) * H;
   if (hero.anticAt == null) { hero.anticAt = now + gap(now); return; }
   if (now - hero.anticAt > ANTICS.catchUp * ANTICS.gap[1] * H) hero.anticAt = now - ANTICS.catchUp * ANTICS.gap[0] * H;      // a long time away: only the last few chances
@@ -129,8 +130,31 @@ export function antics(hero, built, now) {
       const own = dice(hero.id + 5, at) < 0.7 && BY_VOICE[hero.voice];      // mostly their own sort of thing
       const lines = (own ? BY_VOICE[hero.voice] : ANY).filter((l) => !l.at || (built || {})[l.at]), last = (hero.antics || []).slice(-6).map((a) => a.t);
       const fresh = lines.filter((l) => !last.includes(l.t)), pick = (fresh.length ? fresh : lines)[Math.floor(dice(hero.id + 3, at) * (fresh.length ? fresh : lines).length)];
-      if (pick) { (hero.antics ||= []).push({ at: Math.round(at), t: pick.t }); if (hero.antics.length > ANTICS.keep) hero.antics.splice(0, hero.antics.length - ANTICS.keep); }
+      if (pick) { note(hero, at, pick.t, 'silly'); }
     }
     hero.anticAt = at + gap(at);
   }
+}
+
+// One line in an adventurer's diary (hero.antics): what they did, or were told to do. kind: 'did' or 'silly'.
+// Kept only from their first job on.
+export const SETTLE = 5000;      // a change on the Kit goes in the record only once it has stood this long (ms): flicking through buttons leaves only the last
+export function note(hero, at, t, kind = 'did', key = null) {      // key: a change of mind before it has settled replaces the last line of the same key
+  if (!(hero.record || []).length) return;
+  const list = (hero.antics ||= []), last = list[list.length - 1];
+  if (key && last && last.key === key && at - last.at < SETTLE) { last.at = Math.round(at); last.t = t; return; }
+  list.push({ at: Math.round(at), t, kind, ...(key ? { key } : {}) });
+  if (hero.antics.length > ANTICS.keep) hero.antics.splice(0, hero.antics.length - ANTICS.keep);
+}
+// "1 hour 20 minutes", "5 minutes", "40 seconds"
+export const lasted = (ms) => { const m = Math.round(ms / 60000); if (m < 1) return `${Math.max(1, Math.round(ms / 1000))} seconds`; const h = Math.floor(m / 60), r = m % 60; return [h ? `${h} hour${h > 1 ? 's' : ''}` : '', r ? `${r} minute${r > 1 ? 's' : ''}` : ''].filter(Boolean).join(' '); };
+// what a pastime looks like in the diary, once it is over
+const PASTIME = { drink: 'Had a drink at the bar', meal: 'Ate a hot meal at the tavern', chat: 'Spent an evening talking by the fire', walk: 'Went for a walk in the park', exercise: 'Exercised in the park',
+  pet: 'Played with the park cat', shop: 'Went shopping at the trader\'s', sketch: 'Sketched in the outdoor area', read: 'Read up on creatures in the library' };
+export function pastime(hero, d, at, extra = '') {
+  const long = d.since != null ? lasted(at - d.since) : null;
+  if (d.what === 'rest') {
+    const why = { treat: 'Sent to bed by you', patch: 'Came home hurt and was patched up in bed', recover: 'Worn out, went to bed', mend: 'Rested in bed between runs', sleep: 'Went to bed' }[d.why] || 'Went to bed';
+    if (!long || at - d.since < 30000) return; note(hero, at, `${why}. Slept for ${long}.`);
+  } else if (PASTIME[d.what]) note(hero, at, `${PASTIME[d.what]}${long ? ` for ${long}` : ''}.${d.why === 'treat' ? ' You sent them.' : ''}${extra}`);
 }

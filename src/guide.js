@@ -74,7 +74,7 @@ export const TOPICS = [
     { t: `An adventurer who loses all their health is carried home with ${pc(HEALTH.carried)} of it, and their morale falls.` },
     { h: 'Value and record' },
     { t: `Everything an adventurer brings home adds to their value: gold, gems at ${VALUE.gem} gold each, finds at the trader's price, artefacts at the collector's price and caught monsters at the hunter's. Their Kit page shows the value and a record of every run, dungeon by dungeon, with what each run brought home.` },
-    { t: 'The record also keeps what they got up to at home: a few times a day an adventurer in the village may do something silly, in the way of their personality. It changes nothing. It is there to be read.' },
+    { t: 'The record opens beside the Kit card. It starts at their first job: nothing is known about them before that. It lists, newest first, every job (failed ones in red, with the gold in its own line), and everything else they did: meals, drinks, sleep and how long, shopping, quests handed in, and every change you make on their Kit. A few times a day an adventurer in the village may also do something silly, in the way of their personality (in purple). That changes nothing. It is there to be read.' },
     { t: `From a value of ${VALUE.from} the shops take ${pc(VALUE.least)} off everything bought for them. It rises as the value grows, up to ${pc(VALUE.most)} off at a value of ${VALUE.top.toLocaleString('en-US')}.` },
     { h: 'Skills' },
     { t: 'Every adventurer has two skills. More kinds turn up as the town score grows.' },

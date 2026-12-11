@@ -15,6 +15,7 @@ import { drawGuide } from './guidewin.js';
 import { defOf } from './game/defences.js';
 import { Hud, drawText, textWidth, wrapText, drawIcon, drawSlot } from './hud.js';
 import { DUNGEONS, AREAS, sizeFeel } from './levels.js';
+import { SETTLE } from './game/antics.js';
 import { discountOf, nextDiscountAt } from './game/value.js';
 import { PITCHES, POSTER_STYLE, STRENGTHS } from './game/posters.js';
 import { ASSETS } from './assets.js';
@@ -64,7 +65,7 @@ renderer.toneMappingExposure = Number(params.get('exposure') || 1.15);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a0818);
 const FOV = 20, PITCH = rad(36);
-const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 10, 900);
+const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 10, 4000);      // far enough to see all four islands from the furthest zoom
 
 await loadSprites([...Array.from({ length: LOOKS }, (_, i) => (i ? 'hero' + (i + 1) : 'hero')), 'door', 'window', 'sign', 'fire', 'keeper', ...GOATS.map((g) => g.coat), ...Object.values(GIVERS).map((g) => g.sprite), ...Object.values(COLLECTORS).map((g) => g.sprite)]);
 const spriteOf = (look) => (look > 1 ? 'hero' + look : 'hero');
@@ -115,7 +116,7 @@ const TIMES = ['', '', 'twice', 'three times', 'four times', 'five times', 'six 
 const wantedAt = (L) => state.quests.active.filter((e) => QUESTS[e.id] && QUESTS[e.id].level === L && e.got < QUESTS[e.id].n);
 // The town and the Painted Hills are one picture: going from one to the other slides the view along the road.
 let area = 1, glide = null, follow = null;                 // follow: the adventurer the view is staying with
-const areaCentre = (n) => (n === 3 ? town.crags.centre.z - town.centre.z : n === 2 ? town.hills.centre.z - town.centre.z : 0);
+const areaCentre = (n) => (n === 4 ? town.wilds.centre.z - town.centre.z : n === 3 ? town.crags.centre.z - town.centre.z : n === 2 ? town.hills.centre.z - town.centre.z : 0);
 function lookTo(n) { follow = null; glide = { x: 0, z: areaCentre(n) }; chosen = null; hover = null; if (zoomTo > 1.6) zoomTo = 1; }
 function go(where) { glide = null; follow = null; floor = 0; place = where; fade = 1; chosen = null; hover = null; pan.set(0, 0, 0); zoomTo = 1; sfx('thud'); }
 const lens = new Lens(renderer, { flat: true }), governor = new Governor(renderer, lens);
@@ -618,7 +619,7 @@ class TownHud extends Hud {
     let left = W - 6 - mw - 3; if (desk.title) { left -= textWidth('Menu') + 8; this.button('menu', 'Menu', left, 5); left -= 3; }
     { left -= textWidth('Wiki') + 8; this.button('guide', 'Wiki', left, 5, view.guide && view.guide.open ? { fill: 'rgba(40,90,60,0.9)', edge: '#92e56c', color: '#eaffdc' } : {}); left -= 3; }      // the game's own wiki (src/guide.js)
     { const ready = s.quests.active.filter((e) => QUESTS[e.id] && e.got >= QUESTS[e.id].n).length, label = `Quests ${s.quests.active.length}/${QUESTS_AT_ONCE}`, lw = textWidth(label) + 8; left -= lw; this.button('quests', label, left, 5, ready ? { fill: 'rgba(40,90,60,0.9)', edge: '#92e56c', color: '#eaffdc' } : { edge: '#ffe36a' }); left -= 3; }
-    if (place !== 'inside') { const goes = area === 2 ? [[1, 'Go to the town'], [3, 'Go to the High Crags']] : [[2, 'Go to the Painted Hills']]; let at = left, row = 5; for (const [n, label] of goes) { const lw = textWidth(label) + 8; if (at - lw <= 190) { at = W - 6; row = 21; } at -= lw; this.button(`look:${n}`, label, at, row, { edge: '#ffb86a' }); at -= 3; } }
+    if (place !== 'inside') { const goes = area === 2 ? [[1, 'Go to the town'], [3, 'Go to the High Crags']] : area === 3 ? [[2, 'Go to the Painted Hills'], [4, 'Go to the Far Wilds']] : area === 4 ? [[3, 'Go to the High Crags']] : [[2, 'Go to the Painted Hills']]; let at = left, row = 5; for (const [n, label] of goes) { const lw = textWidth(label) + 8; if (at - lw <= 190) { at = W - 6; row = 21; } at -= lw; this.button(`look:${n}`, label, at, row, { edge: '#ffb86a' }); at -= 3; } }
     }
     if (place === 'inside' && hasUp()) this.button(floor ? 'floor:0' : 'floor:1', floor ? 'Downstairs' : 'Upstairs', Math.round((W + textWidth('Step outside') + 8) / 2) + 6, 5);
     if (place === 'inside') this.button('outside', 'Step outside', Math.round((W - textWidth('Step outside') - 8) / 2), 5);
@@ -703,6 +704,7 @@ class TownHud extends Hud {
     const n = (v) => Math.round(v).toLocaleString('en-US'), off = discountOf(hero), next = nextDiscountAt(hero), runs = hero.record || [];
     this.panel(x, y, w, h, alone ? `record:${hero.id}` : null);
     drawText(c, alone ? `${hero.name}: record` : 'Record', x + 10, y + 9, ink, alone ? 1 : 1, false);
+    if (!runs.length) { drawText(c, 'No jobs yet.', x + 10, y + 23, faint, 1, false); drawText(c, 'Nothing is known about them', x + 10, y + 35, faint, 1, false); drawText(c, 'until their first job.', x + 10, y + 45, faint, 1, false); if (alone) this.button(`record:${hero.id}`, 'Back', x + w - 10 - textWidth('Back') - 8, y + h - 18, dark); return; }
     drawText(c, `Value ${n(hero.worth || 0)} ●`, x + 10, y + 21, ink, 1, false);
     drawText(c, off ? `${Math.round(off * 100)}% off in the shops` : 'No discount in the shops yet', x + 10, y + 31, off ? good : faint, 1, false);
     if (next) drawText(c, `${Math.round((off || 0.0) * 100) + 1}% off at value ${n(next)}`, x + 10, y + 41, faint, 1, false);
@@ -715,21 +717,18 @@ class TownHud extends Hud {
     const found = (r) => { const bits = []; if (r.gems) bits.push(`${r.gems} gem${r.gems > 1 ? 's' : ''}`);
       for (const [k, v] of Object.entries(r.materials || {})) bits.push(k.startsWith('art:') ? `artefact: ${(ARTEFACTS[k.slice(4)] || { name: k }).name}${v > 1 ? ' x' + v : ''}` : some(v, k));
       for (const [k, q] of Object.entries(r.caught || {})) bits.push(`caught ${q.n > 1 ? q.n + ' ' : ''}${k}`); return bits.join(', '); };
-    const order = [], by = {}; for (let i = runs.length - 1; i >= 0; i--) { const r = runs[i]; if (!by[r.levelId]) { by[r.levelId] = []; order.push(r.levelId); } by[r.levelId].push(r); }
-    const lines = [], home = hero.antics || [];
-    if (home.length) {      // what they got up to in the village (game/antics.js), newest first
-      lines.push({ head: true, t: 'At home', r: `${home.length} thing${home.length > 1 ? 's' : ''}` });
-      for (let i = home.length - 1; i >= 0; i--) { lines.push({ t: when(home[i].at), r: '', col: faint }); lines.push({ t: home[i].t, small: true, col: ink }); }
+    // everything in time order, newest first: the jobs (failed ones in red) and the diary of what they did at home (game/antics.js)
+    const lines = [], quest = (r) => Object.entries(r.quests || {}).map(([id, k]) => `quest: ${QUESTS[id] ? QUESTS[id].title : id}${k > 1 ? ' x' + k : ''}`);
+    const all = [...runs.map((r) => ({ at: r.at, r })), ...(runs.length ? (hero.antics || []).filter((e) => !e.key || Date.now() - e.at >= SETTLE) : [])].sort((a, b) => b.at - a.at);
+    for (const e of all) {
+      if (e.r) { const r = e.r, D = DUNGEONS[r.levelId], what = [found(r), ...quest(r)].filter(Boolean).join(', '), fail = r.kind === 'failed';
+        lines.push({ t: when(r.at), r: '', col: faint }); lines.push({ t: D ? D.name : 'Dungeon ' + r.levelId, r: `${n(r.value || 0)} ●`, col: fail ? bad : good });
+        lines.push({ t: `${how(r)}${r.together ? ' (in a party)' : ''}.`, small: true, col: fail ? bad : faint });
+        lines.push({ t: `${n(r.gold || 0)} gold`, small: true, col: '#b07a10' });
+        if (what) lines.push({ t: `${what[0].toUpperCase()}${what.slice(1)}.`, small: true, col: faint }); }
+      else { lines.push({ t: when(e.at), r: '', col: faint }); lines.push({ t: e.t, small: true, col: e.kind === 'silly' ? '#7a3a8a' : ink }); }
     }
-    for (const id of order) {
-      const list = by[id], total = list.reduce((a, r) => a + (r.value || 0), 0), D = DUNGEONS[id];
-      lines.push({ head: true, t: `${D ? D.name : 'Dungeon ' + id}`, r: `${list.length} run${list.length > 1 ? 's' : ''}, ${n(total)} ●` });
-      for (const r of list) {
-        lines.push({ t: `${when(r.at)}  ${how(r)}`, r: `${n(r.value || 0)} ●`, col: r.kind === 'failed' ? bad : ink, gold: r.gold });
-        const what = found(r); lines.push({ t: `${n(r.gold || 0)} gold${what ? ', ' + what : ''}`, small: true });
-      }
-    }
-    if (!runs.length) lines.push({ t: 'No runs yet.', small: true }, { t: 'Each run they come home from', small: true }, { t: 'is written here.', small: true });
+    if (!runs.length) lines.push({ t: 'No jobs yet. Nothing is known about them until their first job.', small: true });
     // wrap the long lines of finds
     const rows = []; for (const l of lines) { if (l.small) { const ts = wrapText(l.t, w - 26); ts.forEach((t, i) => rows.push({ ...l, t, h: i === ts.length - 1 ? 13 : 10 })); } else rows.push({ ...l, h: l.head ? 16 : 11 }); }
     const full = rows.reduce((a, r) => a + r.h, 0) + 4, view = bottom - top, most = Math.max(0, full - view);
@@ -740,7 +739,7 @@ class TownHud extends Hud {
       if (ry + r.h > top - 12 && ry < bottom + 2) {
         if (r.head) { c.fillStyle = '#dccfac'; c.fillRect(x + 6, ry - 3, w - 14, 13); drawText(c, shorten(r.t, w - 24 - textWidth(r.r)), x + 9, ry, ink, 1, false); drawText(c, r.r, x + w - 12 - textWidth(r.r), ry, faint, 1, false); }
         else if (r.small) drawText(c, r.t, x + 18, ry, r.col || faint, 1, false);
-        else { drawText(c, r.t, x + 12, ry, r.col || ink, 1, false); drawText(c, r.r, x + w - 12 - textWidth(r.r), ry, ink, 1, false); }
+        else { drawText(c, shorten(r.t, w - 30 - textWidth(r.r)), x + 12, ry, r.col || ink, 1, false); drawText(c, r.r, x + w - 12 - textWidth(r.r), ry, ink, 1, false); }
       }
       ry += r.h;
     }
@@ -764,9 +763,9 @@ class TownHud extends Hud {
     const leftH = 12 + 20 + (mood ? 10 : 0) + 3 + styleLines.length * 10 + 4 + 11 + 16 + 13 + (Math.ceil(pack.slots / 12) - 1) * 13 + armsShown.length * 14 + (arms.length > 5 ? 10 : 0) + (hero.potions ? 13 : 0) + (askPets ? 13 + comps.length * 23 + (comps.length < PET_LIMIT ? Math.min(3, pens.length) * 14 : 0) : 0) + lore.length * 10, shopH = 13 + 9 * 20 + 14 + Math.max(1, Math.ceil(open.length / 3)) * 16, ordersH = 54;
     const full = 44 + (two ? Math.max(leftH, shopH) : leftH + 8 + shopH) + ordersH;
     if (full > H - 6 && this.zoom > 1 && two) { this.shrink = (this.shrink || 0) + 1; this.sheetSmall = true; this.resize(...this.css); return; }      // too tall for this window: smaller lettering until the page is shut (see drawTown)
-    const recW = 184, side = W >= w + recW + 14;      // their record goes beside the card when there is room, or in its place when asked for
-    if (!side && site.record) { const rh = Math.min(H - 6, 360), rx0 = Math.round((W - w) / 2), ry0 = Math.max(3, Math.round((H - rh) / 2)); c.fillStyle = 'rgba(8,4,16,0.5)'; c.fillRect(0, 0, W, H); this.record(site, hero, rx0, ry0, w, rh, true); return; }
-    const h = Math.min(H - 6, full), x = Math.round((W - w - (side ? recW + 6 : 0)) / 2), y = Math.max(3, Math.round((H - h) / 2)), by = y + h - 47;
+    const recW = 150, side = W >= w + recW + 14, below = !side && H - Math.min(H - 6, full) >= 118;      // their record opens with the card: beside it, under it, or (no room for either) in its place when asked for
+    if (!side && !below && site.record) { const rh = Math.min(H - 6, 360), rx0 = Math.round((W - w) / 2), ry0 = Math.max(3, Math.round((H - rh) / 2)); c.fillStyle = 'rgba(8,4,16,0.5)'; c.fillRect(0, 0, W, H); this.record(site, hero, rx0, ry0, w, rh, true); return; }
+    const h = Math.min(H - 6, full), x = Math.round((W - w - (side ? recW + 6 : 0)) / 2), y = below ? Math.max(3, Math.round((H - h - Math.min(170, H - h - 9) - 6) / 2)) : Math.max(3, Math.round((H - h) / 2)), by = y + h - 47;
     c.fillStyle = 'rgba(8,4,16,0.5)'; c.fillRect(0, 0, W, H);
     this.panel(x, y, w, h, 'closecard');
     drawText(c, hero.name, x + 10, y + 9, ink, 2, false);
@@ -849,8 +848,9 @@ class TownHud extends Hud {
     if (two) drawText(c, plan.hint, x + 10, by + 17, faint, 1, false);
     let tx = two ? x + 10 : x + 10 + textWidth(auto) + 12;
     if (!away) { const tw = this.button(`ask:${hero.id}:list`, 'Time off...', x + 10, y + h - 18, dark); if (s.heroes.length > 1) this.button(`ask:${hero.id}:letgo`, 'Let go...', x + 14 + tw, y + h - 18, dark); }
-    { const dw = this.button('closecard', 'Done', x + w - 10 - textWidth('Done') - 8, y + h - 18, dark); if (!side) this.button(`record:${hero.id}`, 'Record', x + w - 10 - textWidth('Done') - 8 - textWidth('Record') - 12, y + h - 18, dark); void dw; }
-    if (side) this.record(site, hero, x + w + 6, y, recW, h, false);
+    { const dw = this.button('closecard', 'Done', x + w - 10 - textWidth('Done') - 8, y + h - 18, dark); if (!side && !below) this.button(`record:${hero.id}`, 'Record', x + w - 10 - textWidth('Done') - 8 - textWidth('Record') - 12, y + h - 18, dark); void dw; }
+    if (side) this.record(site, hero, x + w + 6, y, recW, Math.min(h, 230), false);
+    else if (below) { const rw = Math.min(w, 240), rh = Math.min(170, H - y - h - 9); this.record(site, hero, x + Math.round((w - rw) / 2), y + h + 6, rw, rh, false); }
     // time off: first the list of what the town offers, then what the chosen thing does
     const todo = Object.entries(ACTIVITIES).filter(([, A]) => built[A.at]), about = site.ask === 'letgo' ? { title: `Let ${hero.name} go?`, lines: [`${hero.name} leaves town for good, kit and all.`, 'Their bed is free for someone new from the notice board.', 'Nothing is paid back.'], yes: 'Let them go' } : site.ask && site.ask !== 'list' ? describe(site.ask, hero) : null;
     if (site.ask && !away) {
@@ -1222,6 +1222,8 @@ class TownHud extends Hud {
     } else if (site.id === 'boarded') lines.push(...wrapText('Nailed shut, and for good reason. Whatever is down there is beyond your adventurers for now.', w - 20));
     else if (site.id === 'road') { lines.push(...wrapText('The road goes over a bridge to the Painted Hills. There are six dungeons there. They are harder than the five around the town, with more traps, jumps and hidden rooms.', w - 20)); buttons.push(['look:2', 'Go to the Painted Hills']); }
     else if (site.id === 'roadnorth') { lines.push(...wrapText('The bridge goes on to the High Crags. Five huge dungeons stand among spires and ruins there, for the strongest adventurers.', w - 20)); buttons.push(['look:3', 'Go to the High Crags']); }
+    else if (site.id === 'roadnorth4') { lines.push(...wrapText('The bridge goes on to the Far Wilds: a forest, a desert, the clouds and the stars, with a dungeon in each. They are the hardest of all.', w - 20)); buttons.push(['look:4', 'Go to the Far Wilds']); }
+    else if (site.id === 'roadback4') { lines.push(...wrapText('The bridge leads back to the High Crags.', w - 20)); buttons.push(['look:3', 'Go to the High Crags']); }
     else if (site.id === 'roadback3') { lines.push(...wrapText('The bridge leads back to the Painted Hills.', w - 20)); buttons.push(['look:2', 'Go to the Painted Hills']); }
     else if (site.id === 'roadback') { lines.push(...wrapText('The bridge leads back to the town.', w - 20)); buttons.push(['look:1', 'Go to the town']); }
     else if (site.id === 'beds') {
@@ -1283,7 +1285,7 @@ const scaleAt = (z) => wholeTown() / z / window.innerHeight;       // how far ac
 function slide(fromX, fromZ, px, py, k) {
   glide = null; follow = null;
   const dx = px * k, dy = py * k / Math.sin(PITCH);
-  pan.x = clamp(fromX - dx * right.x - dy * Math.sin(yaw), town.bounds.x0 - town.centre.x + 6, town.bounds.x1 - town.centre.x - 6); pan.z = clamp(fromZ - dx * right.z - dy * Math.cos(yaw), town.bounds.z0 - town.centre.z + 4, town.crags.far - town.centre.z);
+  pan.x = clamp(fromX - dx * right.x - dy * Math.sin(yaw), town.bounds.x0 - town.centre.x + 6, town.bounds.x1 - town.centre.x - 6); pan.z = clamp(fromZ - dx * right.z - dy * Math.cos(yaw), town.bounds.z0 - town.centre.z + 4, town.wilds.far - town.centre.z);
 }
 onPinch(() => { drag = null; }, (ratio, x, y, dx, dy) => {
   const old = zoom; zoom = zoomTo = clamp(zoom * ratio, FARTHEST, 3.2);
@@ -1451,6 +1453,7 @@ window.addEventListener('resize', resize);
 resize();
 if (params.get('area') === '2') pan.z = areaCentre(2);
 if (params.get('area') === '3') pan.z = areaCentre(3);
+if (params.get('area') === '4') pan.z = areaCentre(4);
 if (params.has('at')) { const [ax, az] = params.get('at').split(',').map(Number); pan.set(ax - town.centre.x, 0, az - town.centre.z); }       // testing aid: look at this spot
 if (params.has('house')) { const hz = town.zones[Number(params.get('house')) - 1]; if (hz) { glide = { x: hz.px + 1.5 - town.centre.x, z: hz.pz + 1.5 - town.centre.z }; follow = null; } }       // testing aid: look at this residents' house
 if (params.has('guide')) { guide.open = true; guide.topic = params.get('guide') || null; guide.page = Number(params.get('gpage')) || 0; guide.dx = Number(params.get('gdx')) || 0; }      // testing aid: the Guide open at a page
