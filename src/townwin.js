@@ -710,13 +710,17 @@ class TownHud extends Hud {
     c.fillStyle = '#b9a67e'; c.fillRect(x + 8, top - 4, w - 16, 1);
     // the lines to show: a heading for each dungeon, then its runs, newest first
     const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], two = (v) => String(v).padStart(2, '0');
-    const when = (t) => { const d = new Date(t); return `${d.getDate()} ${MONTH[d.getMonth()]} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+    const when = (t) => { const d = new Date(t), hr = d.getHours(); return `${d.getDate()} ${MONTH[d.getMonth()]} ${hr % 12 || 12}:${two(d.getMinutes())}${hr < 12 ? 'am' : 'pm'}`; };
     const how = (r) => (r.kind === 'won' ? `Won${r.letter ? ' ' + r.letter : ''}` : r.kind === 'failed' ? 'Carried home' : r.kind === 'retreat' ? 'Came back early' : 'Came home');
     const found = (r) => { const bits = []; if (r.gems) bits.push(`${r.gems} gem${r.gems > 1 ? 's' : ''}`);
       for (const [k, v] of Object.entries(r.materials || {})) bits.push(k.startsWith('art:') ? `artefact: ${(ARTEFACTS[k.slice(4)] || { name: k }).name}${v > 1 ? ' x' + v : ''}` : some(v, k));
       for (const [k, q] of Object.entries(r.caught || {})) bits.push(`caught ${q.n > 1 ? q.n + ' ' : ''}${k}`); return bits.join(', '); };
     const order = [], by = {}; for (let i = runs.length - 1; i >= 0; i--) { const r = runs[i]; if (!by[r.levelId]) { by[r.levelId] = []; order.push(r.levelId); } by[r.levelId].push(r); }
-    const lines = [];
+    const lines = [], home = hero.antics || [];
+    if (home.length) {      // what they got up to in the village (game/antics.js), newest first
+      lines.push({ head: true, t: 'At home', r: `${home.length} thing${home.length > 1 ? 's' : ''}` });
+      for (let i = home.length - 1; i >= 0; i--) { lines.push({ t: when(home[i].at), r: '', col: faint }); lines.push({ t: home[i].t, small: true, col: ink }); }
+    }
     for (const id of order) {
       const list = by[id], total = list.reduce((a, r) => a + (r.value || 0), 0), D = DUNGEONS[id];
       lines.push({ head: true, t: `${D ? D.name : 'Dungeon ' + id}`, r: `${list.length} run${list.length > 1 ? 's' : ''}, ${n(total)} ●` });
@@ -725,7 +729,7 @@ class TownHud extends Hud {
         const what = found(r); lines.push({ t: `${n(r.gold || 0)} gold${what ? ', ' + what : ''}`, small: true });
       }
     }
-    if (!lines.length) lines.push({ t: 'No runs yet.', small: true }, { t: 'Each run they come home from', small: true }, { t: 'is written here.', small: true });
+    if (!runs.length) lines.push({ t: 'No runs yet.', small: true }, { t: 'Each run they come home from', small: true }, { t: 'is written here.', small: true });
     // wrap the long lines of finds
     const rows = []; for (const l of lines) { if (l.small) { const ts = wrapText(l.t, w - 26); ts.forEach((t, i) => rows.push({ ...l, t, h: i === ts.length - 1 ? 13 : 10 })); } else rows.push({ ...l, h: l.head ? 16 : 11 }); }
     const full = rows.reduce((a, r) => a + r.h, 0) + 4, view = bottom - top, most = Math.max(0, full - view);
@@ -735,7 +739,7 @@ class TownHud extends Hud {
     for (const r of rows) {
       if (ry + r.h > top - 12 && ry < bottom + 2) {
         if (r.head) { c.fillStyle = '#dccfac'; c.fillRect(x + 6, ry - 3, w - 14, 13); drawText(c, shorten(r.t, w - 24 - textWidth(r.r)), x + 9, ry, ink, 1, false); drawText(c, r.r, x + w - 12 - textWidth(r.r), ry, faint, 1, false); }
-        else if (r.small) drawText(c, r.t, x + 18, ry, faint, 1, false);
+        else if (r.small) drawText(c, r.t, x + 18, ry, r.col || faint, 1, false);
         else { drawText(c, r.t, x + 12, ry, r.col || ink, 1, false); drawText(c, r.r, x + w - 12 - textWidth(r.r), ry, ink, 1, false); }
       }
       ry += r.h;

@@ -23,6 +23,7 @@ import { HOUSE_COUNT, HOUSE_SCORE, nextHouse, residentsOf, populationOf } from '
 import { BUILDINGS, ACTIVITIES, BREW, SHOPS, TEAS, UPGRADES, HUNT, catchWorth, findsWorth, describe, levelOf, upgradeOf, lacking, some, spend } from './buildings.js';
 import { ARTEFACTS, artPay, collectorOf, wantedBy, setWorth, isArt } from './artefacts.js';
 import { noteRun, priceFor } from './value.js';
+import { antics } from './antics.js';
 
 export const HIRE_COST = 240;              // a typical price; each poster names its own
 export const LOOKS = CAST.length - 1;      // how many different-looking adventurers there are sprites for
@@ -648,6 +649,7 @@ export class Game {
       }
       for (const hero of this.heroes) if (this.settle(hero, now)) again = true;
     }
+    for (const hero of this.heroes) antics(hero, this.built, now);      // what they get up to at home, for their record (antics.js)
     tickVillagers(this, now);          // families move into what is settled, and out of what is overrun
     this.mindAll(now);                 // wages and traps, also for the time the game was closed
     advanceFolk(this, now);            // gardens, wild animals, wages and paint in settled dungeons (game/folk.js)
