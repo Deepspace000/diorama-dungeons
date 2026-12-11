@@ -300,7 +300,11 @@ function moveActors(dt) {
     }
     const abed = !!d && d.what === 'rest' && a.within, atBar = !!d && d.what === 'drink' && a.within, indoors = place === 'inside';
     const up = hasUp(), bedsNow = up ? upper.beds : inside.beds;      // with an upstairs, whoever is resting sleeps up there
-    const [ix, iz] = abed ? bedsNow[n % bedsNow.length] : atBar ? inside.bar[n % inside.bar.length] : inside.spots[a.spot % inside.spots.length];
+    // a bed or a place at the bar each: counted among those doing the same now, not by place in the whole list (two drinkers
+    // once stood on the one spot and flickered); more than there are places and the extra ones stand in between
+    const rank = (what) => state.heroes.filter((h) => { const o = doingNow(h); return o && o.what === what; }).indexOf(who);
+    const placeIn = (list, k, dx) => { const [x, z] = list[k % list.length]; return [x + dx * Math.floor(k / list.length), z]; };
+    const [ix, iz] = abed ? placeIn(bedsNow, Math.max(0, rank('rest')), 0.45) : atBar ? placeIn(inside.bar, Math.max(0, rank('drink')), 0.85) : inside.spots[a.spot % inside.spots.length];
     a.sx = indoors ? ix : a.x; a.sz = indoors ? iz : a.z; a.shown = indoors ? a.within && (!up || (abed ? floor === 1 : floor === 0)) : !a.hidden && !a.within;       // in the tavern or out of doors, never both
     if (indoors && a.within) s.play(abed ? 'hurt' : 'idle');
     const lying = indoors && abed;                           // flat on the bed, head to the pillow
@@ -1605,6 +1609,8 @@ desk.onChange((s) => {
 settled(); sync(true);
 if (params.has('lengths')) console.log('error lengths ' + JSON.stringify(Object.fromEntries(Object.entries(town.ways).map(([k, w]) => [k, Math.round(w.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - w[i - 1][0], p[1] - w[i - 1][1]) : 0), 0))]))), Math.round(performance.now()));
 window.__guide = guide;
+window.__go = (where, key = null) => go(where, key); window.__desk = desk; window.__runBoxes = frames;      // for the videos: into the tavern or a room, and runs sent and framed from a script
+window.__sendFramed = async (leader, level, mates = [], mode = 'float') => { const out = await desk.send(leader, level, false, mates); if (out) openFrame(out.rec.id, mode); return out ? out.rec.id : null; };
 window.__room = (key) => go(key ? 'inside' : 'outside', key || null);      // for testing: into a room (rooms.js), or with nothing back outside
 window.__show = (id, card = true, z = 1.8) => { const site = [...town.sites, ...folk, ...dealers].find((q) => q.id === id); if (site) { showSite(site, card); zoomTo = z; } return !!site; }; window.__herd = herd; window.__town = town; window.__hud = hud; window.__actors = actors; window.__project = project; window.__showAll = (mode) => { for (const r of state.runs) openFrame(r.id, mode); };       // testing aids
 
