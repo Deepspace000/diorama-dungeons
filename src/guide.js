@@ -121,7 +121,7 @@ export const TOPICS = [
     { n: 'Click a cracked wall', d: 'They break it down and find the hidden room.', p: 'd:#e060a8' },
     { t: 'A run finished without any help from your hand gets a hands-off bonus of 4 points on its report card.' },
     { h: 'God hand' },
-    { t: `Every run has ${GOD_HAND.free} strikes free. Click a creature to strike it for ${GOD_HAND.hit} times the adventurer's own blow. The trader sells more, one more strike a run for each level, for one adventurer. The strikes left are shown over the pack.` },
+    { t: `Every run has ${GOD_HAND.free} strikes free. Click a creature to strike it for ${GOD_HAND.hit} times the adventurer's own blow, and ${Math.round(GOD_HAND.perLevel * 100)}% harder for every level they have gained. The trader sells more, one more strike a run for each level, for one adventurer. The strikes left are shown over the pack.` },
     ...GOD_HAND.costs.slice(1).map((cost, i) => ({ n: `God hand level ${i + 1}`, d: `${GOD_HAND.strikes(i + 1)} strikes in each run (${GOD_HAND.free} free and ${i + 1} more).`, c: gp(cost), p: 'g:gloves' })),
   ] },
   { id: 'dungeons', name: 'Dungeons', colour: '#1f7a72', icon: 's:chest', build: () => [
