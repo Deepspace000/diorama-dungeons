@@ -54,6 +54,18 @@ g.act('dismiss', [third.id], sec(212));
 check('someone can be let go to make room, but not the last one', g.heroes.length === 2 && g.canHire().ok && !new Game(null, T0).act('dismiss', [1], T0));
 second.kit = { ...STRONG };
 
+// ── a level gained in a run, and the god hand ──
+{
+  const r = new DungeonRun(getLevel(1), { name: 'Tester', level: 1, xp: 0 }, 5), h = r.hero, first = h.xpNext; let ups = 0; const say = r.emit.bind(r);
+  r.emit = (kind, d) => { if (kind === 'levelUp' && ++ups > 50) throw new Error('endless level-ups'); return say(kind, d); };
+  let died = null; try { r.gainXp(first - h.xp + 1); } catch (e) { died = e.message; }
+  check('one level is gained once, and the next one costs more', !died && h.level === 2 && ups === 1 && h.xpNext > first, `${died || ''} level ${h.level} ups ${ups} next ${h.xpNext}`);
+  check('three god strikes free in every run', h.hands === 3 && h.handsMax === 3, `${h.hands}/${h.handsMax}`);
+  const hits = [];
+  for (let k = 0; k < 4; k++) { const m = r.mobs.find((q) => !q.dead); m.awake = true; m.safe = 0; m.hp = m.hpMax = 9999; r.pointedAt = -9; const was = m.hp; r.point(m.x, m.span ? m.y + m.r * 0.7 : m.y); hits.push(was - m.hp); }
+  check('a god strike does harm, uses one up, and they run out', hits.slice(0, 3).every((n) => n >= 2) && hits[3] === 0 && h.hands === 0, `${hits} left ${h.hands}`);
+}
+
 // ── two out at once, one of them nudged; the same record always plays out the same way ──
 const a = g.send(wren.id, 1, sec(300)), b = g.send(second.id, 1, sec(305));
 g.advance(sec(320));
