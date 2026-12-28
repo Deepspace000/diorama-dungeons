@@ -837,5 +837,21 @@ check('a dungeon cannot be made harder before it has been beaten', !q.act('hard'
   check('a run with each kind of pet comes to an end', ended === every.length, `${ended} of ${every.length}`);
 }
 
+// ── a visit to a settled dungeon ──
+{
+  const make = () => { const g = new Game(null, T0), h = g.addHero('Vee'); g.pop = { ...(g.pop || {}), 1: { n: 0, at: T0, settled: true, once: true } }; h.moraleAt = T0; h.health = 0.3; h.morale = 50; h.doing = null; return [g, h]; };
+  const [g, h] = make(); g.heroes[0].doing = null;
+  check('nobody can visit a dungeon that still has monsters', !g.act('visit', [h.id, 2], T0) && !h.doing);
+  check('an adventurer can visit a settled dungeon', g.act('visit', [h.id, 1], T0) && h.doing.what === 'visit' && h.doing.where === 1);
+  const [b, n] = make(); b.bed(n, T0, 90, 'treat', null); b.settle(n, T0 + 30000); g.settle(h, T0 + 30000);
+  check('health comes back faster on a visit than in bed', h.health > n.health && n.health > 0.3, `${h.health.toFixed(2)} against ${n.health.toFixed(2)} after half a minute`);
+  g.settle(h, T0 + 299000); check('and morale goes up a little', h.morale > 58 && h.morale < 66 && h.doing, h.morale.toFixed(1));
+  const kept = new Game(JSON.parse(JSON.stringify(g)), T0 + 299000), k = kept.heroes.find((q) => q.id === h.id); check('a visit is kept in the save', k.doing && k.doing.what === 'visit' && k.doing.where === 1);
+  g.settle(h, T0 + 301000); check('a visit ends by itself', !h.doing || h.doing.what !== 'visit');
+  { const [v, w] = make(); v.act('visit', [w.id, 1], T0); check('they can be sent home early', v.act('visithome', [w.id], T0 + 5000) && !w.doing); }
+  { const [v, w] = make(); w.health = 1; w.morale = 80; v.act('visit', [w.id, 1], T0); check('or straight out to a dungeon', v.canSend(w, 2, T0 + 1000).ok && !!v.send(w.id, 2, T0 + 1000) && !w.doing && !v.act('visit', [w.id, 1], T0 + 2000)); }
+  { const [v, w] = make(); v.act('visit', [w.id, 1], T0); v.pop[1] = { n: 10, at: T0, settled: false, once: true }; v.settle(w, T0 + 5000); check('everybody leaves if the monsters come back', !w.doing || w.doing.what !== 'visit'); }
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
 process.exit(failed ? 1 : 0);

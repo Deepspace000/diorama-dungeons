@@ -844,3 +844,10 @@ Released as version 0.0.25.
 Released as version 0.0.27.
 
 The title page (`src/title.js`, `src/title.html`) no longer shows the town. The name is drawn in gemstones (`src/gemtitle.js`: the game's own pixel letters, one cut stone per pixel, fixed seed `SEED`, painted once per window size onto the `#gems` canvas; the twinkling stars and the two gems beside the pointed menu item are drawn every frame on `#glints`). Behind it is the live Glass Cathedral rampart (dungeon 12, floor 5) built with `buildWorld` and the dungeon lens, drifting slowly. Building the whole floor took 5 seconds, so `cutOut()` in title.js builds only a box round the rampart (about 0.3 s; the title is ready in under a second here). `?cam=x,y,h` and `?gemseed=n` are testing aids. Not played on a real iPad.
+
+## 28 Dec 2026: 0.0.47 and 0.0.48
+
+- 0.0.47: god strikes and level-ups were broken in 0.0.46 by comments put in the middle of a line, which swallowed the code after them. Fixed, with checks in tools/game-test.mjs. 3 free strikes a run. The tests print FAIL (not `not ok`): look at the exit code.
+- 0.0.48: adventurers can visit settled dungeons. `doing = { what: 'visit', where: <dungeon> }` in state.js (`act('visit')`, `act('visithome')`), numbers in ACTIVITIES.visit (buildings.js). What is seen: src/visitors.js, used by src/visit.js. Lines and shops: src/game/visittalk.js. The first house on each floor of a village is a shop (village.js).
+- Pictures of a visit: `--page=src/visit.html "--query=demo=1&dungeon=3&houses=4&with=Bram,Wren"`.
+- The shops only talk. Nothing can be bought in them yet.

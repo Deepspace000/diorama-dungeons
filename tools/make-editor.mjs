@@ -37,6 +37,10 @@ part(any, 'town/talk', 'In town: sitting about', '', B.town.talk);
 for (const [k, n] of [['won', 'after a win'], ['failed', 'after being beaten'], ['retreat', 'after being called back']]) part(any, 'home/' + k, 'In town: home again', n, B.home[k]);
 part(any, 'say/empty', 'In town: home again', 'with nothing for the pot', B.say.empty);
 for (const [k, l] of Object.entries(B.place)) part(any, 'place/' + k, 'In town: out for a walk', (PLACES_HIDDEN[k] || { name: 'the ' + k }).name, l);
+const ABOUT = { hello: 'arriving', going: 'on the way to what you pointed at', far: 'cannot get to it', poked: 'when you click them', bye: 'about to go home', nothing: 'nothing much', villager: 'a villager', worker: 'a painter, dweller or designer', stonework: 'pillars, altars and bridges' }, WHOSE = { villager: 'any villager', bakery: 'the baker', hats: 'the hat seller', lamps: 'the lamp seller', greens: 'the greengrocer', curios: 'the curio seller' };
+for (const [k, l] of Object.entries(B.visit)) part(any, 'visit/' + k, 'Visiting a settled dungeon', ABOUT[k] || k, l);
+for (const [k, l] of Object.entries(B.visitvoice)) part(any, 'visitvoice/' + k, 'Visiting a settled dungeon', `only a ${k} one`, l);
+{ const p = person('Townsfolk', 'People in settled dungeons', 'What they answer when an adventurer stops to talk.', '#9fd08a'); for (const [k, l] of Object.entries(B.dungeonfolk)) part(p, 'dungeonfolk/' + k, 'Talking to a visitor', WHOSE[k] || `a ${k}`, l); }
 for (const [k, n] of [['feed', 'a meal'], ['treat', 'time off'], ['reward', 'gold']]) part(any, 'thanks/' + k, 'In town: being given something', n, B.thanks[k]);
 
 for (const [k, n, note] of [['orc', 'Orc', 'Only for orcs. Short, with the small words left out. {me} becomes their name.'], ['goblin', 'Goblin', 'Only for goblins. Short and clipped. {me} becomes their name.'], ['undead', 'Restless dead', 'Only for the restless dead. Very fancy.']]) {

@@ -6,6 +6,7 @@ import { GIVERS, QUESTS, PLACES_HIDDEN } from '../src/game/quests.js';
 import { PITCHES } from '../src/game/posters.js';
 import { SHOPS } from '../src/game/buildings.js';
 import { WENT, STYLE, VOICE, KIN } from '../src/game/conduct.js';
+import { VISIT_TALK, VISIT_VOICE, VILLAGER_TALK } from '../src/game/visittalk.js';
 import { TAVERN_TALK, HOME_AGAIN, AT_PLACE, THANKS, SAYINGS } from '../src/game/talk.js';
 import { DUNGEONS } from '../src/levels.js';
 import { MOMENTS, THINGS } from './moments.mjs';
@@ -19,6 +20,7 @@ dungeon('Adventurers', 'Any adventurer', { ...BARKS, ...hints });
 const town = (when, about, texts) => add('Adventurers', 'Any adventurer', when, about, texts);
 town('In town: sitting about', '', TAVERN_TALK); town('In town: home after a win', '', HOME_AGAIN.won); town('In town: home after being beaten', '', HOME_AGAIN.failed); town('In town: home after being called back', '', HOME_AGAIN.retreat); town('In town: home with nothing', '', SAYINGS.empty);
 for (const [p, list] of Object.entries(AT_PLACE)) town('In town: out for a walk', (PLACES_HIDDEN[p] || { name: { armourer: 'the armourer', trader: 'the trader', smith: 'the blacksmith', mine: 'the boarded-up mine' }[p] || `the ${p}` }).name, list);
+for (const [k, l] of Object.entries(VISIT_TALK)) town('Visiting a settled dungeon', k, l); for (const [k, l] of Object.entries(VISIT_VOICE)) add('Personalities', cap(k), 'Visiting a settled dungeon', '', l); for (const [k, l] of Object.entries(VILLAGER_TALK)) add('Townsfolk', 'People in settled dungeons', 'Talking to a visitor', k, l);
 town('In town: given a meal', '', THANKS.feed); town('In town: given time off', '', THANKS.treat); town('In town: given gold', '', THANKS.reward);
 for (const [v, set] of Object.entries(VOICE_LINES)) { dungeon('Personalities', cap(v), set); for (const p of PITCHES[v] || []) add('Personalities', cap(v), 'On their hiring poster', '', `${p.head} ${p.body}`); }
 for (const [k, set] of Object.entries(KIN_LINES)) dungeon('Peoples', { undead: 'Restless dead', orc: 'Orc', goblin: 'Goblin' }[k], JSON.parse(JSON.stringify(set).replaceAll('{me}', { orc: 'Thokk', goblin: 'Snik' }[k] || 'Me')));      // they use their own names; these stand in for them
